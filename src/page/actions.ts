@@ -9,9 +9,11 @@ var ACTS={
   offrePop:function(){OFP=true;OFD=null;offrePopRender();api("/marketing/offres").then(function(d){OFD=d;offrePopRender()}).catch(function(){OFD={avantages:[],offres:[]};offrePopRender()})},
   offreFerme:function(){OFP=false;offrePopRender()},
   mkType:function(b){window.MKTT=b.dataset.t;var a=document.getElementById("mk-t1"),c=document.getElementById("mk-t2");a.className=b.dataset.t==="idee"?"on":"sec";c.className=b.dataset.t==="big"?"on":"sec"},
+  eqCode:function(){verrouille("Tape ton code pour ouvrir l Équipe.")},
   eqQui:function(b){EQQUI=b.dataset.q;EQ=null;render()},
   eqDec:function(b){api("/equipe/decision",{id:+b.dataset.id,decision:b.dataset.d}).then(function(){EQ=null;render()}).catch(function(e){alert(e.message)})},
-  eqDem:function(){api("/equipe/demande",{type:v("eq-t"),debut:v("eq-d"),fin:v("eq-f"),motif:v("eq-m")}).then(function(d){EQMSG=d.message;EQ=null;render()}).catch(function(e){alert(e.message)})},
+  eqDem:function(){var fi=document.getElementById("eq-pj"),f=fi&&fi.files&&fi.files[0];api("/equipe/demande",{type:v("eq-t"),debut:v("eq-d"),fin:v("eq-f"),motif:v("eq-m")}).then(function(d){return eqUp(f,d.id).then(function(){EQMSG=d.message;EQ=null;render()}).catch(function(e){EQMSG=d.message;EQ=null;render();alert("Demande enregistrée mais pièce jointe refusée : "+e.message)})}).catch(function(e){alert(e.message)})},
+  eqPjVoir:function(b){api("/equipe/pj/lire",{id:+b.dataset.id}).then(function(d){var bin=atob(d.data),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var url=URL.createObjectURL(new Blob([u],{type:d.mime}));window.open(url,"_blank")}).catch(function(e){alert(e.message)})},
   eqDemDel:function(b){if(!confirm("Annuler cette demande ?"))return;api("/equipe/demande/supprimer",{id:+b.dataset.id}).then(function(){EQ=null;render()}).catch(function(e){alert(e.message)})},
   eqHeures:function(){api("/equipe/heures",{jour:v("eq-hj"),debut:v("eq-hd"),fin:v("eq-hf"),pause:v("eq-hp")}).then(function(d){EQMSG=d.message;EQ=null;render()}).catch(function(e){alert(e.message)})},
   eqHDel:function(b){api("/equipe/heures/supprimer",{id:+b.dataset.id}).then(function(){EQ=null;render()}).catch(function(e){alert(e.message)})},
@@ -243,6 +245,7 @@ var ACTS={
   saveGarP:async function(){try{var d=await api("/parametres/garantie",{jours:v("gj1")});GARP=null;alert(d.message);render()}catch(e){var m=document.getElementById("garmsg");if(m)m.textContent=e.message}},
   saveParam:async function(){try{var d=await api("/parametres",{eurosPourPalier:v("pe1"),remiseEuros:v("pr1")});PARAM=null;alert(d.message);render()}catch(e){var m=document.getElementById("parmsg");if(m)m.textContent=e.message}}
 };
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.className==="eq-pjr"&&t.files&&t.files[0]){eqUp(t.files[0],+t.dataset.abs).then(function(){EQ=null;render()}).catch(function(e2){alert(e2.message)});return}});
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.id==="eq-mois"&&t.value){EQMOIS=t.value;EQ=null;render()}});
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.act==="avType")ACTS.avType()});
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.act==="setGarantie")ACTS.setGarantie(t)});
