@@ -28,7 +28,7 @@ function vEquipe(){
     +(mes.length?mes.map(function(a){return"<div class='hrow' style='border-top:1px solid #d3dbd5;padding:6px 0'><div>"+EQTYPE[a.type]+" "+eqPer(a)+" <span class='tag'>"+EQST[a.statut]+"</span>"+(a.motif?"<div class='muted'>"+esc(a.motif)+"</div>":"")+"</div>"+((a.prenom===EQ.moi&&(a.statut==="demande"||a.statut==="declare"))?"<button class='sec' style='min-height:0;padding:2px 8px;font-size:12px' data-act='eqDemDel' data-id='"+a.id+"'>Annuler</button>":"")+"</div>"}).join(""):"<div class='muted'>Rien pour l instant.</div>")+"</div>";
   h+="</div><div>";
   var monProfil=EQ.qui===EQ.moi;
-  h+="<div class='card'><div class='step'>⏱ Heures effectuées · "+esc(EQ.qui)+"</div>"
+  if(!EQ.sansHeures)h+="<div class='card'><div class='step'>⏱ Heures effectuées · "+esc(EQ.qui)+"</div>"
     +"<div class='actions'><input id='eq-mois' type='month' value='"+esc(EQ.mois)+"'></div>"
     +(monProfil?"<div class='dl'><label>Jour <input id='eq-hj' type='date' value='"+today+"'></label> <label>De <input id='eq-hd' type='time' value='09:00'></label> <label>À <input id='eq-hf' type='time' value='18:00'></label> <label>Pause (min) <input id='eq-hp' type='number' min='0' value='60' style='width:80px'></label></div><button data-act='eqHeures'>Ajouter mes heures</button>":"")
     +"<div class='step' style='margin-top:8px'>Total du mois : "+eqH(EQ.totalMinutes)+"</div>"

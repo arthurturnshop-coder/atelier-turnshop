@@ -15,6 +15,7 @@ const moi = (c: any) => String(c.get("user")?.prenom ?? "");
 // Seuls Arthur et Antoine voient les demandes de congés, les arrêts maladie et les heures des autres.
 const estResp = (c: any) => /^(arthur|antoine)\b/i.test(String(c.get("user")?.prenom ?? "").trim());
 const estAdmin = estResp;
+const sansHeures = (p: string) => /^(arthur|antoine)\b/i.test(p.trim());
 const mois = (s: unknown) => (/^\d{4}-\d{2}$/.test(String(s ?? "")) ? String(s) : new Date().toISOString().slice(0, 7));
 
 app.get("/api/equipe", async (c) => {
@@ -25,10 +26,10 @@ app.get("/api/equipe", async (c) => {
   const debut = m + "-01";
   const abs = (await sql`SELECT id, prenom, type, to_char(date_debut,'YYYY-MM-DD') AS debut, to_char(date_fin,'YYYY-MM-DD') AS fin, motif, statut, decide_par FROM equipe_absences WHERE (${resp} OR prenom = ${je}) AND date_fin >= (now() - interval '400 days')::date ORDER BY date_debut DESC LIMIT 200`) as any[];
   const heures = (await sql`SELECT id, to_char(jour,'YYYY-MM-DD') AS jour, minutes, debut, fin, pause_min, note FROM equipe_heures WHERE prenom = ${qui} AND jour >= ${debut}::date AND jour < (${debut}::date + interval '1 month') ORDER BY jour DESC, id DESC`) as any[];
-  const totaux = resp ? ((await sql`SELECT prenom, COALESCE(SUM(minutes),0)::int AS minutes FROM equipe_heures WHERE jour >= ${debut}::date AND jour < (${debut}::date + interval '1 month') GROUP BY prenom ORDER BY prenom`) as any[]) : [];
+  const totaux = resp ? ((await sql`SELECT prenom, COALESCE(SUM(minutes),0)::int AS minutes FROM equipe_heures WHERE jour >= ${debut}::date AND jour < (${debut}::date + interval '1 month') GROUP BY prenom ORDER BY prenom`) as any[]).filter((t) => !sansHeures(t.prenom)) : [];
   // Le motif d'un arrêt maladie reste privé : visible par la personne et les administrateurs seulement.
   const demandes = abs.map((a) => ({ id: a.id, prenom: a.prenom, type: a.type, debut: a.debut, fin: a.fin, motif: a.type === "maladie" && !(admin || a.prenom === je) ? "" : a.motif, statut: a.statut, decidePar: a.decide_par ?? "" }));
-  return c.json({ moi: je, resp, mois: m, qui, membres, demandes, heures, totalMinutes: heures.reduce((s, h) => s + h.minutes, 0), totaux });
+  return c.json({ sansHeures: sansHeures(qui), moi: je, resp, mois: m, qui, membres, demandes, heures, totalMinutes: heures.reduce((s, h) => s + h.minutes, 0), totaux });
 });
 
 app.post("/api/equipe/demande", async (c) => {
@@ -58,6 +59,7 @@ app.post("/api/equipe/demande/supprimer", async (c) => {
 
 app.post("/api/equipe/heures", async (c) => {
   const b = await c.req.json().catch(() => ({}));
+  if (sansHeures(moi(c))) throw new AppError(400, "Arthur et Antoine ne saisissent pas d'heures.");
   if (!dateOk(b.jour)) throw new AppError(400, "Choisis le jour.");
   const d = hm(b.debut), f = hm(b.fin);
   if (d === null || f === null || f <= d) throw new AppError(400, "Heures invalides (ex : 09:00 → 18:00).");
