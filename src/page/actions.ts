@@ -9,6 +9,12 @@ var ACTS={
   offrePop:function(){OFP=true;OFD=null;offrePopRender();api("/marketing/offres").then(function(d){OFD=d;offrePopRender()}).catch(function(){OFD={avantages:[],offres:[]};offrePopRender()})},
   offreFerme:function(){OFP=false;offrePopRender()},
   mkType:function(b){window.MKTT=b.dataset.t;var a=document.getElementById("mk-t1"),c=document.getElementById("mk-t2");a.className=b.dataset.t==="idee"?"on":"sec";c.className=b.dataset.t==="big"?"on":"sec"},
+  eqQui:function(b){EQQUI=b.dataset.q;EQ=null;render()},
+  eqDec:function(b){api("/equipe/decision",{id:+b.dataset.id,decision:b.dataset.d}).then(function(){EQ=null;render()}).catch(function(e){alert(e.message)})},
+  eqDem:function(){api("/equipe/demande",{type:v("eq-t"),debut:v("eq-d"),fin:v("eq-f"),motif:v("eq-m")}).then(function(d){EQMSG=d.message;EQ=null;render()}).catch(function(e){alert(e.message)})},
+  eqDemDel:function(b){if(!confirm("Annuler cette demande ?"))return;api("/equipe/demande/supprimer",{id:+b.dataset.id}).then(function(){EQ=null;render()}).catch(function(e){alert(e.message)})},
+  eqHeures:function(){api("/equipe/heures",{jour:v("eq-hj"),debut:v("eq-hd"),fin:v("eq-hf"),pause:v("eq-hp")}).then(function(d){EQMSG=d.message;EQ=null;render()}).catch(function(e){alert(e.message)})},
+  eqHDel:function(b){api("/equipe/heures/supprimer",{id:+b.dataset.id}).then(function(){EQ=null;render()}).catch(function(e){alert(e.message)})},
   mkIdee:function(){api("/marketing/idee",{type:window.MKTT||"idee",texte:v("mk-x")}).then(function(d){MKTMSG=d.message;window.MKTT="idee";MKT=null;render()}).catch(function(e){alert(e.message)})},
   mkStatut:function(b){api("/marketing/idee/statut",{id:+b.dataset.id,statut:b.dataset.s}).then(function(){MKT=null;render()}).catch(function(e){alert(e.message)})},
   mkIdeeDel:function(b){api("/marketing/idee/supprimer",{id:+b.dataset.id}).then(function(){MKT=null;render()}).catch(function(e){alert(e.message)})},
@@ -237,6 +243,7 @@ var ACTS={
   saveGarP:async function(){try{var d=await api("/parametres/garantie",{jours:v("gj1")});GARP=null;alert(d.message);render()}catch(e){var m=document.getElementById("garmsg");if(m)m.textContent=e.message}},
   saveParam:async function(){try{var d=await api("/parametres",{eurosPourPalier:v("pe1"),remiseEuros:v("pr1")});PARAM=null;alert(d.message);render()}catch(e){var m=document.getElementById("parmsg");if(m)m.textContent=e.message}}
 };
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.id==="eq-mois"&&t.value){EQMOIS=t.value;EQ=null;render()}});
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.act==="avType")ACTS.avType()});
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.act==="setGarantie")ACTS.setGarantie(t)});
 document.addEventListener("input",function(e){var t=e.target;if(!t||!t.dataset)return;if(t.dataset.act==="cQte"){PAN[+t.dataset.i].quantite=Math.max(1,Number(t.value)||1)}if(t.dataset.act==="cPrix"){PAN[+t.dataset.i].prix=t.value;var pm=t.parentNode.parentNode.querySelector(".pmtag");if(pm){var l0=PAN[+t.dataset.i];pm.style.display=(l0.prix0!==undefined&&l0.prix0!==l0.prix)?"":"none"}}if(t.dataset.act==="cSerie"){var sl=PAN[+t.dataset.i];sl.series=sl.series||[];sl.series[+t.dataset.k]=t.value}});

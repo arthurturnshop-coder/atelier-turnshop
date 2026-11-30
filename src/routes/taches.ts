@@ -209,3 +209,20 @@ app.post("/api/taches/supprimer", async (c) => {
     }
   }
 }
+
+// Récurrences privées d'Arthur (création unique) : facturation chaque semaine (lundi), payes le 1er de chaque mois.
+{
+  const [fait] = (await sql`SELECT 1 FROM reglages WHERE cle = 'seed_rec_arthur'`) as any[];
+  if (!fait) {
+    const [u] = (await sql`SELECT prenom FROM utilisateurs WHERE role = 'admin' AND prenom ILIKE 'arthur%' ORDER BY id LIMIT 1`) as any[];
+    if (u) {
+      const auj = await AUJ();
+      const L: [string, string, number, number][] = [["Mettre à jour la facturation", "semaines", 1, 1], ["Faire les payes", "mois", 1, 1]];
+      for (const [texte, unite, js, jm] of L) {
+        const [ex] = (await sql`SELECT 1 FROM taches_rec WHERE prive_pour = ${u.prenom} AND texte = ${texte}`) as any[];
+        if (!ex) await sql`INSERT INTO taches_rec (texte, unite, intervalle, jour_semaine, jour_mois, priorite, prochaine, prive_pour) VALUES (${texte}, ${unite}, 1, ${js}, ${jm}, false, ${premiere({ unite, jour_semaine: js, jour_mois: jm }, auj)}::date, ${u.prenom})`;
+      }
+      await sql`INSERT INTO reglages (cle, valeur) VALUES ('seed_rec_arthur', '1') ON CONFLICT (cle) DO NOTHING`;
+    }
+  }
+}
