@@ -12,8 +12,9 @@ const TYPES = ["conge", "maladie", "autre"];
 const dateOk = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
 const hm = (s: unknown) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s ?? "").trim()); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
 const moi = (c: any) => String(c.get("user")?.prenom ?? "");
-const estResp = (c: any) => { const u = c.get("user"); return !!(u && (u.secours || u.role === "admin" || u.role === "responsable")); };
-const estAdmin = (c: any) => { const u = c.get("user"); return !!(u && (u.secours || u.role === "admin")); };
+// Seuls Arthur et Antoine voient les demandes de congés, les arrêts maladie et les heures des autres.
+const estResp = (c: any) => /^(arthur|antoine)\b/i.test(String(c.get("user")?.prenom ?? "").trim());
+const estAdmin = estResp;
 const mois = (s: unknown) => (/^\d{4}-\d{2}$/.test(String(s ?? "")) ? String(s) : new Date().toISOString().slice(0, 7));
 
 app.get("/api/equipe", async (c) => {
@@ -38,11 +39,11 @@ app.post("/api/equipe/demande", async (c) => {
   // Un arrêt maladie se déclare (pas de validation) ; un congé attend la réponse d'un responsable.
   const statut = type === "maladie" ? "declare" : "demande";
   await sql`INSERT INTO equipe_absences (prenom, type, date_debut, date_fin, motif, statut) VALUES (${moi(c)}, ${type}, ${b.debut}::date, ${b.fin}::date, ${clean(b.motif, 300)}, ${statut})`;
-  return c.json({ message: type === "maladie" ? "Arrêt maladie déclaré. Pense à remettre l'arrêt de travail à Arthur." : "Demande envoyée, un responsable va te répondre." });
+  return c.json({ message: type === "maladie" ? "Arrêt maladie déclaré. Pense à remettre l'arrêt de travail à Arthur." : "Demande envoyée, Arthur ou Antoine va te répondre." });
 });
 
 app.post("/api/equipe/decision", async (c) => {
-  if (!estResp(c)) throw new AppError(403, "Réservé aux responsables.");
+  if (!estResp(c)) throw new AppError(403, "Réservé à Arthur et Antoine.");
   const b = await c.req.json().catch(() => ({}));
   const st = b.decision === "accepte" ? "accepte" : "refuse";
   await sql`UPDATE equipe_absences SET statut = ${st}, decide_par = ${moi(c)}, decide_le = now() WHERE id = ${Number(b.id)} AND statut = 'demande'`;
