@@ -18,8 +18,8 @@ function vCreer(){
     h+="<div class='tk' style='border-left-color:var(--vert);margin:0'><b>"+esc(CRE.cli.name)+"</b><br><span class='muted'>"+esc((CRE.cli.phone||CRE.cli.telephone||""))+" "+esc(CRE.cli.email||"")+"</span><br><button class='link' data-act='creAutreCli'>Changer de client</button></div>"}
   else{
     h+="<div class='dl'><input id='cre-q' class='lb' placeholder='Chercher un client (nom, téléphone, email)' value='"+esc(CRE.q)+"'><button data-act='creChercher'>Chercher</button></div>";
-    if(CRE.res)h+=(CRE.res.length?CRE.res.map(function(c,i){return"<button class='sec hrow' data-act='creChoisir' data-i='"+i+"'><b>"+esc(c.name)+"</b> <span class='muted'>"+esc((c.phone||c.telephone||""))+" "+esc(c.email||"")+"</span></button>"}).join(""):"<div class='muted' style='margin-bottom:8px'>Aucun client trouvé : remplis le nouveau client ci-dessous.</div>");
-    h+="<div class='cre-hint' style='margin:8px 0'>Ou nouveau client :</div><div class='cre-2'><input id='cn-pn' placeholder='Prénom'><input id='cn-nm' placeholder='Nom'><input id='cn-tel' placeholder='Téléphone'><input id='cn-em' placeholder='Email'></div>"}
+    if(CRE.res)h+=(CRE.res.length?CRE.res.map(function(c,i){return"<button class='sec hrow' data-act='creChoisir' data-i='"+i+"'><b>"+esc(c.name)+"</b> <span class='muted'>"+esc((c.phone||c.telephone||""))+" "+esc(c.email||"")+"</span></button>"}).join(""):"<div class='muted' style='margin-bottom:8px'>Aucun client trouvé : crée-le ci-dessous (numéro déjà rempli).</div>");
+    h+="<div class='cre-hint' style='margin:8px 0'>Ou nouveau client :</div><div class='cre-2'><input id='cn-pn' placeholder='Prénom'><input id='cn-nm' placeholder='Nom'><input id='cn-tel' placeholder='Téléphone' value='"+esc(creTel())+"'><input id='cn-em' placeholder='Email'></div>"}
   h+="</div>";
   // 2. Trottinette
   h+="<div class='cre-sec'><div class='cre-h'><span class='cre-n'>2</span>Trottinette</div>"+(m==="devis"?"<div class='cre-chips'><label><input id='cr-sv' type='checkbox'> Pas de trottinette (achat de pièces ou d accessoires)</label></div>":"");
@@ -48,7 +48,9 @@ ACTS.creer=function(b){CREF={};CRE={mode:b.dataset.k,q:"",res:null,cli:null,msg:
 ACTS.crePanne=function(b){var e=document.getElementById("cr-p");if(!e)return;var t=b.dataset.t,x=e.value.trim();if((", "+x+", ").toLowerCase().indexOf(", "+t.toLowerCase()+", ")>=0||x.toLowerCase()===t.toLowerCase())return;e.value=x?x+", "+t:t;CREF["cr-p"]=e.value;e.focus()};
 ACTS.creAnnule=function(){ATSUB="liste";render()};
 ACTS.creAutreCli=function(){CRE.cli=null;CRE.res=null;render()};
-ACTS.creChercher=function(){CRE.q=v("cre-q");if(!CRE.q)return;api("/search?q="+encodeURIComponent(CRE.q)).then(function(r){CRE.res=r;render()}).catch(function(e){CRE.msg=e.message;render()})};
+function creTel(){var q=String(CRE.q||"").trim();return(CRE.res&&!CRE.res.length&&/^[0-9+ .-]{6,}$/.test(q))?q:""}
+function creFocusNew(){setTimeout(function(){var e=document.getElementById("cn-pn");if(e)e.focus()},50)}
+ACTS.creChercher=function(){CRE.q=v("cre-q");if(!CRE.q)return;api("/search?q="+encodeURIComponent(CRE.q)).then(function(r){CRE.res=r;render();if(!r.length)creFocusNew()}).catch(function(e){CRE.msg=e.message;render()})};
 ACTS.creChoisir=function(b){CRE.cli=CRE.res[+b.dataset.i];CRE.res=null;render()};
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="cre-q"){e.preventDefault();ACTS.creChercher()}});
 document.addEventListener("change",function(e){if(e.target&&e.target.id==="ct-sel"){var n=document.getElementById("ct-new");if(n)n.style.display=e.target.value==="new"?"":"none"}});
