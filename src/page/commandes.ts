@@ -204,7 +204,7 @@ function histoCmdHtml(){
 // ---------- Réception par scan ----------
 var REC=null;
 function recNorm(c){return String(c||"").trim().toLowerCase()}
-ACTS.recOpen=function(b){REC={fid:+b.dataset.id,scans:{},bad:[],msg:"Scanne les produits reçus."};render();setTimeout(function(){var i=document.getElementById("rc");if(i)i.focus()},50)};
+ACTS.recOpen=function(b){REC={fid:+b.dataset.id,scans:{},bad:[],extra:[],msg:"Scanne les produits reçus."};render();setTimeout(function(){var i=document.getElementById("rc");if(i)i.focus()},50)};
 ACTS.recClose=function(){REC=null;render()};
 ACTS.recPlus=function(b){if(!REC)return;var id=b.dataset.id;REC.scans[id]=(REC.scans[id]||0)+1;render()};
 ACTS.recMoins=function(b){if(!REC)return;var id=b.dataset.id;REC.scans[id]=Math.max(0,(REC.scans[id]||0)-1);render()};
@@ -215,7 +215,12 @@ async function recepScan(code){
     try{var r=await api("/code?q="+encodeURIComponent(code));
       if(r.produit)ligne=f.commandees.filter(function(l){return l.variantId&&l.variantId===r.produit.variantId})[0]}catch(e){}}
   if(ligne){bipOk();REC.scans[ligne.id]=(REC.scans[ligne.id]||0)+1;REC.msg="✓ "+ligne.libelle}
-  else{bipKo();REC.bad.push(code);REC.msg="✗ Code "+code+" : pas dans cette commande"}
+  else{
+    var pr=null;try{var r2=await api("/code?q="+encodeURIComponent(code));pr=r2.produit||null}catch(e2){}
+    REC.extra=REC.extra||[];
+    var ex=REC.extra.filter(function(x){return x.code===c})[0];
+    if(ex)ex.quantite+=1;else REC.extra.push({code:c,libelle:pr?pr.libelle:code,sku:pr?(pr.sku||""):"",barcode:pr?(pr.barcode||""):code,variantId:pr?(pr.variantId||""):"",quantite:1});
+    bipOk();REC.msg="➕ Pas commandé dans l'app : "+(pr?pr.libelle:code)+" (ajouté comme reçu)"}
   render();setTimeout(function(){var i=document.getElementById("rc");if(i)i.focus()},50)}
 var ECMD={fid:0,sel:null,msg:""};
 function ecHtml(f){
@@ -261,10 +266,12 @@ function recepHtml(f){
     else{manque.push(l.libelle+" ("+n+"/"+l.quantite+")");st="<span class='tag warn'>Manque "+(l.quantite-n)+"</span>"}
     return"<tr><td>"+esc(l.libelle)+refsCmd(l)+"</td><td class='n'>"+n+" / "+l.quantite+"</td><td class='n'>"+st+" <button class='sec' data-act='recMoins' data-id='"+l.id+"'>-</button> <button class='sec' data-act='recPlus' data-id='"+l.id+"'>+</button></td></tr>"}).join("");
   var tout=!manque.length&&!trop.length&&!REC.bad.length;
+  var ext=REC.extra||[];
   var h="<div class='card' style='border:2px solid #111'><div class='step'>Réception de la commande "+esc(f.nom)+"</div>"
     +"<div class='dl'><input id='rc' class='lb' placeholder='Scanne un produit (ou tape le code puis Entrée)' autocomplete='off'><button data-act='recClose' class='sec'>Fermer</button></div>"
     +"<div class='muted'>"+esc(REC.msg)+"</div>"
     +"<table class='devis' style='width:100%'><tr><th>Produit</th><th class='n'>Scanné</th><th></th></tr>"+rows+"</table>";
+  if(ext.length)h+="<div class='card' style='margin:8px 0;background:#eef6ff'><div class='step'>➕ Reçu sans avoir été commandé</div><table class='devis' style='width:100%'>"+ext.map(function(x,i){return"<tr><td>"+esc(x.libelle)+"</td><td class='n'>"+x.quantite+"</td><td class='n'><button class='sec' data-act='recXMoins' data-i='"+i+"'>-</button> <button class='sec' data-act='recXPlus' data-i='"+i+"'>+</button></td></tr>"}).join("")+"</table><div class='muted'>Enregistré directement comme reçu à la validation (et ajouté au stock).</div></div>";
   if(tout)h+="<div class='rec-ok'><b>✅ Tout est bon : la commande est complète.</b></div>";
   else{
     h+="<div class='rec-ko'><b>⚠ Écarts :</b>";
@@ -272,14 +279,18 @@ function recepHtml(f){
     if(trop.length)h+="<div>En trop : "+esc(trop.join(" ; "))+"</div>";
     if(REC.bad.length)h+="<div>Hors commande : "+esc(REC.bad.join(", "))+"</div>";
     h+="</div>"}
-  h+="<div class='actions'><button data-act='recValide'"+(ok?"":" disabled")+">Valider la réception ("+ok+" ligne"+(ok>1?"s":"")+" complète"+(ok>1?"s":"")+")</button></div>"
+  h+="<div class='actions'><button data-act='recValide'"+(ok||ext.length?"":" disabled")+">Valider la réception ("+ok+" ligne"+(ok>1?"s":"")+" complète"+(ok>1?"s":"")+(ext.length?" + "+ext.length+" hors commande":"")+")</button></div>"
     +"<div class='muted'>Seules les lignes complètes sont réceptionnées. Le reste reste « commandé ».</div></div>";
   return h}
 ACTS.recValide=function(){
   var f=REC&&trouveF(REC.fid);if(!f)return;
   var ids=f.commandees.filter(function(l){return(REC.scans[l.id]||0)===l.quantite}).map(function(l){return l.id});
-  if(!ids.length)return;
-  REC=null;cmdRun(api("/achats/recevoir",{ids:ids}))};
+  var ex=(REC.extra||[]).slice();
+  if(!ids.length&&!ex.length)return;
+  var fid=f.id;REC=null;
+  cmdRun((async function(){var r1=null;if(ids.length)r1=await api("/achats/recevoir",{ids:ids});if(ex.length)return await api("/achats/recevoir-hors",{fournisseurId:fid,lignes:ex});return r1})())};
+ACTS.recXPlus=function(b){if(REC&&REC.extra[+b.dataset.i]){REC.extra[+b.dataset.i].quantite+=1;render()}};
+ACTS.recXMoins=function(b){if(!REC||!REC.extra[+b.dataset.i])return;var x=REC.extra[+b.dataset.i];x.quantite-=1;if(x.quantite<=0)REC.extra.splice(+b.dataset.i,1);render()};
 document.addEventListener("keydown",function(e){var t=e.target;if(t&&t.id==="rc"&&e.key==="Enter"){var c=t.value.trim();t.value="";if(c)recepScan(c)}});
 ACTS.clientPrevenu=function(b){api("/reparations/client-prevenu",{repairId:+b.dataset.id}).then(function(){return recharger(+b.dataset.id)}).catch(function(e){alert(e.message)})};
 `;

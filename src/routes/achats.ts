@@ -271,6 +271,28 @@ app.post("/api/achats/commander", async (c) => {
 
 // Réception : quand toutes les pièces d'une prise en charge sont là, elle repasse « en réparation » (À faire)
 // et la fiche signale « pièce arrivée : prévenir le client ».
+// Carton reçu sans avoir été commandé dans l'app : on l'enregistre directement comme « reçu » (sans passer par panier / commandé / validation).
+app.post("/api/achats/recevoir-hors", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [f] = (await sql`SELECT id, nom FROM fournisseurs WHERE id = ${Number(b.fournisseurId)}`) as any[];
+  if (!f) throw new AppError(404, "Fournisseur introuvable.");
+  const lignes = (Array.isArray(b.lignes) ? b.lignes : []).slice(0, 100).map((l: any) => ({
+    libelle: clean(l.libelle, 200), sku: clean(l.sku, 80), barcode: clean(l.barcode, 80), variantId: clean(l.variantId, 80),
+    quantite: Math.max(1, Math.min(999, Math.round(Number(l.quantite) || 1))),
+  })).filter((l: any) => l.libelle);
+  if (!lignes.length) throw new AppError(400, "Rien à enregistrer.");
+  const [cmd] = (await sql`INSERT INTO commandes (fournisseur_id, numero) VALUES (${f.id}, ${clean(b.numero, 80) || null}) RETURNING id`) as any[];
+  for (const l of lignes) {
+    await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, sku, barcode, variant_id, quantite, statut, commandee_le, recue_le, commande_id) VALUES (${f.id}, ${l.libelle}, ${l.sku}, ${l.barcode}, ${l.variantId || null}, ${l.quantite}, 'recue', now(), now(), ${cmd.id})`;
+    const code = l.barcode || l.sku;
+    if (code) {
+      const fiche = l.barcode ? await produitParCode(l.barcode, magasinDe(c)) : undefined;
+      await entreeStock({ code: fiche ? l.barcode : (l.sku || l.barcode), nom: fiche ? "" : l.libelle, qte: l.quantite }, "Réception hors commande", magasinDe(c));
+    }
+  }
+  return c.json({ message: `Réception enregistrée (${lignes.length} ligne(s) non commandées dans l'app).`, commandeId: cmd.id });
+});
+
 app.post("/api/achats/recevoir", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const ids: number[] = (Array.isArray(b.ids) ? b.ids : [b.id]).map(Number).filter((n: number) => n > 0);
