@@ -15,11 +15,11 @@ function vEnc(){
   if(FICHE){vFiche();return}
   app.innerHTML=subHtml()+"<div id='vues' class='vues'></div><div id='liste'>Chargement…</div>";
   loadEnc()}
-var VUES=[["tout","Tout"],["rdv","Rendez-vous"],["afaire","À faire"],["repday","⚡ Repday"],["attente","En attente de validation"],["commande","En commande"],["pretes","Prêtes"],["garantie","Sous garantie"],["pieces","🛠 Pièces garantie"]];
+var VUES=[["tout","Tout"],["rdv","Rendez-vous"],["afaire","À faire"],["repday","⚡ Repday"],["attente","En attente de validation"],["acommander","🛒 À commander"],["commande","En commande"],["pretes","Prêtes"],["garantie","Sous garantie"],["pieces","🛠 Pièces garantie"]];
 function vuesHtml(cpt){
   return VUES.map(function(x){return"<button class='v-"+x[0]+(VUE===x[0]?" on":"")+"' data-act='vue' data-vue='"+x[0]+"'>"+x[1]+"<b>"+(x[0]==="pieces"?(SAV?SAV.length:0):(cpt?cpt[x[0]=="rdv"?"rdv":x[0]]:0))+"</b></button>"}).join("")}
 var AFE=["reçu","diagnostic","à faire","en réparation"];
-function colOf(r){if(r.enMagasin===false)return"rdv";if(r.statut==="en attente de pièce")return"cmd";if(r.statut==="prêt")return"pret";if(r.sousGarantie===true)return"gar";if(AFE.indexOf(r.statut)>=0)return r.repday===true?"rd":"af";return""}
+function colOf(r){if(r.enMagasin===false)return"rdv";if(r.statut==="en attente de pièce")return r.aCommander?"acmd":"cmd";if(r.statut==="prêt")return"pret";if(r.sousGarantie===true)return"gar";if(AFE.indexOf(r.statut)>=0)return r.repday===true?"rd":"af";return""}
 async function loadEnc(){
   var el=document.getElementById("liste");if(!el)return;var d;
   try{d=await api("/reparations?vue="+encodeURIComponent(VUE==="pieces"?"tout":VUE));try{SAV=(await api("/sav/dossiers")).dossiers}catch(e2){}}catch(e){el.innerHTML="<div class='card'>"+esc(e.message)+"</div>";return}
@@ -29,12 +29,12 @@ async function loadEnc(){
   var l=d.reparations;
   if(!l.length){el.innerHTML="<div class='card'>Aucune réparation dans cette vue.</div>";return}
   var card=function(r){
-    var cls="tk"+({rdv:" abs",cmd:" cmd",pret:" pret",gar:" gar",rd:" rd",af:" af"}[colOf(r)]||"");
-    return"<button class='"+cls+"' data-act='ouvrirFiche' data-id='"+r.id+"'><div class='l1'><span><b>"+pcn(r.id)+"</b> · "+esc(r.client)+"</span><span class='tag'>"+esc(r.statut)+"</span></div>"
+    var cls="tk"+({rdv:" abs",acmd:" acmd",cmd:" cmd",pret:" pret",gar:" gar",rd:" rd",af:" af"}[colOf(r)]||"");
+    return"<button class='"+cls+"' data-act='ouvrirFiche' data-id='"+r.id+"'><div class='l1'><span><b>"+pcn(r.id)+"</b> · "+esc(r.client)+"</span><span class='tag'>"+esc(r.aCommander?"à commander":r.statut)+"</span></div>"
       +"<div>"+esc(r.trottinette)+"</div><div class='muted'>"+esc(r.panne)+"</div>"
       +"<div class='muted'>"+(r.volee?"<span class='tag warn'>🚨 VOLÉE</span> ":"")+(r.repday?"<span class='tag rd'>⚡ Repday</span> ":"")+(r.boite?"<span class='tag'>📦 "+esc(r.boite)+"</span> ":"")+(r.pieceAValider?"<span class='tag warn'>📦 Pièce arrivée : à valider</span> ":"")+(r.pieceArrivee?"<span class='tag warn'>Pièce arrivée : prévenir</span> ":"")+(r.source==="web"?"<span class='tag ok'>Demande en ligne</span> ":"")+(r.rdvStatut==="attente"?"<span class='tag warn'>RDV à valider</span> ":"")+(r.enMagasin===false?"<span class='tag warn'>Pas en magasin</span> ":"")+(r.sousGarantie?"<span class='tag gar'>Sous garantie</span> ":"")+(r.abandonnee?"<span class='tag warn'>Abandonnée</span> ":(r.garde&&r.garde.fraisCents>0?"<span class='tag warn'>Gardiennage "+eur(r.garde.fraisCents)+"</span> ":(r.garde&&r.garde.jours>=4?"<span class='tag warn'>Prête depuis "+r.garde.jours+" j</span> ":"")))+"Dépôt "+esc(day(r.dateDepot))+"</div></button>"};
   if(VUE==="tout"){
-    var cols=[["Rendez-vous","rdv"],["Commande","cmd"],["Repday","rd"],["À faire","af"],["Sous garantie","gar"],["Prête","pret"]];
+    var cols=[["Rendez-vous","rdv"],["À commander","acmd"],["Commande","cmd"],["Repday","rd"],["À faire","af"],["Sous garantie","gar"],["Prête","pret"]];
     el.innerHTML="<div class='kan'>"+cols.map(function(c){var x=l.filter(function(r){return colOf(r)===c[1]});return"<div class='kcol'><div class='khead k-"+c[1]+"'>"+c[0]+" <b>"+x.length+"</b></div>"+(x.length?x.map(card).join(""):"<div class='muted'>Aucune</div>")+"</div>"}).join("")+"</div>";return}
   el.innerHTML="<div class='grid'>"+l.map(card).join("")+"</div>"}
 
