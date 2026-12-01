@@ -123,6 +123,17 @@ app.post("/api/reparations/vole", async (c) => {
   return c.json({ ok: true });
 });
 
+// Même chose depuis la fiche du véhicule (page client).
+app.post("/api/trottinettes/vole", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [t] = (await sql`SELECT id, serie FROM trottinettes WHERE id = ${Number(b.trottinetteId)}`) as any[];
+  if (!t) throw new AppError(404, "Trottinette introuvable.");
+  const note = clean(b.note, 300);
+  if (b.v === true) await sql`UPDATE trottinettes SET vole_le = now(), vole_note = ${note} WHERE id = ${t.id} OR (length(${t.serie}) >= 5 AND lower(serie) = lower(${t.serie}))`;
+  else await sql`UPDATE trottinettes SET vole_le = NULL, vole_note = '' WHERE id = ${t.id} OR (length(${t.serie}) >= 5 AND lower(serie) = lower(${t.serie}))`;
+  return c.json({ ok: true });
+});
+
 // Repday (réparation dans la journée) : on/off. Express : ajoute une ligne « Express » +10 € au devis.
 app.post("/api/reparations/repday", async (c) => {
   const b = await c.req.json().catch(() => ({}));

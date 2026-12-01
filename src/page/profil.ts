@@ -115,12 +115,13 @@ function vProfil(){
   c.trottinettes.forEach(function(t){
     var open=t.reparations.filter(function(r){return r.statut!=="récupéré"}).length;
     h+="<div class='card scoot'><div class='head'><div><b>"+esc(t.marque)+" "+esc(t.modele)+"</b> <span class='tag'>N° "+esc(t.serie)+"</span></div>"
-      +(open?"<span class='tag'>"+open+" en cours</span>":"")+"</div><div class='muted'>🔑 "+(t.code_acces?"Code : <b>"+esc(t.code_acces)+"</b> ":"Pas de code enregistré ")+"<button class='link' data-act='codeProfil' data-t='"+t.id+"' data-c='"+esc(t.code_acces||"")+"' style='font-size:12px'>"+(t.code_acces?"modifier":"ajouter")+"</button></div>";
+      +(open?"<span class='tag'>"+open+" en cours</span>":"")+"</div>"+(t.vole_le?"<div class='card' style='background:#fde8e8;border:2px solid #c0392b'><b>🚨 VÉHICULE DÉCLARÉ VOLÉ</b>"+(t.vole_note?"<div>"+esc(t.vole_note)+"</div>":"")+"</div>":"")+"<div class='muted'>🔑 "+(t.code_acces?"Code : <b>"+esc(t.code_acces)+"</b> ":"Pas de code enregistré ")+"<button class='link' data-act='codeProfil' data-t='"+t.id+"' data-c='"+esc(t.code_acces||"")+"' style='font-size:12px'>"+(t.code_acces?"modifier":"ajouter")+"</button></div>";
     if(typeof TRF!=="undefined"&&TRF&&TRF.t===t.id){
       h+="<div class='card'><b>Nouveau propriétaire</b><div class='dl'><input id='trf-q' value='"+esc(TRF.q||"")+"' placeholder='Nom, téléphone ou email'><button data-act='trfCherche'>Chercher</button><button class='link' data-act='trfNon'>Annuler</button></div>";
       if(TRF.res)h+=TRF.res.length?TRF.res.map(function(x,i){return"<div><button class='sec' data-act='trfOk' data-i='"+i+"'>"+esc(x.prenom+" "+x.nom)+(x.telephone?" · "+esc(x.telephone):"")+"</button></div>"}).join(""):"<div class='muted'>Aucun client trouvé.</div>";
       h+="</div>"}
-    else h+="<div><button class='link' data-act='trfOpen' data-t='"+t.id+"' style='font-size:12px;opacity:.7'>↔ Changer de propriétaire</button></div>";
+    h+="<div><button class='link' data-act='voleProfil' data-t='"+t.id+"' data-v='"+(t.vole_le?0:1)+"' style='font-size:12px;color:#c0392b'>"+(t.vole_le?"Retirer la déclaration de vol":"🚨 Déclarer ce véhicule volé")+"</button></div>";
+    if(!(typeof TRF!=="undefined"&&TRF&&TRF.t===t.id))h+="<div><button class='link' data-act='trfOpen' data-t='"+t.id+"' style='font-size:12px;opacity:.7'>↔ Changer de propriétaire</button></div>";
     if(RECEP===t.id)h+=recepForm(t);
     else h+="<button data-act='openRecep' data-t='"+t.id+"'>Réception</button>";
     if(!t.reparations.length)h+="<div class='muted' style='margin-top:8px'>Aucun passage à l'atelier.</div>";
