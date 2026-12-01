@@ -282,6 +282,22 @@ app.post("/api/trottinettes/code", async (c) => {
   return c.json({ message: "Code enregistré." });
 });
 
+// Préciser / corriger la trottinette d'une fiche (ex : « Trottinette à préciser » créée depuis un devis ou la caisse).
+app.post("/api/trottinettes/modifier", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.id);
+  const marque = clean(b.marque, 60), modele = clean(b.modele, 60), serie = clean(b.serie, 60);
+  if (!marque || !modele) throw new AppError(400, "Marque et modèle sont obligatoires.");
+  const [t] = (await sql`SELECT id, client_id FROM trottinettes WHERE id = ${id}`) as any[];
+  if (!t) throw new AppError(404, "Trottinette introuvable.");
+  if (serie) {
+    const [dup] = (await sql`SELECT id FROM trottinettes WHERE client_id = ${t.client_id} AND lower(serie) = lower(${serie}) AND id <> ${id} LIMIT 1`) as any[];
+    if (dup) throw new AppError(409, "Ce numéro de série est déjà associé à ce client.");
+    await sql`UPDATE trottinettes SET marque = ${marque}, modele = ${modele}, serie = ${serie} WHERE id = ${id}`;
+  } else await sql`UPDATE trottinettes SET marque = ${marque}, modele = ${modele} WHERE id = ${id}`;
+  return c.json({ message: "Trottinette mise à jour." });
+});
+
 app.post("/api/trottinettes", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const marque = clean(b.marque, 60), modele = clean(b.modele, 60);
