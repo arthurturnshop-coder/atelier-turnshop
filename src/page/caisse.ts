@@ -242,11 +242,13 @@ async function scanCode0(q,ctx,silent){
     if(ctx!=="caisse"){if(!silent)alert("Code inconnu : "+q);return false}
     var cid=r.clientId;
     if(!cid){var s=await api("/caisse/scan?q="+encodeURIComponent(q));cid=s.clientId}
+    if(!cid&&!silent&&(/^[0-9 .+]{6,}$/.test(q)||q.indexOf("@")>0)){CUR=null;FICHE=null;TAB="accueil";NEWPRE=q;NEWCLI=true;CNEWFLOW=true;CMSG="Aucun client avec « "+q+" » : crée-le ci-dessous, il sera mis sur la vente.";lirePay();render();setTimeout(function(){var e=document.getElementById("pn");if(e)e.focus()},60);return false}
     if(!cid){if(silent)return false;CMSG=(r.erreurProduit?"Catalogue indisponible. ":"")+"Code inconnu : "+q+" (ni produit, ni client).";lirePay();render();return false}
     var d=await api("/caisse/client?id="+cid);
     CUR=null;FICHE=null;TAB="accueil";CCLI=d.client;CFID=d.fidelite;CUSE=false;CMSG="";CAVOFF=[];CHOPEN=0;lirePay();await chargeHisto()
   return true
   }catch(e){if(!silent)alert(e.message);return false}}
+var CNEWFLOW=false;
 var SCBUF="",SCLAST=0;
 document.addEventListener("keydown",function(e){
   var t=e.target,tag=t&&t.tagName?t.tagName:"";
