@@ -38,7 +38,7 @@ async function loadEnc(){
   el.innerHTML="<div class='grid'>"+l.map(card).join("")+"</div>"}
 
 // ---------- Fiche d'une réparation : clic sur le ticket ----------
-async function ouvrirFiche(id){
+async function ouvrirFiche(id){ACS=[];
   try{FICHE=await api("/reparation?id="+id)}catch(e){alert(e.message);return}
   SVF=null;TAB="enc";ATSUB="liste";CUR=null;render()}
 var DVENV={id:0,list:null,msg:""};
@@ -169,6 +169,8 @@ function payInfo(f){
   var tot=d.lignes&&d.lignes.length?(d.netCents==null?d.totalCents:d.netCents):0;
   var net=a.verseCents-(a.rembourseCents||0),due=tot-net;
   return{a:a,tot:tot,net:net,due:due}}
+var ACS=[];
+function acsSum(){return ACS.reduce(function(s,x){return s+x.cents},0)}
 function acompteHtml(f){
   var P=payInfo(f),a=P.a,tot=P.tot,net=P.net,due=P.due;
   var h="<div class='card'><div class='step'>💶 Paiements de la réparation</div>";
@@ -178,10 +180,14 @@ function acompteHtml(f){
   if((a.histo||[]).length){h+="<table class='payh'><tr><th>Date</th><th>Mouvement</th><th>Moyen</th><th>Par</th><th class='n'>Montant</th></tr>"+a.histo.map(function(x){var re=x.kind==="remboursement";return"<tr><td>"+esc(dateLongue(x.date))+"</td><td>"+(re?"↩ Remboursement":"➕ Acompte / paiement")+"</td><td>"+esc((x.moyen||"").replace(/_/g," ").replace("especes","espèces"))+"</td><td>"+esc(x.par||"")+"</td><td class='n' style='color:"+(re?"#b00":"#1e8449")+"'><b>"+(re?"-":"+")+eur(x.cents)+"</b></td></tr>"}).join("")+"</table>"}
   else h+="<div class='muted'>Aucun paiement pour l'instant.</div>";
   if(!a.facture){
-    var def=ACV!==null?ACV:(due>0?String(due/100).replace(".",","):"");
-    h+="<div class='step' style='margin-top:14px'>Encaisser (acompte ou solde)</div>"+moyBtns(ACM,"acMoy")
-      +"<div class='dl'><input id='ac-m' style='flex:0 0 180px;width:180px' placeholder='Montant €' value='"+esc(def)+"'>"
-      +(due>0?"<button class='sec' data-act='acSolde' data-v='"+String(due/100).replace(".",",")+"'>Solde : "+eur(due)+"</button>"+(net===0&&due>=200?"<button class='sec' data-act='acSolde' data-v='"+String(Math.round(due/2)/100).replace(".",",")+"'>50 % : "+eur(Math.round(due/2))+"</button>":""):"")+"</div>"
+    var dueR=Math.max(0,due-acsSum());
+    var def=ACV!==null?ACV:(dueR>0?String(dueR/100).replace(".",","):"");
+    var MN={carte:"💳 Carte",especes:"💶 Espèces",virement:"🏦 Virement"};
+    h+="<div class='step' style='margin-top:14px'>Encaisser (acompte ou solde)</div>"
+      +(ACS.length?"<div class='card' style='margin:6px 0'><div class='muted'>Déjà saisi (plusieurs moyens) :</div>"+ACS.map(function(x,i){return"<div class='hrow'><span>"+MN[x.moyen]+" · <b>"+eur(x.cents)+"</b></span><button class='link' data-act='acRetire' data-i='"+i+"'>✕ retirer</button></div>"}).join("")+"<div class='muted'>Reste à saisir ci-dessous : choisis le moyen suivant.</div></div>":"")
+      +moyBtns(ACM,"acMoy")
+      +"<div class='dl'><input id='ac-m' style='flex:0 0 180px;width:180px' placeholder='Montant €' value='"+esc(def)+"'><button class='sec' data-act='acPlus' title='Une partie en carte, une autre en espèces…'>➕ Ajouter et payer le reste avec un autre moyen</button>"
+      +(dueR>0?"<button class='sec' data-act='acSolde' data-v='"+String(dueR/100).replace(".",",")+"'>Solde : "+eur(dueR)+"</button>"+(net===0&&dueR>=200&&!ACS.length?"<button class='sec' data-act='acSolde' data-v='"+String(Math.round(due/2)/100).replace(".",",")+"'>50 % : "+eur(Math.round(due/2))+"</button>":""):"")+"</div>"
       +(ACM==="especes"?"<div class='dl'><input id='ac-r' style='flex:0 0 300px;width:300px' placeholder='Espèces remises par le client €' value='"+esc(ACR)+"'><div id='ac-rendu' class='big' style='color:#b00;margin:0'></div></div>":"")
       +"<button data-act='acompte' data-id='"+f.id+"' style='width:100%;min-height:52px'>Encaisser le paiement</button>";
     if(!CPOP&&tot>0&&(f.devis.lignes||[]).length)h+="<div class='step' style='margin-top:14px'>Facture finale</div>"
