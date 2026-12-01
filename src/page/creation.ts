@@ -76,6 +76,7 @@ ACTS.creOk=async function(){
     else{if(!v("ct-m")||!v("ct-mo"))throw new Error("Indique la marque et le modèle de la trottinette.");
       var dt=await api("/trottinettes",{customerId:cid,marque:v("ct-m"),modele:v("ct-mo"),serie:v("ct-s")||("NC-"+Date.now())});tid=dt.id;CRE.tid=tid;CRE.tcid=cid}
     var d=await api("/reparations",{customerId:cid,trottinetteId:tid,panne:(m==="devis"?"Devis : ":"")+pn,etat:v("cr-e"),remarques:v("cr-r"),boite:v("cr-b"),affaires:affairesLire("cr"),codeAcces:v("cr-k"),dateDepot:v("cr-d"),enMagasin:!(abs&&abs.checked),sousGarantie:!!(gar&&gar.checked),repday:!!(document.getElementById("cr-rep")&&document.getElementById("cr-rep").checked)});
+    await affairesAutreSave(d.id,"cr",affairesLire("cr").indexOf("Autre")>=0?affairesAutreLire("cr"):"");
     CRE.busy=false;CRE.tid=0;CREF={};ATSUB="liste";
     await ouvrirFiche(d.id);
     if(m==="prise"&&pec&&pec.checked&&!(abs&&abs.checked))PECPEND={id:d.id,nb:nbp}
