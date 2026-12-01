@@ -16,6 +16,7 @@ await sql`ALTER TABLE fournisseurs ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL D
 await sql`ALTER TABLE fournisseurs ADD COLUMN IF NOT EXISTS franco_cents INT`;
 await sql`UPDATE fournisseurs SET mode = 'unitaire' WHERE mode = 'groupe' AND nom ~* 'aliexpress|amazon|ebay|temu|banggood' AND NOT EXISTS (SELECT 1 FROM commandes c WHERE c.fournisseur_id = fournisseurs.id)`;
 await sql`ALTER TABLE commandes ADD COLUMN IF NOT EXISTS suivi TEXT`;
+await sql`ALTER TABLE commandes ADD COLUMN IF NOT EXISTS numero TEXT`;
 await sql`ALTER TABLE commande_lignes ADD COLUMN IF NOT EXISTS relance_le TIMESTAMPTZ`;
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS piece_a_valider BOOLEAN NOT NULL DEFAULT false`;
 const nettoyerQte = (n: any) => Math.max(1, Math.min(999, Math.round(Number(n) || 1)));
@@ -24,9 +25,9 @@ const magasinDe = (c: any) => (c.get("user")?.magasin === "Rouen" ? "Rouen" : "A
 // Tout l'espace Commandes : par fournisseur, le panier, ce qui est commandé et ce qui est reçu récemment.
 app.get("/api/achats", async (c) => {
   const fournisseurs = (await sql`SELECT id, nom, email, mode, franco_cents FROM fournisseurs WHERE actif = true ORDER BY nom`) as any[];
-  const lignes = (await sql`SELECT l.*, co.suivi AS suivi_bloc, trim(cl.prenom || ' ' || cl.nom) AS client FROM commande_lignes l LEFT JOIN commandes co ON co.id = l.commande_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id
+  const lignes = (await sql`SELECT l.*, co.suivi AS suivi_bloc, co.numero AS numero_bloc, trim(cl.prenom || ' ' || cl.nom) AS client FROM commande_lignes l LEFT JOIN commandes co ON co.id = l.commande_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id
     WHERE l.statut <> 'recue' OR l.recue_le > now() - interval '7 days' ORDER BY l.id`) as any[];
-  const vers = (l: any) => ({ commandeId: l.commande_id ?? null, id: l.id, libelle: l.libelle, sku: l.sku ?? "", barcode: l.barcode ?? "", variantId: l.variant_id ?? "", quantite: l.quantite, reparationId: l.reparation_id, client: l.client || "", statut: l.statut, commandeLe: l.commandee_le, recueLe: l.recue_le, suivi: l.suivi ?? l.suivi_bloc ?? "" });
+  const vers = (l: any) => ({ commandeId: l.commande_id ?? null, id: l.id, libelle: l.libelle, sku: l.sku ?? "", barcode: l.barcode ?? "", variantId: l.variant_id ?? "", quantite: l.quantite, reparationId: l.reparation_id, client: l.client || "", statut: l.statut, commandeLe: l.commandee_le, recueLe: l.recue_le, suivi: l.suivi ?? l.suivi_bloc ?? "", numero: l.numero_bloc ?? "" });
   return c.json({
     fournisseurs: fournisseurs.map((f) => ({
       id: f.id, nom: f.nom, email: f.email, mode: f.mode, francoCents: f.franco_cents ?? null,
@@ -197,6 +198,16 @@ app.post("/api/achats/ligne/maj", async (c) => {
   await sql`UPDATE commande_lignes SET quantite = ${nettoyerQte(b.quantite)} WHERE id = ${Number(b.id)} AND statut = 'panier'`;
   return c.json({ ok: true });
 });
+// N° de commande côté fournisseur (celui que le fournisseur nous a donné), modifiable après coup.
+app.post("/api/achats/commande/numero", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.commandeId);
+  const [co] = (await sql`SELECT id FROM commandes WHERE id = ${id}`) as any[];
+  if (!co) throw new AppError(404, "Commande introuvable.");
+  await sql`UPDATE commandes SET numero = ${clean(b.numero, 80) || null} WHERE id = ${id}`;
+  return c.json({ ok: true });
+});
+
 // Numéro de suivi d'une ligne commandée (ex : commande AliExpress liée à une prise en charge).
 app.post("/api/achats/ligne/suivi", async (c) => {
   const b = await c.req.json().catch(() => ({}));
@@ -250,7 +261,7 @@ app.post("/api/achats/commander", async (c) => {
   if (!f) throw new AppError(404, "Fournisseur introuvable.");
   const [{ n: nbPanier }] = (await sql`SELECT count(*)::int AS n FROM commande_lignes WHERE fournisseur_id = ${id} AND statut = 'panier'`) as any[];
   if (!nbPanier) throw new AppError(400, "Le panier est vide.");
-  const [cmd] = (await sql`INSERT INTO commandes (fournisseur_id) VALUES (${id}) RETURNING id`) as any[];
+  const [cmd] = (await sql`INSERT INTO commandes (fournisseur_id, numero) VALUES (${id}, ${clean(b.numero, 80) || null}) RETURNING id`) as any[];
   const rows = (await sql`UPDATE commande_lignes SET statut = 'commandee', commandee_le = now(), commande_id = ${cmd.id} WHERE fournisseur_id = ${id} AND statut = 'panier' RETURNING id, reparation_id, libelle`) as any[];
   for (const r of rows) {
     if (r.reparation_id) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${r.reparation_id}, 'note', ${`Pièce commandée chez ${f.nom} : ${r.libelle}${signature(c)}`})`;
