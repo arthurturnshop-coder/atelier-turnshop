@@ -51,6 +51,7 @@ export function ligneListe(r: any, journal: any[]) {
     phone: r.telephone ?? "",
     email: r.email ?? "",
     echeance: r.echeance ? new Date(r.echeance).toISOString().slice(0, 10) : "",
+    express: r.express === true,
     aCommander: r.a_commander === true,
     pieceArrivee: r.piece_arrivee === true,
     pieceAValider: r.piece_a_valider === true,
@@ -89,6 +90,8 @@ app.get("/api/reparations", async (c) => {
   const vue = clean(c.req.query("vue"), 20) || "tout";
   const rows = (await sql`SELECT r.*, c.prenom, c.nom, c.telephone, c.email, t.marque, t.modele, t.serie, EXISTS (SELECT 1 FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie)))) AS volee, (SELECT tv.vole_note FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie))) LIMIT 1) AS vole_note FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.supprime_le IS NULL AND r.commande_client = false AND r.statut <> 'récupéré' AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) ORDER BY r.maj_le DESC, r.id DESC LIMIT 300`) as any[];
   const cmdIds = new Set(((await sql`SELECT DISTINCT reparation_id FROM commande_lignes WHERE reparation_id IS NOT NULL AND statut IN ('commandee','recue')`) as any[]).map((x) => x.reparation_id));
+  const expIds = new Set(((await sql`SELECT DISTINCT reparation_id FROM devis_lignes WHERE libelle ILIKE 'express%'`) as any[]).map((x) => x.reparation_id));
+  for (const r of rows) r.express = expIds.has(r.id);
   for (const r of rows) r.a_commander = r.statut === "en attente de pièce" && !cmdIds.has(r.id);
   const compteurs = {
     rdv: rows.filter((r) => r.en_magasin === false).length,
@@ -185,6 +188,7 @@ app.get("/api/reparation", async (c) => {
   const journal = (await sql`SELECT reparation_id, date, type, texte FROM journal WHERE reparation_id = ${id} ORDER BY id`) as any[];
   const cmds = (await sql`SELECT l.id, l.libelle, l.statut, COALESCE(l.suivi, co.suivi) AS suivi, f.nom AS fournisseur, l.commandee_le, l.recue_le FROM commande_lignes l JOIN fournisseurs f ON f.id = l.fournisseur_id LEFT JOIN commandes co ON co.id = l.commande_id WHERE l.reparation_id = ${id} AND l.statut <> 'panier' ORDER BY l.id`) as any[];
   const [tc] = (await sql`SELECT code_acces FROM trottinettes WHERE id = ${r.trottinette_id}`) as any[];
+  r.express = ((await sql`SELECT 1 AS x FROM devis_lignes WHERE reparation_id = ${id} AND libelle ILIKE 'express%' LIMIT 1`) as any[]).length > 0;
   return c.json({ ...ligneListe(r, journal), commandes: cmds.map((l) => ({ id: l.id, libelle: l.libelle, statut: l.statut, suivi: l.suivi ?? "", fournisseur: l.fournisseur, jours: l.commandee_le ? Math.floor((Date.now() - new Date(l.commandee_le).getTime()) / 86400000) : 0 })), trottinetteId: r.trottinette_id, codeAcces: tc?.code_acces ?? "", devis: await devisDe(id), acompte: await acomptesDe(id), statuts: STATUTS, ticketEntete: (await lireTicket()).entete, gardeInfo: { franchiseJours: GARDE.franchiseJours, prixCents: GARDE.prixCents, abandonJour: GARDE.abandonJour } });
 });
 
