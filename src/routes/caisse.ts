@@ -39,6 +39,10 @@ export async function soldeFidelite(clientId: number) {
   const [uti] = (await sql`SELECT COALESCE(sum(remise_cents), 0)::int AS n FROM ventes WHERE client_id = ${clientId}`) as any[];
   // Le bon d'achat ne devient utilisable que le lendemain : seules les ventes d'avant aujourd'hui (heure de Paris) comptent.
   const [avant] = (await sql`SELECT COALESCE(sum(total_cents + acompte_deduit_cents), 0)::int AS n FROM ventes WHERE client_id = ${clientId} AND type = 'vente' AND cree_le < date_trunc('day', now() AT TIME ZONE 'Europe/Paris') AT TIME ZONE 'Europe/Paris'`) as any[];
+  // Les remboursements faits sur une vente (SAV) viennent en déduction de ce que le client a dépensé.
+  const [rbT] = (await sql`SELECT COALESCE(sum(r.montant_cents), 0)::int AS n FROM remboursements r JOIN ventes v ON v.id = r.vente_id WHERE v.client_id = ${clientId} AND v.type = 'vente'`) as any[];
+  const [rbA] = (await sql`SELECT COALESCE(sum(r.montant_cents), 0)::int AS n FROM remboursements r JOIN ventes v ON v.id = r.vente_id WHERE v.client_id = ${clientId} AND v.type = 'vente' AND v.cree_le < date_trunc('day', now() AT TIME ZONE 'Europe/Paris') AT TIME ZONE 'Europe/Paris'`) as any[];
+  dep.n = Math.max(0, dep.n - rbT.n); avant.n = Math.max(0, avant.n - rbA.n);
   const depenseEuros = dep.n / 100;
   const gagneEuros = Math.floor(avant.n / 100 / p.eurosPourPalier) * p.remiseEuros;
   const { restants, fidUtiliseCents } = await bonsRestants(clientId);
