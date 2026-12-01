@@ -253,5 +253,7 @@ document.addEventListener("change",function(e){var t=e.target;if(t&&t.className=
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.id==="eq-mois"&&t.value){EQMOIS=t.value;EQ=null;render()}});
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.act==="avType")ACTS.avType()});
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.act==="setGarantie")ACTS.setGarantie(t)});
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&(t.dataset.act==="cPrix"||t.dataset.act==="cQte")){if(t.dataset.act==="cPrix"&&PAN[+t.dataset.i])PAN[+t.dataset.i].prix=t.value;render()}});
+document.addEventListener("keydown",function(e){var t=e.target;if(e.key==="Enter"&&t&&t.dataset&&(t.dataset.act==="cPrix"||t.dataset.act==="cQte"))t.blur()});
 document.addEventListener("input",function(e){var t=e.target;if(!t||!t.dataset)return;if(t.dataset.act==="cQte"){PAN[+t.dataset.i].quantite=Math.max(1,Number(t.value)||1)}if(t.dataset.act==="cPrix"){PAN[+t.dataset.i].prix=t.value;var pm=t.parentNode.parentNode.querySelector(".pmtag");if(pm){var l0=PAN[+t.dataset.i];pm.style.display=(l0.prix0!==undefined&&l0.prix0!==l0.prix)?"":"none"}}if(t.dataset.act==="cSerie"){var sl=PAN[+t.dataset.i];sl.series=sl.series||[];sl.series[+t.dataset.k]=t.value}});
 `;
