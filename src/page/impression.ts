@@ -239,7 +239,7 @@ function vCompta(){
   app.innerHTML="<div class='caisse'><h3>Compta · tickets Z et encaissements</h3>"+sub+(CLO.msg?"<div class='muted'>"+esc(CLO.msg)+"</div>":"")+cloHist()+"</div>"}
 function cloCharge(){return api("/caisse/session").then(function(d){CLO.d=d;render();if(CLO.scroll){CLO.scroll=false;cloVa()}}).catch(function(e){CLO.msg=e.message;render()})}
 function cloHistCharge(){if(!estResp())return;api("/caisse/cloture-historique?periode="+CLO.per).then(function(h){var y=window.scrollY;CLO.h=h;render();window.scrollTo(0,y)}).catch(function(e){CLO.msg=e.message;render()})}
-function cloVa(){var e=document.getElementById("clo-card");if(e)e.scrollIntoView({block:"start"});var i=document.querySelector("input[data-cnt='clo-compte']");if(i)i.focus({preventScroll:true})}
+function cloVa(){var fo=document.getElementById("clo-fond");if(fo){var tt=fo.closest?fo.closest(".dl"):null;(tt||fo).scrollIntoView({block:"center"});fo.focus({preventScroll:true});fo.select();return}var e=document.getElementById("clo-card");if(e)e.scrollIntoView({block:"start"});var i=document.querySelector("input[data-cnt='clo-compte']");if(i)i.focus({preventScroll:true})}
 ACTS.cloMvSens=function(b){CLO.mvs=b.dataset.m;render()};
 ACTS.cloMouv=async function(){var sens=CLO.mvs==="sortie"?"sortie":"entree";var mt=document.getElementById("clo-mm"),mo=document.getElementById("clo-mo");
   if(!mt||!mt.value){alert("Indique le montant.");return}
