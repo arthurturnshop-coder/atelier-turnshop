@@ -164,6 +164,8 @@ app.post("/api/stock/maj", async (c) => {
   } else {
     await sql`UPDATE stock_produits SET nom = ${clean(b.nom, 200) || p.nom}, prix_cents = ${cents(b.prix) ?? p.prix_cents}, achat_ht_cents = ${b.achat === "" ? null : (cents(b.achat) ?? p.achat_ht_cents)}, emplacement = ${b.emplacement !== undefined ? emp(b.emplacement) : p.emplacement}, stock_min = ${b.min !== undefined && String(b.min).trim() !== "" ? Math.max(0, Math.round(Number(b.min) || 0)) : p.stock_min}, maj_le = now() WHERE id = ${id}`;
   }
+  // Un prix modifié vaut pour toutes les boutiques : même code produit chez Amiens et Rouen.
+  if (b.prix !== undefined && String(b.prix).trim() !== "" && cents(b.prix) !== null && p.code && !String(p.code).startsWith("tmp")) await sql`UPDATE stock_produits SET prix_cents = ${cents(b.prix)}, maj_le = now() WHERE code = ${p.code} AND id <> ${id}`;
   return c.json({ message: "Enregistré." });
 });
 
