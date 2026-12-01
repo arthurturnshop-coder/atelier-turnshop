@@ -10,7 +10,7 @@ function repHtml(r){
   var abs=r.en_magasin===false;
   return"<div class='rep'><div class='st'><b>"+esc(day(r.date_depot))+"</b><span class='tag'>"+esc(r.statut)+"</span>"+(abs?"<span class='tag warn'>Trottinette pas en magasin</span>":"")+(r.sous_garantie?"<span class='tag ok'>Sous garantie</span>":"")+"</div><div>"+esc(r.panne)+"</div>"+hist
     +(abs?"<button data-act='arrivee' data-id='"+r.id+"'>Trottinette arrivée</button>":"")
-    +"<button class='sec' data-act='ouvrirFiche' data-id='"+r.id+"'>Ouvrir la fiche</button>"+factRep(r)+blocAvisRep(r)+"</div>"}
+    +"<button class='sec' data-act='repday' data-id='"+r.id+"' data-v='"+(r.repday?0:1)+"'>"+(r.repday?"⚡ Repday ✓ (retirer)":"⚡ Ajouter Repday")+"</button><button class='sec' data-act='ouvrirFiche' data-id='"+r.id+"'>Ouvrir la fiche</button>"+factRep(r)+blocAvisRep(r)+"</div>"}
 function factRep(r){
   if(!PACH||!CUR||PACH.id!==CUR.id)return"";
   var f=PACH.list.filter(function(x){return x.reparationId===r.id});
@@ -23,7 +23,7 @@ function payeLib(r){
 function repLigne(r){
   var j=(r.journal||[]).map(function(x){return"<div class='hist'>"+esc(dayHour(x.date))+" · "+esc(x.texte)+"</div>"}).join("");
   return"<div class='rep'><div class='st'><b>"+esc(day(r.date_depot))+"</b><span class='tag'>"+esc(r.statut)+"</span>"+payeLib(r)+(r.sous_garantie?"<span class='tag ok'>Sous garantie</span>":"")+"</div><div>"+esc(r.panne)+"</div>"
-    +"<button class='sec' data-act='ouvrirFiche' data-id='"+r.id+"'>Ouvrir la fiche</button>"+factRep(r)
+    +"<button class='sec' data-act='repday' data-id='"+r.id+"' data-v='"+(r.repday?0:1)+"'>"+(r.repday?"⚡ Repday ✓ (retirer)":"⚡ Ajouter Repday")+"</button><button class='sec' data-act='ouvrirFiche' data-id='"+r.id+"'>Ouvrir la fiche</button>"+factRep(r)
     +(j?"<details style='margin-top:6px'><summary class='muted' style='cursor:pointer'>Journal du passage</summary>"+j+"</details>":"")+"</div>"}
 function recepForm(t){
   return"<div class='rep'><div class='step'>Nouvelle prise en charge pour "+esc(t.marque+" "+t.modele)+"</div>"
