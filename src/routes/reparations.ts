@@ -253,6 +253,7 @@ app.post("/api/reparations/maj", async (c) => {
   let touche = false;
   if (changed) {
     await sql`UPDATE reparations SET statut = ${statut}, maj_le = now(), pret_le = ${statut === "prêt" ? sql`now()` : (statut === "récupéré" ? sql`pret_le` : null)} WHERE id = ${id}`;
+    if (statut === "récupéré") await sql`UPDATE commande_lignes SET remise_le = now() WHERE reparation_id = ${id} AND remise_le IS NULL AND boite IS NOT NULL AND boite <> ''`; // le client a tout récupéré : les casiers se libèrent
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'statut', ${`Statut : ${r.statut} → ${statut}${signature(c)}`})`;
     touche = true;
     if (statut === "prêt") void envoyerPret(id);
@@ -433,6 +434,8 @@ app.post("/api/reparations/avis", async (c) => {
 });
 
 // Vue « Mes casiers » : chaque boîte avec sa prise en charge (matériel) et les pièces rangées dedans.
+// Rattrapage : pièces restées dans un casier alors que la prise en charge est déjà récupérée.
+await sql`UPDATE commande_lignes l SET remise_le = now() FROM reparations r WHERE r.id = l.reparation_id AND r.statut = 'récupéré' AND l.remise_le IS NULL AND l.boite IS NOT NULL AND l.boite <> ''`;
 app.get("/api/casiers", async (c) => {
   const pcs = (await sql`SELECT r.id, r.boite, r.statut, r.panne, r.magasin, cl.prenom, cl.nom, cl.telephone FROM reparations r JOIN clients cl ON cl.id = r.client_id WHERE r.boite IS NOT NULL AND r.boite <> '' AND r.supprime_le IS NULL AND r.statut <> 'récupéré' AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)})`) as any[];
   const pieces = (await sql`SELECT l.id, l.libelle, l.quantite, l.boite, l.recue_le, l.reparation_id, cl.prenom, cl.nom FROM commande_lignes l JOIN reparations r ON r.id = l.reparation_id JOIN clients cl ON cl.id = r.client_id WHERE l.boite IS NOT NULL AND l.boite <> '' AND l.remise_le IS NULL AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)})`) as any[];
