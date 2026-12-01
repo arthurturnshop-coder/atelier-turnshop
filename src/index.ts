@@ -30,6 +30,7 @@ import "./routes/defi";
 import "./routes/process";
 import "./routes/marketing";
 import "./routes/equipe";
+import "./routes/checklist";
 import "./routes/coffre";
 import "./routes/stats";
 import "./routes/commandes";

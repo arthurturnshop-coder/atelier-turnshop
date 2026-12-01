@@ -66,7 +66,7 @@ function renderWho(){
   if(!on){var rq=document.getElementById("rq");if(rq)rq.value="";rechHide()}
   var el=document.getElementById("who");if(!el)return;
   if(on&&typeof pcrLoad==="function")pcrLoad();
-  el.innerHTML=on?"<span>"+esc(PRENOM)+" · "+esc(MAG||"Secours")+"</span>"+(ROLE==="admin"?"<button class='"+(VTOUS?"":"sec")+"' data-act='vueTous' title='Admin : voir Rouen et Amiens mélangés' style='margin-left:6px'>"+(VTOUS?"Vue : tous les magasins":"Vue : "+esc(MAG))+"</button>":"")+"<button class='sec' data-act='actLock' title='Verrouiller le poste' style='margin-left:6px'>&#128274;</button>"+"<button class='gear"+(TAB==="chat"?" on":"")+"' data-act='tab' data-tab='chat' title='Chat équipe' style='position:relative'>&#128172;<span id='chatb' style='display:none;position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;font-weight:700'></span></button><button class='gear"+(TAB==="retours"?" on":"")+"' data-act='tab' data-tab='retours' title='Signaler un bug ou une idée'>&#128161;</button>"+((ROLE==="admin"||ROLE==="responsable")?"<button class='gear"+(TAB==="stats"?" on":"")+"' data-act='tab' data-tab='stats' title='Statistiques'>&#128202;</button>":"")+(ROLE==="admin"?"<button class='gear"+(TAB==="param"?" on":"")+"' data-act='tab' data-tab='param' title='Paramètres'>&#9881;</button>":"")+"<button class='sec' data-act='logout'>Déconnexion</button>":""}
+  el.innerHTML=on?"<span>"+esc(PRENOM)+" · "+esc(MAG||"Secours")+"</span>"+(ROLE==="admin"?"<button class='"+(VTOUS?"":"sec")+"' data-act='vueTous' title='Admin : voir Rouen et Amiens mélangés' style='margin-left:6px'>"+(VTOUS?"Vue : tous les magasins":"Vue : "+esc(MAG))+"</button>":"")+"<button class='sec' data-act='actLock' title='Verrouiller le poste' style='margin-left:6px'>&#128274;</button>"+"<button class='gear"+(TAB==="chat"?" on":"")+"' data-act='tab' data-tab='chat' title='Chat équipe' style='position:relative'>&#128172;<span id='chatb' style='display:none;position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;font-weight:700'></span></button><button class='gear"+(TAB==="retours"?" on":"")+"' data-act='tab' data-tab='retours' title='Signaler un bug ou une idée'>&#128161;</button>"+((ROLE==="admin"||ROLE==="responsable")?"<button class='gear"+(TAB==="stats"?" on":"")+"' data-act='tab' data-tab='stats' title='Statistiques'>&#128202;</button>":"")+(ROLE==="admin"?"<button class='gear"+(TAB==="check"?" on":"")+"' data-act='tab' data-tab='check' title='Checklist des modifications'>&#9989;</button>":"")+(ROLE==="admin"?"<button class='gear"+(TAB==="param"?" on":"")+"' data-act='tab' data-tab='param' title='Paramètres'>&#9881;</button>":"")+"<button class='sec' data-act='logout'>Déconnexion</button>":""}
 var VIEWF=0,VIEWC=0;
 function viewSave(){
   if(!TOK&&!PW)return;
@@ -82,7 +82,7 @@ function viewRestore(){
   var hs=(location.hash||"").replace("#","").split("/");
   if(hs[0]){if(!s)s={};s.t=hs[0];if(hs[1])s.a=hs[1]}
   if(!s)return;
-  var ok=TABS.some(function(t){return t[0]===s.t})||s.t==="stats"||s.t==="retours"||s.t==="chat"||(s.t==="param"&&ROLE==="admin");
+  var ok=TABS.some(function(t){return t[0]===s.t})||s.t==="stats"||s.t==="retours"||s.t==="chat"||(s.t==="check"&&ROLE==="admin")||(s.t==="param"&&ROLE==="admin");
   if(ok)TAB=s.t;
   if(["liste","planning","creer","devis"].indexOf(s.a)>=0)ATSUB=s.a;
   if(s.v)VUE=s.v;
@@ -118,7 +118,7 @@ function render0(){
   renderWho();
   if(!TOK&&!PW){vLogin();return}
   nav.innerHTML=TABS.filter(function(t){return (t[0]!=="param"||ROLE==="admin")&&(t[0]!=="compta"||ROLE==="admin")}).map(function(t){return"<button data-act='tab' data-tab='"+t[0]+"'"+(TAB===t[0]?" class='on'":"")+">"+t[1]+"</button>"}).join("")+"<button data-act='pcrPop' title='Pièces à remettre aux clients' style='margin:0 0 0 auto;align-self:center;flex:0 0 auto;background:var(--vert);color:#fff;border:0;border-radius:8px;padding:11px 20px;font-size:15px;font-weight:700;text-transform:none;letter-spacing:0'>&#128230; Client"+(typeof PCR!=="undefined"&&PCR&&PCR.pieces.length?" ("+PCR.pieces.length+")":"")+"</button>";
-  try{({accueil:vAccueil,enc:vEnc,cmd:vCmd,stock:vStock,etq:vEtq,param:vParam,stats:vStats,compta:vCompta,retours:vRetours,rsite:vRsite,chat:vChat,process:vProcess,mkt:vMarketing,equipe:vEquipe,cli:function(){CLV.ventes=CLV.ventes;vClient();clCharge()}})[TAB]()}finally{viewSave();if(typeof etqSync==='function')etqSync()}if(typeof chatBadge==="function")chatBadge()}
+  try{({accueil:vAccueil,enc:vEnc,cmd:vCmd,stock:vStock,etq:vEtq,param:vParam,stats:vStats,compta:vCompta,retours:vRetours,rsite:vRsite,chat:vChat,process:vProcess,mkt:vMarketing,equipe:vEquipe,check:vCheck,cli:function(){CLV.ventes=CLV.ventes;vClient();clCharge()}})[TAB]()}finally{viewSave();if(typeof etqSync==='function')etqSync()}if(typeof chatBadge==="function")chatBadge()}
 
 // Bips de scan : aigu et court = OK, grave et long = code inconnu
 var AUDIOCTX=null;
