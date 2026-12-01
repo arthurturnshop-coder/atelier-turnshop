@@ -174,6 +174,7 @@ function acsSum(){return ACS.reduce(function(s,x){return s+x.cents},0)}
 function acompteHtml(f){
   var P=payInfo(f),a=P.a,tot=P.tot,net=P.net,due=P.due;
   var h="<div class='card'><div class='step'>💶 Paiements de la réparation</div>";
+  if(PECPEND&&PECPEND.id===f.id)h+="<div class='tk' style='border-left-color:var(--orange,#e67e22);margin:0 0 8px'><b>Prise en charge pas encore validée</b><br><span class='muted'>Complète prestations et pièces, puis encaisse l acompte : le ticket s imprimera tout seul.</span></div>";
   var etat=a.facture?["Facturé","ok"]:(tot>0?(due<=0?(due<0?["Trop perçu : à rembourser","warn"]:["Soldé : prêt à facturer","ok"]):(net>0?["Acompte versé : reste "+eur(due),"warn"]:["Aucun paiement","warn"])):["Devis vide","warn"]);
   h+="<div class='paytiles'><div><span>Total du devis</span><b>"+(tot>0?eur(tot):"—")+"</b></div><div><span>Déjà versé</span><b>"+eur(net)+"</b></div><div class='"+(due>0?"due":"okk")+"'><span>"+(due<0?"À rembourser":"Reste à payer")+"</span><b>"+(tot>0?eur(Math.abs(due)):"—")+"</b></div></div>"
     +"<div style='margin:6px 0'><span class='tag "+etat[1]+"'>"+etat[0]+(a.facture&&a.facture.numero?" "+esc(a.facture.numero):"")+"</span></div>";
