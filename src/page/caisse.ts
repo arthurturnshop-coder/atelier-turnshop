@@ -50,7 +50,7 @@ function avCondition0(a){
   return"du "+day(a.dateDebut)+" au "+day(a.dateFin)+(a.seuilCents>0?" dès "+(a.seuilCents/100)+" € d'achat":"")}
 function remiseCents(){var brut=panierTotal();return CUSE&&CFID?Math.min(Math.round(CFID.disponibleEuros*100),brut-avRemTotal(brut)):0}
 var CNET=0;
-function renduTxt(){var t=0;["pc","pe","pv","pb"].forEach(function(i){var e=document.getElementById(i);t+=pxCents(e?e.value:"")||0});var x=t-CNET;return x>0&&CPAY&&(document.getElementById("pe")?pxCents(document.getElementById("pe").value)>=x:true)?"💶 À rendre au client : "+eur(x):""}
+function renduTxt(){var t=0;["pc","pe","pv","pb"].forEach(function(i){var e=document.getElementById(i);t+=pxCents(e?e.value:"")||0});var x=t-CNET;return CNET>0&&x>0&&CPAY&&(document.getElementById("pe")?pxCents(document.getElementById("pe").value)>=x:true)?"💶 À rendre au client : "+eur(x):""}
 document.addEventListener("input",function(e){if(e.target&&/^p[cevb]$/.test(e.target.id)){var r=document.getElementById("pay-rendu");if(r)r.textContent=renduTxt()}});
 function lirePay(){CPAY={carte:v("pc"),especes:v("pe"),virement:v("pv"),bon_achat:v("pb")}}
 function dateLongue(d){try{return new Date(d).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Paris"})}catch(e){return d||""}}
