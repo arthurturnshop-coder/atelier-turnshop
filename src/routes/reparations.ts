@@ -172,6 +172,7 @@ app.post("/api/reparations", async (c) => {
   const enMagasin = b.enMagasin !== false;
   const garantie = b.sousGarantie === true;
   const [r] = await sql`INSERT INTO reparations (client_id, trottinette_id, panne, etat, remarques, date_depot, en_magasin, sous_garantie, magasin) VALUES (${clientId}, ${trottId}, ${panne}, ${clean(b.etat, 500)}, ${clean(b.remarques, 1000)}, ${date}, ${enMagasin}, ${garantie}, ${c.get("user")?.magasin ?? null}) RETURNING id`;
+  if (b.repday === true) await sql`UPDATE reparations SET repday = true WHERE id = ${r.id}`;
   if (clean(b.codeAcces, 60)) await sql`UPDATE trottinettes SET code_acces = ${clean(b.codeAcces, 60)} WHERE id = ${trottId}`;
   const affNouv = affairesClean(b.affaires);
   if (affNouv.length) {

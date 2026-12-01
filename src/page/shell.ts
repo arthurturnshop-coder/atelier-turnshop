@@ -277,6 +277,7 @@ body{background:#d9ded9}
 .fiche2 textarea{width:100%;box-sizing:border-box}
 .ofb{border-top:1px solid #d3dbd5;padding:6px 0}.ofb ul{margin:4px 0 0 18px;padding:0}
 .ofi{background:var(--vert);color:#fff;border:0;border-radius:50%;width:22px;height:22px;min-height:0;padding:0;font-size:13px;margin-left:6px;cursor:pointer}
+.pec2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}.pec2>.cre-sec{display:flex;flex-direction:column;gap:10px}.pec2 .pan textarea:first-of-type,.pec2 .pan #cr-p{flex:1;min-height:200px}@media(max-width:760px){.pec2{grid-template-columns:1fr}}
 </style></head><body><header><span>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
