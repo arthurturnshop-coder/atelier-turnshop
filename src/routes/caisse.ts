@@ -54,7 +54,8 @@ app.get("/api/caisse/client", async (c) => {
   const [cl] = (await sql`SELECT id, prenom, nom, telephone, email, cree_le, (to_char(cree_le AT TIME ZONE 'Europe/Paris', 'MM-DD') = to_char(now() AT TIME ZONE 'Europe/Paris', 'MM-DD')) AS meme_jour, (extract(year FROM now() AT TIME ZONE 'Europe/Paris') - extract(year FROM cree_le AT TIME ZONE 'Europe/Paris'))::int AS annees FROM clients WHERE id = ${id}`) as any[];
   if (!cl) throw new AppError(404, "Client introuvable.");
   const ctx = await contexteClient(id);
-  return c.json({ client: { id: cl.id, name: `${cl.prenom} ${cl.nom}`.trim(), phone: cl.telephone, email: cl.email, anniversaire: cl.meme_jour && cl.annees >= 1 ? { annees: cl.annees, prixCents: ANNIV_PRIX_CENTS } : null }, fidelite: { ...(await soldeFidelite(id)), depenseCents: ctx.depenseCents, recus: ctx.recus } });
+  const acomptes = ((await sql`SELECT reparation_id, COALESCE(sum(total_cents - utilise_cents), 0)::int AS reste FROM ventes WHERE client_id = ${id} AND type = 'acompte' AND reparation_id IS NOT NULL AND total_cents - utilise_cents > 0 GROUP BY reparation_id ORDER BY reparation_id`) as any[]).map((x) => ({ repairId: x.reparation_id, resteCents: x.reste }));
+  return c.json({ acomptes, client: { id: cl.id, name: `${cl.prenom} ${cl.nom}`.trim(), phone: cl.telephone, email: cl.email, anniversaire: cl.meme_jour && cl.annees >= 1 ? { annees: cl.annees, prixCents: ANNIV_PRIX_CENTS } : null }, fidelite: { ...(await soldeFidelite(id)), depenseCents: ctx.depenseCents, recus: ctx.recus } });
 });
 
 // Trouver un client à partir d'un scan (douchette = clavier) : email, téléphone, numéro de client,
@@ -334,8 +335,14 @@ app.post("/api/caisse/encaisser", async (c) => {
   // Acomptes déjà versés sur cette réparation : déduits du total, dans l'ordre, sans jamais dépasser ce qui reste à payer.
   const deduits: { id: number; cents: number }[] = [];
   let aDeduire = brut - remAvantages - remiseCents;
-  if (reparationId) {
-    const ac = (await sql`SELECT id, total_cents - utilise_cents AS reste FROM ventes WHERE reparation_id = ${reparationId} AND type = 'acompte' AND total_cents - utilise_cents > 0 ORDER BY id`) as any[];
+  // Vente faite en caisse rapide pour un client qui a déjà versé un acompte (non lié à la vente) : déduction possible si c'est bien son acompte.
+  let repAc = reparationId;
+  if (!repAc && Number(b.acompteRepairId) > 0 && clientId) {
+    const [rr] = (await sql`SELECT client_id FROM reparations WHERE id = ${Number(b.acompteRepairId)}`) as any[];
+    if (rr && rr.client_id === clientId) repAc = Number(b.acompteRepairId);
+  }
+  if (repAc) {
+    const ac = (await sql`SELECT id, total_cents - utilise_cents AS reste FROM ventes WHERE reparation_id = ${repAc} AND type = 'acompte' AND total_cents - utilise_cents > 0 ORDER BY id`) as any[];
     for (const a of ac) {
       const x = Math.min(a.reste, aDeduire);
       if (x <= 0) break;
@@ -363,6 +370,11 @@ app.post("/api/caisse/encaisser", async (c) => {
   if (payeTotal !== totalCents) throw new AppError(400, `Les paiements (${(payeTotal / 100).toFixed(2)} €) ne correspondent pas au total (${(totalCents / 100).toFixed(2)} €).`);
 
   const u = c.get("user");
+  // Garde-fou : une réparation déjà facturée ne se refacture pas (évite de faire payer deux fois le client).
+  if (reparationId) {
+    const [deja] = (await sql`SELECT numero_facture FROM ventes WHERE reparation_id = ${reparationId} AND type = 'vente' ORDER BY id LIMIT 1`) as any[];
+    if (deja) throw new AppError(409, `Cette réparation a déjà été facturée (${deja.numero_facture ?? "facture existante"}). Rien à encaisser de plus : ouvre la facture depuis la fiche.`);
+  }
   const vendeur = await vendeurParMdp(c, b.mdpCaissier);
   const p = await lireParametres();
   const pointsGagnes = Math.floor((totalCents + acompteDeduit) / 100 / p.eurosPourPalier);

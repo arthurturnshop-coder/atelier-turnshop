@@ -6,7 +6,10 @@ function affBanner(a){return a&&a.length?"<div class='card avbox' style='border:
 var CVEH=false;
 var CAV=null,CAVBUSY=false,CAVOFF=[],CREC=null,CHIST=null,CHOPEN=0;
 var PRESTA=null,PRESBUSY=false,DEVHINT="",CACO=0,DEVOPT=0;
-function acoDeduit(reste){return CREP&&CACO>0?Math.max(0,Math.min(CACO,reste)):0}
+var CAUSE=0,CACL=null;
+function acoLoad(){if(CCLI&&!CREP&&(!CACL||CACL.id!==CCLI.id)&&!(CACL&&CACL.busy===CCLI.id)){var cid=CCLI.id;CACL={id:cid,list:[],busy:cid};api("/caisse/client?id="+cid).then(function(d){CACL={id:cid,list:d.acomptes||[]};CAUSE=0;render()}).catch(function(){CACL={id:cid,list:[]}})}}
+function acoSel(){if(CREP||!CCLI||!CACL||CACL.id!==CCLI.id||!CAUSE)return 0;var x=(CACL.list||[]).filter(function(a){return a.repairId===CAUSE})[0];return x?x.resteCents:0}
+function acoDeduit(reste){var m=CREP?CACO:acoSel();return m>0?Math.max(0,Math.min(m,reste)):0}
 var CLIV={adresse:"",cp:"",ville:""};
 function livIdx(){for(var i=0;i<PAN.length;i++)if(/^Livraison à domicile/i.test(PAN[i].libelle))return i;return -1}
 function livHtml(){
@@ -173,6 +176,7 @@ function caisseHtml(){
   h+="<div class='card'><div class='step'>Client (scan carte, email ou téléphone)</div><div class='search'><input id='cq' placeholder='Scan carte, email ou téléphone'><button data-act='cScan'>Chercher</button></div>";
   if(CCLI)h+="<div style='margin-top:8px'><b>"+esc(CCLI.name)+"</b> <span class='muted'>"+esc(CCLI.phone||"")+"</span> <button class='link' data-act='cClient0'>Retirer</button></div>"+avisBandeau(CCLI.id)+"<div class='actions' style='margin-top:4px'><button class='sec' data-act='cProfil'>Voir le profil</button><button class='sec' data-act='cProfilMod'>Modifier</button></div>"+(CCLI.anniversaire?"<div class='card avbox' style='margin-top:6px'><b>🎂 C'est son anniversaire !</b><div class='muted'>"+CCLI.anniversaire.annees+" an"+(CCLI.anniversaire.annees>1?"s":"")+" que le compte existe : proposer la révision à "+eur(CCLI.anniversaire.prixCents)+".</div></div>":"");
   else h+="<div class='muted' style='margin-top:6px'>Vente sans client.</div>";
+  if(CCLI&&!CREP){acoLoad();if(CACL&&CACL.id===CCLI.id&&(CACL.list||[]).length)h+="<div class='card avbox'><b>💶 Acompte déjà versé par ce client</b>"+CACL.list.map(function(a){var on=CAUSE===a.repairId;return"<div class='hrow'><span>"+pcn(a.repairId)+" · <b>"+eur(a.resteCents)+"</b></span><button class='"+(on?"":"sec")+"' data-act='cAcoUse' data-id='"+a.repairId+"'>"+(on?"✓ Déduit de cette vente":"Déduire de cette vente")+"</button></div>"}).join("")+"<div class='muted'>Si c'est pour cet achat (ex : chargeur), déduis-le pour ne pas faire payer deux fois.</div></div>"}
   if(CCLI&&CFID){
     var gagne=Math.floor(net/100/CFID.regle.eurosPourPalier);
     h+="<div class='fidbox'><b>Fidélité</b><div>Déjà dépensé en caisse : "+(CFID.depenseEuros).toFixed(2).replace(".",",")+" € · prochain palier dans "+CFID.prochainPalierIn.toFixed(2).replace(".",",")+" €</div>"
