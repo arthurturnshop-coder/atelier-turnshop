@@ -92,8 +92,9 @@ app.get("/api/reparations", async (c) => {
   for (const r of rows) r.a_commander = r.statut === "en attente de pièce" && !cmdIds.has(r.id);
   const compteurs = {
     rdv: rows.filter((r) => r.en_magasin === false).length,
-    afaire: rows.filter((r) => r.en_magasin !== false && r.sous_garantie !== true && ["reçu", "diagnostic", "devis envoyé", "à faire", "en réparation"].includes(r.statut)).length,
-    repday: rows.filter((r) => r.en_magasin !== false && r.sous_garantie !== true && r.repday === true && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut)).length,
+    afaire: rows.filter((r) => r.en_magasin !== false && r.repday !== true && ["reçu", "devis envoyé", "à faire", "en réparation"].includes(r.statut)).length,
+    repday: rows.filter((r) => r.en_magasin !== false && r.repday === true && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut)).length,
+    diag: rows.filter((r) => r.en_magasin !== false && r.repday !== true && r.statut === "diagnostic").length,
     attente: rows.filter((r) => r.en_magasin !== false && r.statut === "devis envoyé").length,
     commande: rows.filter((r) => r.statut === "en attente de pièce" && !r.a_commander).length,
     acommander: rows.filter((r) => r.a_commander).length,
@@ -103,8 +104,9 @@ app.get("/api/reparations", async (c) => {
   };
   const filtre = (r: any) => {
     if (vue === "rdv") return r.en_magasin === false;
-    if (vue === "repday") return r.en_magasin !== false && r.sous_garantie !== true && r.repday === true && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut);
-    if (vue === "afaire") return r.en_magasin !== false && r.sous_garantie !== true && r.repday !== true && ["reçu", "diagnostic", "devis envoyé", "à faire", "en réparation"].includes(r.statut);
+    if (vue === "repday") return r.en_magasin !== false && r.repday === true && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut);
+    if (vue === "diag") return r.en_magasin !== false && r.repday !== true && r.statut === "diagnostic";
+    if (vue === "afaire") return r.en_magasin !== false && r.repday !== true && ["reçu", "devis envoyé", "à faire", "en réparation"].includes(r.statut);
     if (vue === "attente") return r.en_magasin !== false && r.statut === "devis envoyé";
     if (vue === "commande") return r.statut === "en attente de pièce" && !r.a_commander;
     if (vue === "acommander") return r.a_commander === true;
