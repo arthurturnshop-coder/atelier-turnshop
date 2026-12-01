@@ -279,6 +279,7 @@ body{background:#d9ded9}
 .ofi{background:var(--vert);color:#fff;border:0;border-radius:50%;width:22px;height:22px;min-height:0;padding:0;font-size:13px;margin-left:6px;cursor:pointer}
 .pec2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}.pec2>.cre-sec{display:flex;flex-direction:column;gap:10px}.pec2 .pan textarea:first-of-type,.pec2 .pan #cr-p{flex:1;min-height:200px}@media(max-width:760px){.pec2{grid-template-columns:1fr}}
 .fiche3{align-items:stretch}.fiche3>.card.pan{display:flex;flex-direction:column}.fiche3 .pan #fp{flex:2;min-height:160px}.fiche3 .pan #fc{flex:1;min-height:100px}.fusion>.card{border:0;box-shadow:none;background:transparent;padding:0;margin:0 0 12px}.fusion>.card+.card{border-top:1px solid #d3dbd5;padding-top:12px}
+.stro [data-act='stDelta'],.stro [data-act='stEdit'],.stro [data-act='stDel'],.stro [data-act='stFus'],.stro [data-act='stCodeAdd'],.stro [data-act='stCodeRet'],.stro [data-act='stCodesShopify'],.stro [data-act='stCodesFourn'],.stro [data-act='viderTests']{display:none!important}
 </style></head><body><header><span>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;

@@ -116,6 +116,21 @@ export async function entreeStock(b: { min?: any; code?: any; nom?: any; prix?: 
   return p;
 }
 
+// Chaque boutique peut VOIR le stock de l'autre, mais ne modifie que le sien (admins : les deux).
+const ECRITURES = ["/api/stock/rapide", "/api/stock/maj", "/api/stock/archiver", "/api/stock/inventaire", "/api/stock/code-ajouter", "/api/stock/code-retirer", "/api/stock/fusionner", "/api/stock/reappro/ajouter"];
+app.use("/api/stock/*", async (c, next) => {
+  if (c.req.method !== "POST" || !ECRITURES.includes(c.req.path)) return next();
+  const u = c.get("user") as any;
+  if (!u || u.secours || u.role === "admin" || u.tous) return next();
+  const b = await c.req.json().catch(() => ({}));
+  if (c.req.path === "/api/stock/inventaire" && !b.appliquer) return next();
+  let cible: string | null = null;
+  if (b.id !== undefined && b.id !== null) cible = ((await sql`SELECT magasin FROM stock_produits WHERE id = ${Number(b.id)}`) as any[])[0]?.magasin ?? null;
+  else cible = mag(c, b);
+  if (cible && u.magasin && cible !== u.magasin) throw new AppError(403, `Le stock de ${cible} est en lecture seule : tu ne peux modifier que le stock de ${u.magasin}.`);
+  return next();
+});
+
 app.get("/api/stock", async (c) => {
   const q = clean(c.req.query("q"), 60).toLowerCase();
   const m = mag(c);
