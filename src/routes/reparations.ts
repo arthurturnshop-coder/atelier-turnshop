@@ -50,6 +50,7 @@ export function ligneListe(r: any, journal: any[]) {
     client: `${r.prenom} ${r.nom}`.trim(),
     phone: r.telephone ?? "",
     email: r.email ?? "",
+    echeance: r.echeance ? new Date(r.echeance).toISOString().slice(0, 10) : "",
     aCommander: r.a_commander === true,
     pieceArrivee: r.piece_arrivee === true,
     pieceAValider: r.piece_a_valider === true,
@@ -150,6 +151,17 @@ app.post("/api/reparations/repday", async (c) => {
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${(b.v === true ? "Repday activé" : "Repday retiré") + signature(c)})`;
   return c.json({ ok: true });
 });
+app.post("/api/reparations/echeance", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.id);
+  const [r] = await sql`SELECT id FROM reparations WHERE id = ${id} AND supprime_le IS NULL`;
+  if (!r) throw new AppError(404, "Réparation introuvable.");
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(b.date ?? "") ? b.date : null;
+  await sql`UPDATE reparations SET echeance = ${d}, maj_le = now() WHERE id = ${id}`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${(d ? "Prévue pour le " + d.split("-").reverse().join("/") : "Échéance retirée") + signature(c)})`;
+  return c.json({ ok: true });
+});
+
 app.post("/api/reparations/express", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const id = Number(b.id);
@@ -190,6 +202,7 @@ app.post("/api/reparations", async (c) => {
   const garantie = b.sousGarantie === true;
   const [r] = await sql`INSERT INTO reparations (client_id, trottinette_id, panne, etat, remarques, date_depot, en_magasin, sous_garantie, magasin) VALUES (${clientId}, ${trottId}, ${panne}, ${clean(b.etat, 500)}, ${clean(b.remarques, 1000)}, ${date}, ${enMagasin}, ${garantie}, ${c.get("user")?.magasin ?? null}) RETURNING id`;
   if (b.repday === true) await sql`UPDATE reparations SET repday = true WHERE id = ${r.id}`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(b.echeance ?? "")) await sql`UPDATE reparations SET echeance = ${b.echeance} WHERE id = ${r.id}`;
   if (clean(b.codeAcces, 60)) await sql`UPDATE trottinettes SET code_acces = ${clean(b.codeAcces, 60)} WHERE id = ${trottId}`;
   const affNouv = affairesClean(b.affaires);
   if (affNouv.length) {

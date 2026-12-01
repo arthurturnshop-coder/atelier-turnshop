@@ -25,4 +25,5 @@ export const MODIFS: Modif[] = [
   { id: "m021", date: "2026-12-01", titre: "Téléphone sans le 0 initial corrigé automatiquement", ou: "Création client / modification du profil", detail: "712345678 devient 0712345678, +33 6… devient 06…." },
   { id: "m022", date: "2026-12-01", titre: "Code secret : plus de pré-remplissage par le navigateur", ou: "Écran « Poste verrouillé » et « Qui encaisse ? »", detail: "Le champ du code 3 chiffres n'est plus un champ mot de passe." },
   { id: "m023", date: "2026-12-01", titre: "Cette checklist", ou: "Bouton ✅ en haut à droite (admin)", detail: "Chaque modif est ajoutée en bas de la liste ; tu coches quand tu as vérifié." },
+  { id: "m024", date: "2026-12-01", titre: "Prise en charge : choisir la planification (Repday, demain, 3 jours, semaine)", ou: "Création d'une prise en charge, fiche du véhicule, fiche réparation (« Prévue pour »)", detail: "Liste : Repday aujourd'hui, Demain, Dans 3 jours, Cette semaine, Semaine prochaine. Choisir « aujourd'hui » coche Repday. La date s'affiche en étiquette 📅 sur le ticket de l'atelier et reste modifiable sur la fiche." },
 ];
