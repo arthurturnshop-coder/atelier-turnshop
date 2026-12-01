@@ -42,9 +42,39 @@ function vCreer(){
     +(m==="prise"?"<label><input id='cr-pec' type='checkbox' checked> Imprimer le ticket</label>":"")+"</div>"
     +(m==="prise"?"<div style='display:flex;align-items:center;gap:10px'><span class='muted'>Nombre de tickets</span>"+pecNbSelect("cr")+"</div>":"")+"</div>";
   h+="</div>";
-  h+="<div class='cre-bar'><button data-act='creOk'"+(CRE.busy?" disabled":"")+" style='min-width:260px'>"+(m==="devis"?"Créer le devis":(m==="rdv"?"Créer le rendez-vous":"Créer la prise en charge"))+"</button><button class='sec' data-act='creAnnule'>Annuler</button></div>";
+  if(m==="prise")h+=creDevisHtml()+creAcompteHtml();
+  if(m==="prise")h+="<div class='cre-bar'><button data-act='crePay'"+(CRE.busy?" disabled":"")+" style='min-width:320px;min-height:56px;font-size:18px'>💶 Encaisser l acompte et créer la prise en charge</button><button class='sec' data-act='creOk'"+(CRE.busy?" disabled":"")+">Créer sans acompte (pas de ticket)</button><button class='sec' data-act='creAnnule'>Annuler</button></div>";
+  else h+="<div class='cre-bar'><button data-act='creOk'"+(CRE.busy?" disabled":"")+" style='min-width:260px'>"+(m==="devis"?"Créer le devis":(m==="rdv"?"Créer le rendez-vous":"Créer la prise en charge"))+"</button><button class='sec' data-act='creAnnule'>Annuler</button></div>";
   app.innerHTML=h;creRestore()}
-ACTS.creer=function(b){CREF={};CRE={mode:b.dataset.k,q:"",res:null,cli:null,msg:"",busy:false};FICHE=null;TAB="enc";ATSUB="creer";render();setTimeout(function(){var e=document.getElementById("cre-q");if(e)e.focus()},50)};
+function creTot(){var t=0,nb=0;(CRE.lns||[]).forEach(function(l){t+=l.quantite*pxCents(l.prix);if(l.presta)nb+=1});var r=0;if(PRESTA&&PRESTA.multi&&PRESTA.multi.remiseCents&&nb>=PRESTA.multi.seuil)r=PRESTA.multi.remiseCents;return{brut:t,remise:r,net:Math.max(0,t-r)}}
+function creDevisHtml(){
+  prestaLoad();CRE.lns=CRE.lns||[];
+  var P=(PRESTA?PRESTA.prestations:[]).filter(function(x){return x.actif}).sort(function(a,b){return(b.usage||0)-(a.usage||0)});
+  var h="<div class='cre-sec'><div class='cre-h'><span class='cre-n'>6</span>Prestations et pièces</div>";
+  if(P.length)h+="<div class='presta'>"+P.slice(0,8).map(function(x){var F=PRFAM[prFam(x.nom)];return"<button class='sec' style='border-left:5px solid "+F[1]+";background:"+F[2]+"' data-act='crePresta' data-id='"+x.id+"'><b>"+esc(x.nom)+"</b><br><span class='muted'>"+eur(x.prixCents)+"</span></button>"}).join("")+"</div>"
+    +"<select id='cr-pr'><option value=''>Toutes les prestations…</option>"+P.map(function(x){return"<option value='"+x.id+"'>"+esc(x.nom)+" · "+eur(x.prixCents)+"</option>"}).join("")+"</select>";
+  h+="<div class='dl' style='margin-top:8px'><select id='cr-lt' class='t'><option value='main_oeuvre'>Main-d'œuvre</option><option value='piece'>Pièce</option></select><input id='cr-ll' class='lb' placeholder='Autre ligne : libellé'><input id='cr-lq' class='q' type='number' min='1' value='1'><input id='cr-lp' class='p' placeholder='Prix €'><button class='sec' data-act='creLigne'>Ajouter</button></div>";
+  if(CRE.lns.length){var T=creTot();h+="<table style='margin-top:8px'><tr><th>Libellé</th><th class='n'>Qté</th><th class='n'>Prix</th><th></th></tr>"+CRE.lns.map(function(l,i){return"<tr><td>"+esc(l.libelle)+"</td><td class='n'>"+l.quantite+"</td><td class='n'>"+eur(pxCents(l.prix)*l.quantite)+"</td><td><button class='link' data-act='creLnDel' data-i='"+i+"'>✕</button></td></tr>"}).join("")+"</table>"
+    +(T.remise?"<div class='muted'>Remise plusieurs prestations : -"+eur(T.remise)+"</div>":"")+"<div class='tot'>Total estimé : "+eur(T.net)+"</div><div class='muted'>Les pièces du catalogue turnshop.fr s'ajoutent ensuite sur la fiche (avant la facture).</div>"}
+  else h+="<div class='muted' style='margin-top:6px'>Aucune ligne : tu peux aussi les ajouter après sur la fiche.</div>";
+  return h+"</div>"}
+function creAcompteHtml(){
+  var T=creTot(),MN={carte:"💳 Carte",especes:"💶 Espèces",virement:"🏦 Virement"},reste=Math.max(0,T.net-acsSum());
+  var h="<div class='cre-sec'><div class='cre-h'><span class='cre-n'>7</span>Acompte</div>";
+  if(ACS.length)h+="<div class='card' style='margin:6px 0'>"+ACS.map(function(x,i){return"<div class='hrow'><span>"+MN[x.moyen]+" · <b>"+eur(x.cents)+"</b></span><button class='link' data-act='creAcRetire' data-i='"+i+"'>✕ retirer</button></div>"}).join("")+"<div class='muted'>Reste à saisir : choisis le moyen suivant.</div></div>";
+  h+=moyBtns(ACM,"creMoy")+"<div class='dl'><input id='cr-am' style='flex:0 0 180px;width:180px' placeholder='Montant €'>"
+    +"<button class='sec' data-act='creAcPlus' title='Une partie en carte, une autre en espèces…'>➕ Ajouter et payer le reste avec un autre moyen</button>"
+    +(reste>0?"<button class='sec' data-act='creAcSolde' data-v='"+String(reste/100).replace(".",",")+"'>Solde : "+eur(reste)+"</button>"+(reste>=200&&!ACS.length?"<button class='sec' data-act='creAcSolde' data-v='"+String(Math.round(reste/2)/100).replace(".",",")+"'>50 % : "+eur(Math.round(reste/2))+"</button>":""):"")+"</div></div>";
+  return h}
+ACTS.crePresta=function(b){var x=(PRESTA?PRESTA.prestations:[]).filter(function(p){return p.id===+b.dataset.id})[0];if(!x)return;(CRE.lns=CRE.lns||[]).push({type:"main_oeuvre",libelle:x.nom,quantite:1,prix:String(x.prixCents/100).replace(".",","),presta:true});render()};
+document.addEventListener("change",function(e){if(!e.target||e.target.id!=="cr-pr"||!e.target.value)return;var x=(PRESTA?PRESTA.prestations:[]).filter(function(p){return p.id===+e.target.value})[0];delete CREF["cr-pr"];if(x){(CRE.lns=CRE.lns||[]).push({type:"main_oeuvre",libelle:x.nom,quantite:1,prix:String(x.prixCents/100).replace(".",","),presta:true});render()}});
+ACTS.creLigne=function(){var l=v("cr-ll");if(!l){alert("Indique le libellé de la ligne.");return}(CRE.lns=CRE.lns||[]).push({type:v("cr-lt")==="piece"?"piece":"main_oeuvre",libelle:l,quantite:Math.max(1,Math.round(Number(v("cr-lq"))||1)),prix:v("cr-lp")||"0"});["cr-ll","cr-lq","cr-lp","cr-lt"].forEach(function(k){delete CREF[k]});render()};
+ACTS.creLnDel=function(b){CRE.lns.splice(+b.dataset.i,1);render()};
+ACTS.creMoy=function(b){ACM=b.dataset.m;render()};
+ACTS.creAcSolde=function(b){CREF["cr-am"]=b.dataset.v;render()};
+ACTS.creAcPlus=function(){var m=pxCents(v("cr-am"));if(m<=0){alert("Indique d'abord le montant payé avec ce moyen.");return}ACS.push({moyen:ACM,cents:m,montant:v("cr-am")});delete CREF["cr-am"];ACM=ACM==="carte"?"especes":"carte";render()};
+ACTS.creAcRetire=function(b){ACS.splice(+b.dataset.i,1);render()};
+ACTS.creer=function(b){CREF={};ACS=[];CRE={mode:b.dataset.k,q:"",res:null,cli:null,msg:"",busy:false,lns:[]};FICHE=null;TAB="enc";ATSUB="creer";render();setTimeout(function(){var e=document.getElementById("cre-q");if(e)e.focus()},50)};
 ACTS.crePanne=function(b){var e=document.getElementById("cr-p");if(!e)return;var t=b.dataset.t,x=e.value.trim();if((", "+x+", ").toLowerCase().indexOf(", "+t.toLowerCase()+", ")>=0||x.toLowerCase()===t.toLowerCase())return;e.value=x?x+", "+t:t;CREF["cr-p"]=e.value;e.focus()};
 ACTS.creAnnule=function(){ATSUB="liste";render()};
 ACTS.creAutreCli=function(){CRE.cli=null;CRE.res=null;render()};
@@ -54,11 +84,14 @@ ACTS.creChercher=function(){CRE.q=v("cre-q");if(!CRE.q)return;api("/search?q="+e
 ACTS.creChoisir=function(b){CRE.cli=CRE.res[+b.dataset.i];CRE.res=null;render()};
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="cre-q"){e.preventDefault();ACTS.creChercher()}});
 document.addEventListener("change",function(e){if(e.target&&e.target.id==="ct-sel"){var n=document.getElementById("ct-new");if(n)n.style.display=e.target.value==="new"?"":"none"}});
-ACTS.creOk=async function(){
+async function creRun(payer){
   if(CRE.busy)return;
   var m=CRE.mode,pn=v("cr-p");
   if(!pn){alert(m==="devis"?"Indique l objet du devis.":"La panne est obligatoire.");return}
   var nbp=pecNb("cr"),abs=document.getElementById("cr-abs"),gar=document.getElementById("cr-gar"),pec=document.getElementById("cr-pec"),sel=document.getElementById("ct-sel");
+  var pays=[],codeP=null;
+  if(payer){pays=ACS.map(function(x){return{moyen:x.moyen,montant:x.montant}});if(pxCents(v("cr-am"))>0)pays.push({moyen:ACM,montant:v("cr-am")});if(!pays.length){alert("Indique le montant de l acompte.");return}codeP=await demandeCode("Qui encaisse ?");if(codeP===null)return}
+  var lns=(CRE.lns||[]).slice();
   CRE.busy=true;
   try{
     var cid;
@@ -77,10 +110,13 @@ ACTS.creOk=async function(){
       var dt=await api("/trottinettes",{customerId:cid,marque:v("ct-m"),modele:v("ct-mo"),serie:v("ct-s")||("NC-"+Date.now())});tid=dt.id;CRE.tid=tid;CRE.tcid=cid}
     var d=await api("/reparations",{customerId:cid,trottinetteId:tid,panne:(m==="devis"?"Devis : ":"")+pn,etat:v("cr-e"),remarques:v("cr-r"),boite:v("cr-b"),affaires:affairesLire("cr"),codeAcces:v("cr-k"),dateDepot:v("cr-d"),enMagasin:!(abs&&abs.checked),sousGarantie:!!(gar&&gar.checked),repday:!!(document.getElementById("cr-rep")&&document.getElementById("cr-rep").checked),echeance:v("cr-ech")});
     await affairesAutreSave(d.id,"cr",affairesLire("cr").indexOf("Autre")>=0?affairesAutreLire("cr"):"");
+    for(var li=0;li<lns.length;li++)await api("/devis/ligne",{repairId:d.id,type:lns[li].type,libelle:lns[li].libelle,quantite:lns[li].quantite,prix:lns[li].prix});
+    if(payer){try{await api("/reparations/acompte",{mdpCaissier:codeP,repairId:d.id,paiements:pays});ACS=[];bigOk("Acompte encaissé","")}catch(e2){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e2.message+" (tu peux l encaisser sur la fiche).");payer=false}}
     CRE.busy=false;CRE.tid=0;CREF={};ATSUB="liste";
     await ouvrirFiche(d.id);
-    if(m==="prise"&&pec&&pec.checked&&!(abs&&abs.checked))PECPEND={id:d.id,nb:nbp}
-  }catch(e){CRE.busy=false;CRE.msg=e.message;render()}};
+    if(m==="prise"&&pec&&pec.checked&&!(abs&&abs.checked)){if(payer)await imprimerPEC(d.id,nbp);else PECPEND={id:d.id,nb:nbp}}
+  }catch(e){CRE.busy=false;CRE.msg=e.message;render()}}
+ACTS.creOk=function(){return creRun(false)};ACTS.crePay=function(){return creRun(true)};
 var MARQ_BASE=["Xiaomi","Ninebot","Segway","Dualtron","Minimotors","Kaabo","Inokim","Zero","Vsett","Kuickwheel","Joyor","Cecotec","Navee","Hiboy","Apollo","Emove","Urbanglide","Wattiz","Teverun","Speedway","Aprilia","Pure","Decathlon","Oxelo","Nami","Yadea","Mercane","Ewheel","Eskuta","Bird","Lime","Dott","Autre"];
 var MARQ=null,MARQBUSY=false;
 function marqLoad(){if(MARQ===null&&!MARQBUSY){MARQBUSY=true;api("/marques").then(function(d){MARQ=(d.marques||[]).map(function(m){return m.marque});MARQBUSY=false;var e=document.getElementById("dl-marques");if(e)e.innerHTML=marqOpts()}).catch(function(){MARQ=[];MARQBUSY=false})}}
