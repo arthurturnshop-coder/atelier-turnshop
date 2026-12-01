@@ -19,6 +19,21 @@ function stJours(rows){
     var h=max?Math.max(3,Math.round(r.cents/max*130)):0,j=r.jour.split("-");
     return"<div style='flex:1;min-width:14px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center' title='"+j[2]+"/"+j[1]+" : "+eur(r.cents)+"'><div style='width:100%;height:"+h+"px;background:#285a38;border-radius:3px 3px 0 0'></div></div>"}).join("")+"</div>"
     +"<div style='display:flex;justify-content:space-between;font-size:11px;color:#666'><span>"+rows[0].jour.split("-").reverse().slice(0,2).join("/")+"</span><span>"+rows[rows.length-1].jour.split("-").reverse().slice(0,2).join("/")+"</span></div>"}
+function stCol(vals,labs,color){
+  var max=0;vals.forEach(function(x){if(x>max)max=x});
+  if(!max)return"<div class='muted'>Rien sur cette période.</div>";
+  return"<div style='display:flex;align-items:flex-end;gap:4px;height:130px;border-bottom:1px solid #ccc'>"+vals.map(function(x,i){var hh=Math.max(x?4:0,Math.round(x/max*118));return"<div style='flex:1;min-width:16px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center' title='"+esc(labs[i])+" : "+x+"'><div style='font-size:11px'>"+(x||"")+"</div><div style='width:100%;height:"+hh+"px;background:"+color+";border-radius:3px 3px 0 0'></div></div>"}).join("")+"</div><div style='display:flex;gap:4px;font-size:11px;color:#666'>"+labs.map(function(l){return"<div style='flex:1;min-width:16px;text-align:center'>"+esc(l)+"</div>"}).join("")+"</div>"}
+function stAffl(titre,a,color){
+  if(!a.total)return"<div class='card'><div class='step'>"+titre+"</div><div class='muted'>Rien sur cette période.</div></div>";
+  var f=-1,l=-1;a.heures.forEach(function(x,i){if(x){if(f<0)f=i;l=i}});
+  var hv=a.heures.slice(f,l+1),hl=hv.map(function(x,i){return(f+i)+"h"});
+  function s(x,y){var n=0;for(var i=x;i<y;i++)n+=a.heures[i];return n}
+  function pc(n){return Math.round(n/a.total*100)+" %"}
+  var JN=["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
+  var we=a.jours[5]+a.jours[6];
+  return"<div class='card'><div class='step'>"+titre+" · "+a.total+"</div>"
+    +"<div style='display:flex;flex-wrap:wrap;gap:8px;margin:6px 0'><span class='tag'>Matin (avant 12 h) : "+s(0,12)+" ("+pc(s(0,12))+")</span><span class='tag'>Midi (12-14 h) : "+s(12,14)+" ("+pc(s(12,14))+")</span><span class='tag'>Après-midi (14-18 h) : "+s(14,18)+" ("+pc(s(14,18))+")</span><span class='tag'>Soir (18 h et +) : "+s(18,24)+" ("+pc(s(18,24))+")</span><span class='tag'>Week-end : "+we+" ("+pc(we)+")</span></div>"
+    +"<div class='muted'>Par heure</div>"+stCol(hv,hl,color)+"<div class='muted' style='margin-top:8px'>Par jour de la semaine</div>"+stCol(a.jours,JN,color)+"</div>"}
 function vStats(){
   if(!STA.d&&!STA.busy)stLoad();
   var d=STA.d,h="<div class='caisse'><h3>Statistiques</h3><div class='actions'>"
@@ -40,6 +55,7 @@ function vStats(){
   h+="<div class='card'><div class='step'>Meilleures ventes</div>"+stBars(d.ventes.topArticles.map(function(x){return{l:x.qte+" × "+x.libelle,v:x.cents}}),eur,"#c98a00")+"</div>";
   h+="<div class='card'><div class='step'>Trottinettes réparées (déposées sur la période)</div>"+stBars(d.reparations.parModele.map(function(x){return{l:x.nom,v:x.nb}}),function(v){return v},"#7a3fb5")+"</div>";
   h+="<div class='card'><div class='step'>Réparations prêtes par technicien</div>"+stBars(d.reparations.parTechnicien.map(function(x){return{l:x.nom,v:x.nb}}),function(v){return v},"#b5403f")+"</div>";
+  if(d.affluence){h+=stAffl("🛴 Heures de prise en charge",d.affluence.prises,"#2f6fd0");h+=stAffl("📦 Heures de récupération",d.affluence.recuperations,"#c98a00")}
   var tx=d.devis.envoyes?Math.round(d.devis.acceptes/d.devis.envoyes*100):0;
   h+="<div class='card'><div class='step'>Devis envoyés au client</div><div>"+d.devis.envoyes+" envoyé(s) · <b>"+d.devis.acceptes+" accepté(s)</b> · "+d.devis.refuses+" refusé(s)"+(d.devis.envoyes?" · taux d acceptation "+tx+" %":"")+"</div></div>";
   h+="<div class='card'><div class='step'>Stock atelier"+(d.magasin?" · "+esc(d.magasin):"")+"</div><div>"+d.stock.references+" références · valeur d achat HT <b>"+eur(d.stock.valeurCents)+"</b> · <b>"+d.stock.aRecommander+"</b> à recommander</div></div>";

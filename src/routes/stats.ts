@@ -53,7 +53,15 @@ app.get("/api/stats", async (c) => {
     FROM devis_envois e JOIN reparations r ON r.id = e.reparation_id WHERE (e.envoye_le AT TIME ZONE 'Europe/Paris')::date BETWEEN ${du}::date AND ${au}::date AND (${m} = '' OR r.magasin = ${m})`) as any[];
   const [st] = (await sql`SELECT COALESCE(sum(qte * achat_ht_cents), 0)::int AS valeur, count(*) FILTER (WHERE stock_min > 0 AND qte < stock_min)::int AS a_recommander, count(*)::int AS refs
     FROM stock_produits WHERE archive_le IS NULL AND (${m} = '' OR magasin = ${m})`) as any[];
+  // Affluence : heure et jour (heure de Paris) des prises en charge et des récupérations.
+  const hj = (rows: any[]) => { const h = Array(24).fill(0), j = Array(7).fill(0); for (const r of rows) { h[r.h]++; j[r.d - 1]++; } return { heures: h, jours: j, total: rows.length }; };
+  const depots = (await sql`SELECT EXTRACT(HOUR FROM cree_le AT TIME ZONE 'Europe/Paris')::int AS h, EXTRACT(ISODOW FROM cree_le AT TIME ZONE 'Europe/Paris')::int AS d FROM reparations
+    WHERE supprime_le IS NULL AND (cree_le AT TIME ZONE 'Europe/Paris')::date BETWEEN ${du}::date AND ${au}::date AND (${m} = '' OR magasin = ${m})`) as any[];
+  const recups = (await sql`SELECT EXTRACT(HOUR FROM t AT TIME ZONE 'Europe/Paris')::int AS h, EXTRACT(ISODOW FROM t AT TIME ZONE 'Europe/Paris')::int AS d FROM
+    (SELECT max(j.date) AS t FROM journal j JOIN reparations r ON r.id = j.reparation_id WHERE j.type = 'statut' AND j.texte LIKE '%→ récupéré%' AND r.supprime_le IS NULL AND (${m} = '' OR r.magasin = ${m}) GROUP BY r.id) x
+    WHERE (t AT TIME ZONE 'Europe/Paris')::date BETWEEN ${du}::date AND ${au}::date`) as any[];
   return c.json({
+    affluence: { prises: hj(depots), recuperations: hj(recups) },
     periode: p, du, au, magasin: m, peutChoisirMagasin: u.role === "admin" || !!u.secours,
     ca: { cents: caCents, precedentCents: caPrec, parMoyen: parMoyen.map((x) => ({ moyen: x.moyen, cents: x.n })), parJour: parJour.map((x) => ({ jour: x.j, cents: x.n })) },
     ventes: { nb: vt.nb, totalCents: vt.total, panierMoyenCents: vt.nb ? Math.round(vt.total / vt.nb) : 0, parType: parType.map((x) => ({ type: x.t, cents: x.n })), topArticles: topArticles.map((x) => ({ libelle: x.libelle, qte: x.qte, cents: x.n })) },
