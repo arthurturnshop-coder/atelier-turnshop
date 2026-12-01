@@ -180,10 +180,20 @@ app.get("/api/clients/doublons", async (c) => {
 
 app.get("/api/customer", async (c) => c.json(await fiche(Number(c.req.query("id")))));
 
+// Numéro saisi sans le 0 initial (7xxxxxxxx / 6xxxxxxxx) ou en +33 : on le remet au format 0X XX XX XX XX.
+export function normTel(t: string): string {
+  const d = String(t ?? "").replace(/\D/g, "");
+  if (d.length === 9 && /^[1-9]/.test(d)) return "0" + d;
+  if (d.length === 11 && d.startsWith("33")) return "0" + d.slice(2);
+  if (d.length === 13 && d.startsWith("0033")) return "0" + d.slice(4);
+  return t;
+}
+
 app.post("/api/clients", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const nom = clean(b.nom, 80);
   if (!nom) throw new AppError(400, "Le nom est obligatoire.");
+  b.telephone = normTel(clean(b.telephone, 40));
   await verifieDoublon(clean(b.email, 120), clean(b.telephone, 40), 0);
   const [row] = await sql`INSERT INTO clients (prenom, nom, telephone, email) VALUES (${clean(b.prenom, 80)}, ${nom}, ${clean(b.telephone, 40)}, ${clean(b.email, 120)}) RETURNING id`;
   return c.json({ id: row.id, message: SYNC ? "Client créé." : "Client créé (synchro Shopify éteinte)." });
@@ -197,6 +207,7 @@ app.post("/api/clients/modifier", async (c) => {
   if (!nom) throw new AppError(400, "Le nom est obligatoire.");
   const [client] = (await sql`SELECT id, email, telephone FROM clients WHERE id = ${id}`) as any[];
   if (!client) throw new AppError(404, "Client introuvable.");
+  b.telephone = normTel(clean(b.telephone, 40));
   await verifieDoublon(clean(b.email, 120), clean(b.telephone, 40), id, client);
   await sql`UPDATE clients SET prenom = ${clean(b.prenom, 80)}, nom = ${nom}, telephone = ${clean(b.telephone, 40)}, email = ${clean(b.email, 120)} WHERE id = ${id}`;
   return c.json({ message: "Client modifié." });
