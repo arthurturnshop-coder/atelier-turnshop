@@ -71,6 +71,8 @@ export function ligneListe(r: any, journal: any[]) {
     magasin: r.magasin ?? "",
     boite: r.boite ?? "",
     repday: r.repday === true,
+    volee: r.volee === true,
+    voleNote: r.vole_note ?? "",
     affaires: r.affaires ? String(r.affaires).split(",").filter(Boolean) : [],
     affairesAutre: r.affaires_autre ?? "",
     garde: infosGarde(r.pret_le, r.statut, r.abandonnee_le),
@@ -82,10 +84,11 @@ export function ligneListe(r: any, journal: any[]) {
 // Liste des réparations : vue = rdv | afaire | commande | pretes | garantie | tout. Compteurs renvoyés avec.
 app.get("/api/reparations", async (c) => {
   const vue = clean(c.req.query("vue"), 20) || "tout";
-  const rows = (await sql`SELECT r.*, c.prenom, c.nom, c.telephone, c.email, t.marque, t.modele, t.serie FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.supprime_le IS NULL AND r.commande_client = false AND r.statut <> 'récupéré' AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) ORDER BY r.maj_le DESC, r.id DESC LIMIT 300`) as any[];
+  const rows = (await sql`SELECT r.*, c.prenom, c.nom, c.telephone, c.email, t.marque, t.modele, t.serie, EXISTS (SELECT 1 FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie)))) AS volee, (SELECT tv.vole_note FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie))) LIMIT 1) AS vole_note FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.supprime_le IS NULL AND r.commande_client = false AND r.statut <> 'récupéré' AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) ORDER BY r.maj_le DESC, r.id DESC LIMIT 300`) as any[];
   const compteurs = {
     rdv: rows.filter((r) => r.en_magasin === false).length,
     afaire: rows.filter((r) => r.en_magasin !== false && ["reçu", "diagnostic", "devis envoyé", "à faire", "en réparation"].includes(r.statut)).length,
+    repday: rows.filter((r) => r.en_magasin !== false && r.repday === true && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut)).length,
     attente: rows.filter((r) => r.en_magasin !== false && r.statut === "devis envoyé").length,
     commande: rows.filter((r) => r.statut === "en attente de pièce").length,
     pretes: rows.filter((r) => r.statut === "prêt").length,
@@ -94,7 +97,8 @@ app.get("/api/reparations", async (c) => {
   };
   const filtre = (r: any) => {
     if (vue === "rdv") return r.en_magasin === false;
-    if (vue === "afaire") return r.en_magasin !== false && ["reçu", "diagnostic", "devis envoyé", "à faire", "en réparation"].includes(r.statut);
+    if (vue === "repday") return r.en_magasin !== false && r.repday === true && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut);
+    if (vue === "afaire") return r.en_magasin !== false && r.repday !== true && ["reçu", "diagnostic", "devis envoyé", "à faire", "en réparation"].includes(r.statut);
     if (vue === "attente") return r.en_magasin !== false && r.statut === "devis envoyé";
     if (vue === "commande") return r.statut === "en attente de pièce";
     if (vue === "pretes") return r.statut === "prêt";
@@ -105,6 +109,18 @@ app.get("/api/reparations", async (c) => {
   const ids = sel.map((r) => r.id);
   const journal = ids.length ? ((await sql`SELECT reparation_id, date, type, texte FROM journal WHERE reparation_id = ANY(${ids}) ORDER BY id`) as any[]) : [];
   return c.json({ compteurs, reparations: sel.map((r) => ligneListe(r, journal)) });
+});
+
+// Déclarer / retirer « véhicule volé » : marque la trottinette et toute autre fiche portant le même numéro de série.
+app.post("/api/reparations/vole", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [r] = (await sql`SELECT r.id, t.id AS tid, t.serie FROM reparations r JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.id = ${Number(b.id)}`) as any[];
+  if (!r) throw new AppError(404, "Réparation introuvable.");
+  const note = clean(b.note, 300);
+  if (b.v === true) await sql`UPDATE trottinettes SET vole_le = now(), vole_note = ${note} WHERE id = ${r.tid} OR (length(${r.serie}) >= 5 AND lower(serie) = lower(${r.serie}))`;
+  else await sql`UPDATE trottinettes SET vole_le = NULL, vole_note = '' WHERE id = ${r.tid} OR (length(${r.serie}) >= 5 AND lower(serie) = lower(${r.serie}))`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${r.id}, 'note', ${(b.v === true ? "🚨 Véhicule déclaré VOLÉ" + (note ? " : " + note : "") : "Déclaration de vol retirée") + signature(c)})`;
+  return c.json({ ok: true });
 });
 
 // Repday (réparation dans la journée) : on/off. Express : ajoute une ligne « Express » +10 € au devis.
@@ -133,7 +149,7 @@ app.post("/api/reparations/express", async (c) => {
 // Fiche détaillée d'une réparation (ouverte au clic sur le ticket).
 app.get("/api/reparation", async (c) => {
   const id = Number(c.req.query("id"));
-  const [r] = (await sql`SELECT r.*, c.prenom, c.nom, c.telephone, c.email, t.marque, t.modele, t.serie FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.id = ${id} AND r.supprime_le IS NULL`) as any[];
+  const [r] = (await sql`SELECT r.*, c.prenom, c.nom, c.telephone, c.email, t.marque, t.modele, t.serie, EXISTS (SELECT 1 FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie)))) AS volee, (SELECT tv.vole_note FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie))) LIMIT 1) AS vole_note FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.id = ${id} AND r.supprime_le IS NULL`) as any[];
   if (!r) throw new AppError(404, "Réparation introuvable.");
   const journal = (await sql`SELECT reparation_id, date, type, texte FROM journal WHERE reparation_id = ${id} ORDER BY id`) as any[];
   const cmds = (await sql`SELECT l.id, l.libelle, l.statut, COALESCE(l.suivi, co.suivi) AS suivi, f.nom AS fournisseur, l.commandee_le, l.recue_le FROM commande_lignes l JOIN fournisseurs f ON f.id = l.fournisseur_id LEFT JOIN commandes co ON co.id = l.commande_id WHERE l.reparation_id = ${id} AND l.statut <> 'panier' ORDER BY l.id`) as any[];

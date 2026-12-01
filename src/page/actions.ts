@@ -25,6 +25,7 @@ var ACTS={
   mkPlNew:function(){MKTE=null;render()},
   mkPlDel:function(b){api("/marketing/planning/supprimer",{id:+b.dataset.id}).then(function(){MKT=null;render()}).catch(function(e){alert(e.message)})},
   remAnnule:function(b,e){if(e&&e.preventDefault)e.preventDefault();api("/devis/ligne/remise",{id:+b.dataset.id,valeur:""}).then(function(){recharger(FICHE.id)}).catch(function(er){alert(er.message)})},
+  vole:function(b){var on=b.dataset.v==="1",n="";if(on){n=prompt("Précision (facultatif) : date du vol, plainte déposée…");if(n===null)return}else if(!confirm("Retirer la déclaration de vol ?"))return;api("/reparations/vole",{id:+b.dataset.id,v:on,note:n}).then(function(){recharger(FICHE.id)}).catch(function(e){alert(e.message)})},
   repday:function(b){api("/reparations/repday",{id:+b.dataset.id,v:b.dataset.v==="1"}).then(function(){recharger(FICHE.id)}).catch(function(e){alert(e.message)})},
   express:function(b){api("/reparations/express",{id:+b.dataset.id}).then(function(){recharger(FICHE.id)}).catch(function(e){alert(e.message)})},
   retirePiece:function(b){api("/devis/ligne/retire",{id:+b.dataset.id,v:b.dataset.v==="1"}).then(function(){recharger(FICHE.id)}).catch(function(e){alert(e.message)})},
