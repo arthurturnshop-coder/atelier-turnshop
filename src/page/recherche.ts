@@ -68,6 +68,17 @@ function psHtml(ctx,d){
     var vt=x.titre&&x.titre!=="Default Title"?" - "+esc(x.titre):"";
     h+="<button class='sec hrow' data-act='psAdd' data-ctx='"+ctx+"' data-pi='"+pi+"' data-vi='"+vi+"'><b>"+esc(p.titre)+vt+"</b><br><span class='muted'>"+"code-barres "+esc(x.barcode||"—")+" · sku "+esc(x.sku||"—")+" · "+esc(x.prix)+" € · "+stockTxt(x)+"</span></button>"})});
   return h}
+// Raccourci de prestation (F8, P2…) tapé dans la recherche produit d'un devis : la prestation est ajoutée direct.
+document.addEventListener("keydown",function(e){
+  var t=e.target;if(e.key!=="Enter"||!t||!t.dataset||!t.dataset.ps)return;
+  var ctx=t.dataset.ps;if(ctx!=="devis"&&ctx!=="dvs"&&ctx!=="cre")return;
+  var q=t.value.trim().toUpperCase();if(!/^[A-Z][0-9]{1,3}$/.test(q))return;
+  var x=(PRESTA?PRESTA.prestations:[]).filter(function(p){return p.actif&&p.raccourci&&String(p.raccourci).toUpperCase()===q})[0];
+  if(!x)return;
+  e.preventDefault();e.stopImmediatePropagation();t.value="";var bx=document.getElementById("pr-"+ctx);if(bx)bx.innerHTML="";
+  var fake={dataset:{id:String(x.id)}};
+  if(ctx==="devis")ACTS.addPresta(fake);else if(ctx==="dvs")ACTS.dvAddPresta(fake);else ACTS.crePresta(fake);
+  setTimeout(function(){var e2=document.querySelector("[data-ps='"+ctx+"']");if(e2)e2.focus()},250)},true);
 document.addEventListener("keydown",function(e){
   var t=e.target;if(e.key!=="Enter"||!t||!t.dataset||!t.dataset.ps)return;
   var q=t.value.trim();if(q.length<4||q.indexOf(" ")>=0)return;
