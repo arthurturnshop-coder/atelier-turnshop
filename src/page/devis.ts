@@ -35,7 +35,7 @@ ACTS.dvRetour=function(){DV.ed=null;DV.list=null;DV.msg="";render()};
 ACTS.cLivOn=async function(){if(livIdx()<0)PAN.push({libelle:"Livraison à domicile",quantite:1,prix:"4,95",type:"article",variantId:"",sku:""});
   if(CCLI&&!CLIV.adresse){try{var a=await api("/client-adresse?id="+CCLI.id);CLIV={adresse:a.adresse,cp:a.cp,ville:a.ville}}catch(e){}}render()};
 ACTS.cLivOff=function(){var i=livIdx();if(i>=0)PAN.splice(i,1);CDROP=false;render()};
-ACTS.cDropOn=async function(){CDROP=true;if(CCLI&&!CLIV.adresse){try{var a=await api("/client-adresse?id="+CCLI.id);CLIV={adresse:a.adresse,cp:a.cp,ville:a.ville}}catch(e){}}render()};
+ACTS.cDropOn=async function(){CDROP=true;if(livIdx()<0)PAN.push({libelle:"Livraison à domicile (envoi direct)",quantite:1,prix:"30,00",type:"article",variantId:"",sku:""});if(CCLI&&!CLIV.adresse){try{var a=await api("/client-adresse?id="+CCLI.id);CLIV={adresse:a.adresse,cp:a.cp,ville:a.ville}}catch(e){}}render()};
 function dvPrestaBox(){
   prestaLoad();
   var l=(PRESTA?PRESTA.prestations:[]).filter(function(x){return x.actif});
