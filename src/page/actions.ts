@@ -278,5 +278,5 @@ document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset|
   else{var pct=/%/.test(raw),n=Number(raw.replace(/[^0-9,.]/g,"").replace(",","."))||0,nv=pct?Math.round(base*(1-Math.min(100,n)/100)):Math.max(0,base-Math.round(n*100));
     l.rem=raw;l.prix=String(nv/100).replace(".",",")}
   lirePay();render()});
-ACTS.corbOpen=corbOpen;
+ACTS.corbRest=async function(b){try{var r=await api("/reparations/restaurer",{repairId:+b.dataset.id});toastOk(r.message);CORB=null;PSEC="";await ouvrirFiche(+b.dataset.id)}catch(e){toastKo(e.message)}};
 `;

@@ -110,7 +110,7 @@ function newCliForm(){var pre=newPre();
 function vAccueil(){
   if(CUR){vProfil();return}
   var RL={prise:"Nouvelle prise en charge",rdv:"Nouveau rendez-vous",devis:"Nouveau devis"};
-  var h="<div class='dash'><div class='dleft'><div class='dtop'><div class='dtl'>"+(RACC?"<div class='card avbox'><b>"+RL[RACC]+"</b><div class='muted'>Cherche le client ci-dessous (ou crée-le), puis « Créer une prise en charge ».</div><button class='link' data-act='raccFin'>Annuler</button></div>":"")+"<div class='sub dshbtns'><button data-act='creer' data-k='prise'>🛠 Créer une prise en charge</button><button class='sec' data-act='creer' data-k='devis'>📝 Devis</button><button class='sec' data-act='dashCmd'>📦 Commande client</button><button class='sec' data-act='corbOpen'>🗑 Corbeille</button><button class='sec' data-act='dashRet'>↩ Retour</button></div>";
+  var h="<div class='dash'><div class='dleft'><div class='dtop'><div class='dtl'>"+(RACC?"<div class='card avbox'><b>"+RL[RACC]+"</b><div class='muted'>Cherche le client ci-dessous (ou crée-le), puis « Créer une prise en charge ».</div><button class='link' data-act='raccFin'>Annuler</button></div>":"")+"<div class='sub dshbtns'><button data-act='creer' data-k='prise'>🛠 Créer une prise en charge</button><button class='sec' data-act='creer' data-k='devis'>📝 Devis</button><button class='sec' data-act='dashCmd'>📦 Commande client</button><button class='sec' data-act='dashRet'>↩ Retour</button></div>";
   if(SEARCHED&&!RES.length)h+="<div class='card'>Aucun client trouvé.</div>";
   if(SEARCHED&&!NEWCLI)h+="<div class='actions'><button class='sec' data-act='showNewPre' data-q='"+esc(v("q"))+"'>+ Créer un client « "+esc(v("q"))+" »</button></div>";
   RES.forEach(function(c,i){
@@ -123,11 +123,6 @@ function vAccueil(){
   var q=document.getElementById("q");if(q)q.addEventListener("keydown",function(e){if(e.key==="Enter")ACTS.search()});
   if(!CONS||!CHIF)loadAccueil()}
 var QLSEQ=0,QLT=null;
-async function corbOpen(){try{var d=await api("/reparations/supprimees");var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:9600;display:flex;align-items:center;justify-content:center;padding:20px";
-  o.innerHTML="<div class='card' style='max-width:640px;width:100%;max-height:85vh;overflow:auto'><div class='step'>🗑 Corbeille : prises en charge supprimées (60 derniers jours)</div>"+(d.length?d.map(function(r){return"<div class='dl' style='align-items:center;margin-top:6px'><div class='lb'><b>"+esc(r.numero)+"</b> · "+esc(r.client)+" · "+esc(r.trottinette)+"<div class='muted'>"+esc(r.panne||"")+" · supprimée le "+esc(dateLongue(r.supprimeLe))+"</div></div><button data-rid='"+r.id+"'>Restaurer</button></div>"}).join(""):"<div class='muted'>Aucune prise en charge supprimée.</div>")+"<div class='actions'><button class='sec' data-rid='0'>Fermer</button></div></div>";
-  document.body.appendChild(o);
-  o.addEventListener("click",async function(e){var t=e.target;if(t===o){o.remove();return}if(!t||t.dataset.rid===undefined)return;var id=+t.dataset.rid;if(!id){o.remove();return}
-    try{var r=await api("/reparations/restaurer",{repairId:id});o.remove();toastOk(r.message);await ouvrirFiche(id)}catch(err){toastKo(err.message)}})}catch(e){toastKo(e.message)}}
 document.addEventListener("input",function(e){
   var t=e.target;if(!t||t.id!=="q")return;
   clearTimeout(QLT);var q=t.value.trim(),box=document.getElementById("qlive");if(!box)return;
