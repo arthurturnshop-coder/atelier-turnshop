@@ -313,7 +313,7 @@ app.post("/api/achats/recevoir", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const ids: number[] = (Array.isArray(b.ids) ? b.ids : [b.id]).map(Number).filter((n: number) => n > 0);
   if (!ids.length) throw new AppError(400, "Rien à réceptionner.");
-  const rows = (await sql`UPDATE commande_lignes SET statut = 'recue', recue_le = now() WHERE id = ANY(${ids}) AND statut = 'commandee' RETURNING reparation_id, variant_id, sku, barcode, libelle, quantite, devis_ligne_id`) as any[];
+  const rows = (await sql`UPDATE commande_lignes SET statut = 'recue', recue_le = now() WHERE id = ANY(${ids}) AND statut IN ('commandee', 'panier') RETURNING reparation_id, variant_id, sku, barcode, libelle, quantite, devis_ligne_id`) as any[];
   // Produit hors catalogue (saisie libre, AliExpress…) commandé pour le stock : il entre dans le stock maison à la réception.
   // Si la ligne porte un code-barres déjà connu d'une fiche (code principal ou supplémentaire), c'est cette fiche qui est créditée,
   // sans la renommer avec le libellé du fournisseur.
