@@ -221,7 +221,10 @@ document.addEventListener("change",function(e){var t=e.target;if(t&&t.classList&
 async function recharger(id){try{FICHE=await api("/reparation?id="+id);render()}catch(e){FICHE=null;render()}}
 
 async function refresh(){if(CUR){CUR=await api("/customer?id="+CUR.id);render()}}
-async function search(){var q=v("q");if(!q)return;try{RES=await api("/search?q="+encodeURIComponent(q));SEARCHED=true}catch(e){alert(e.message);return}render()}
+async function search(){var q=v("q").trim();if(!q)return;
+  // Une seule barre : carte fidélité, e-mail ou téléphone = le client est mis direct dans la caisse ; sinon recherche par nom.
+  if(q.indexOf(" ")<0&&(q.indexOf("@")>0||(/^[0-9.+]{6,}$/.test(q)||(/^[0-9A-Za-z-]{8,}$/.test(q)&&/[0-9]/.test(q))))){var ok=false;try{ok=await scanCode(q,"caisse",false)}catch(e){}if(ok===true||ok===false&&CNEWFLOW)return}
+  try{RES=await api("/search?q="+encodeURIComponent(q));SEARCHED=true}catch(e){alert(e.message);return}render()}
 
 function affairesAutreLire(pre){var e=document.getElementById(pre+'-autre');return e?e.value.trim():''}
 function affairesAutreSave(id,pre,txt){if(txt&&id)return api('/reparations/maj',{repairId:id,affairesAutre:txt}).catch(function(){})}
