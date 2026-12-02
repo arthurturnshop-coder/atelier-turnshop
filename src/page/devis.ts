@@ -120,7 +120,11 @@ ACTS.cCmdClient=async function(){
   try{
     var r=await cartVersDevis();if(!r)return;var p=await api("/devis-simples/rattacher",{id:r.id});await api("/devis-simples/commande-client",{repairId:p.reparationId});await api("/devis-lignes/remise-client",{repairId:p.reparationId,valeur:true});
     if(dom)await api("/reparations/livraison",{repairId:p.reparationId,adresse:adr.adresse,cp:adr.cp,ville:adr.ville});
-    var f=await api("/reparation?id="+p.reparationId);var m=await cmdAuto(cmdLignesPieces(f));
+    var f=await api("/reparation?id="+p.reparationId);
+    // Articles non cochés « à commander » (déjà en main, ex : les gants) : marqués retirés ; seuls les cochés (ex : le casque) sont commandés.
+    var skip={};if(PAN.some(function(l){return l.cmd})){var used={};PAN.forEach(function(l){if(l.cmd)return;var mm=((f.devis&&f.devis.lignes)||[]).filter(function(x){return x.type==="piece"&&x.libelle===l.libelle&&!used[x.id]})[0];if(mm){used[mm.id]=1;skip[mm.id]=1}});
+      for(var sid in skip)await api("/devis/ligne/retire",{id:+sid,v:true})}
+    var m=await cmdAuto(cmdLignesPieces(f).filter(function(id){return !skip[id]}));
     await api("/reparations/acompte",{mdpCaissier:mdpP,repairId:p.reparationId,paiements:pl});
     var du=tot-sum;
     CPOP=false;CCMD=false;cartVide();CMD=null;CCL=null;FICHE=null;CUR=null;TAB="enc";ATSUB="devis";DV.list=null;DV.ed=null;DV.res=null;DV.hint="";
