@@ -175,12 +175,17 @@ ACTS.cmdCsv=function(b){var f=trouveF(+b.dataset.id);if(!f)return;
   var blob=new Blob([csvCommande(f)],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="commande-"+f.nom.replace(/[^a-z0-9]+/gi,"-")+".csv";document.body.appendChild(a);a.click();a.remove()};
 document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.act!=="cmdQte")return;api("/achats/ligne/maj",{id:+t.dataset.id,quantite:t.value}).then(function(){CMD=null;CMDMSG="";}).catch(function(err){CMDMSG=err.message})});
 ACTS.remCli=async function(b){try{await api("/devis-lignes/remise-client",{id:+b.dataset.id,valeur:b.dataset.v==='1'});if(typeof recharger==='function'&&FICHE)await recharger(FICHE.id);else render()}catch(e){alert(e.message)}};
-ACTS.aCommander=function(b){var id=+b.dataset.id;var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:9600;display:flex;align-items:center;justify-content:center";
-  o.innerHTML="<div class='card' style='padding:26px 34px;text-align:center;min-width:340px'><div style='font-size:22px;font-weight:800;margin-bottom:12px'>🛒 Ajouter au panier de quel fournisseur ?</div><div class='actions' style='justify-content:center'><button data-f='P2R' style='font-size:20px;padding:14px 26px'>P2R</button><button data-f='Volt' style='font-size:20px;padding:14px 26px'>Volt</button><button class='sec' data-f='*' style='font-size:20px;padding:14px 26px'>Autre fournisseur</button></div><div style='margin-top:12px'><button class='link' data-f=''>Annuler</button></div></div>";
+function choixFournisseur(){return new Promise(async function(res){
+  var fs=[];try{fs=(await api("/achats/fournisseurs")).fournisseurs}catch(e){}
+  var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:9600;display:flex;align-items:center;justify-content:center";
+  o.innerHTML="<div class='card' style='padding:26px 34px;text-align:center;min-width:340px;max-width:92vw'><div style='font-size:22px;font-weight:800;margin-bottom:12px'>🛒 Ajouter au panier de quel fournisseur ?</div><div class='actions' style='justify-content:center;flex-wrap:wrap'>"+fs.map(function(f){return"<button data-f='"+f.id+"' style='font-size:20px;padding:14px 26px'>"+esc(f.nom)+"</button>"}).join("")+"<button class='sec' data-f='*' style='font-size:20px;padding:14px 26px'>Autre fournisseur</button></div><div style='margin-top:12px'><button class='link' data-f=''>Annuler</button></div></div>";
   document.body.appendChild(o);
-  o.addEventListener("click",async function(e){var t=e.target;if(!t||t.dataset.f===undefined)return;var nom=t.dataset.f;o.remove();if(!nom)return;
-    if(nom==="*"){nom=prompt("Nom du fournisseur ?","");if(!nom||!nom.trim())return}
-    try{var r=await api("/achats/depuis-devis",{devisLigneId:id,fournisseurNom:nom.trim()});DEVHINT=r.message||"";CMD=null;await recharger(FICHE.id)}catch(err){alert(err.message)}})};
+  o.addEventListener("click",function(e){var t=e.target;if(!t||t.dataset.f===undefined)return;var x=t.dataset.f;o.remove();
+    if(!x){res(null);return}
+    if(x==="*"){var n=prompt("Nom du fournisseur ?","");if(!n||!n.trim()){res(null);return}res({nom:n.trim()});return}
+    res({id:+x})})})}
+ACTS.aCommander=async function(b){var id=+b.dataset.id;var ch=await choixFournisseur();if(!ch)return;
+  try{var r=await api("/achats/depuis-devis",ch.id?{devisLigneId:id,fournisseurId:ch.id}:{devisLigneId:id,fournisseurNom:ch.nom});DEVHINT=r.message||"";CMD=null;await recharger(FICHE.id)}catch(err){alert(err.message)}};
 // ---------- Historique des commandes fournisseur ----------
 var HISTC=null;
 function dateHeure(d){try{var x=new Date(d);return x.toLocaleDateString("fr-FR")+" à "+x.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}catch(e){return d||""}}

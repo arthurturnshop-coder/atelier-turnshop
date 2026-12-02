@@ -22,6 +22,8 @@ await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS piece_a_valider BOOLE
 const nettoyerQte = (n: any) => Math.max(1, Math.min(999, Math.round(Number(n) || 1)));
 const magasinDe = (c: any) => (c.get("user")?.magasin === "Rouen" ? "Rouen" : "Amiens");
 
+app.get("/api/achats/fournisseurs", async (c) => c.json({ fournisseurs: await sql`SELECT id, nom FROM fournisseurs WHERE actif = true ORDER BY nom` }));
+
 // Tout l'espace Commandes : par fournisseur, le panier, ce qui est commandé et ce qui est reçu récemment.
 app.get("/api/achats", async (c) => {
   const fournisseurs = (await sql`SELECT id, nom, email, mode, franco_cents FROM fournisseurs WHERE actif = true ORDER BY nom`) as any[];

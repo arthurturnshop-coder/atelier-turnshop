@@ -84,18 +84,19 @@ ACTS.cEnDevis=async function(){
   try{var r=await cartVersDevis();if(!r)return;cartVide();DV.list=null;DV.ed=null;DV.res=null;DV.hint="";DV.msg="Devis "+dvNum(r.id)+" enregistré.";FICHE=null;CUR=null;TAB="enc";ATSUB="devis";
     try{var ls=await api("/devis-simples");DV.list=ls.devis;var d=ls.devis.filter(function(x){return x.id===r.id})[0];if(d){DV.ed=JSON.parse(JSON.stringify(d));if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes}}catch(e2){}
     render()}catch(e){alert(e.message)}};
-var CMDFID=0;
+var CMDFID=0,CMDNOM="";
 async function cmdAuto(ids){
   var ok=0,msg="";
   for(var k=0;k<ids.length;k++){
-    var r=await api("/achats/depuis-devis",{devisLigneId:ids[k],fournisseurId:CMDFID||undefined});
+    var r=await api("/achats/depuis-devis",CMDNOM?{devisLigneId:ids[k],fournisseurNom:CMDNOM}:{devisLigneId:ids[k],fournisseurId:CMDFID||undefined});
     if(r.choix){
-      var fs=r.fournisseurs;if(!fs.length){alert("Crée d'abord un fournisseur dans l'onglet Commandes.");return"aucun fournisseur"}
-      var rep=prompt("Quel fournisseur ? Tape le numéro :"+String.fromCharCode(10)+fs.map(function(x,i){return(i+1)+" = "+x.nom}).join(String.fromCharCode(10)),"1");if(!rep)return"annulé";
-      var f=fs[(parseInt(rep,10)||1)-1];if(!f)return"fournisseur inconnu";CMDFID=f.id;
-      r=await api("/achats/depuis-devis",{devisLigneId:ids[k],fournisseurId:f.id})}
+      var ch=await choixFournisseur();if(!ch)return"annulé";
+      CMDFID=ch.id||0;CMDNOM=ch.nom||"";
+      r=await api("/achats/depuis-devis",ch.id?{devisLigneId:ids[k],fournisseurId:ch.id}:{devisLigneId:ids[k],fournisseurNom:ch.nom});
+      if(r.choix){CMDFID=0;CMDNOM="";return"fournisseur inconnu"}
+}
     ok++;msg=r.message||msg}
-  CMDFID=0;return ok?ok+" pièce(s) ajoutée(s) au panier fournisseur.":"Aucune pièce à commander dans le panier (les lignes doivent être des pièces)."}
+  CMDFID=0;CMDNOM="";return ok?ok+" pièce(s) ajoutée(s) au panier fournisseur.":"Aucune pièce à commander dans le panier (les lignes doivent être des pièces)."}
 function cmdLignesPieces(d){return((d.devis&&d.devis.lignes)||d.lignes||[]).filter(function(l){return l.type==="piece"&&!l.commande&&!/^Livraison à domicile/i.test(l.libelle)}).map(function(l){return l.id})}
 ACTS.cCmdClient=async function(){
   if(!PAN.length){alert("Le panier est vide.");return}
