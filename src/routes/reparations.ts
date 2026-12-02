@@ -415,6 +415,23 @@ app.post("/api/reparations/supprimer", async (c) => {
   return c.json({ message: "Fiche supprimée." });
 });
 
+// Corbeille : fiches supprimées (suppression douce) et restauration. Réservé aux responsables.
+app.get("/api/reparations/supprimees", async (c) => {
+  exigeResponsable(c);
+  const rows = (await sql`SELECT r.id, r.supprime_le, r.panne, r.statut, trim(cl.prenom || ' ' || cl.nom) AS client, t.marque, t.modele FROM reparations r JOIN clients cl ON cl.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.supprime_le IS NOT NULL AND r.supprime_le > now() - interval '60 days' AND COALESCE(r.rdv_statut, '') NOT IN ('a_payer') ORDER BY r.supprime_le DESC LIMIT 100`) as any[];
+  return c.json(rows.map((r) => ({ id: r.id, numero: "PC-" + String(r.id).padStart(4, "0"), supprimeLe: r.supprime_le, client: r.client, trottinette: `${r.marque} ${r.modele}`, panne: r.panne, statut: r.statut })));
+});
+app.post("/api/reparations/restaurer", async (c) => {
+  exigeResponsable(c);
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.repairId);
+  const [r] = await sql`SELECT id FROM reparations WHERE id = ${id} AND supprime_le IS NOT NULL`;
+  if (!r) throw new AppError(404, "Fiche introuvable dans la corbeille.");
+  await sql`UPDATE reparations SET supprime_le = NULL, maj_le = now() WHERE id = ${id}`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'statut', ${"Fiche restaurée" + signature(c)})`;
+  return c.json({ message: "Fiche restaurée." });
+});
+
 app.post("/api/reparations/avis", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const id = Number(b.repairId);
