@@ -160,6 +160,7 @@ app.post("/api/achats/ligne", async (c) => {
 });
 
 // Depuis un devis : « À commander ». La prise en charge passe en « en attente de pièce » (vue En commande).
+for (const n of ["P2R", "Volt"]) await sql`INSERT INTO fournisseurs (nom, email) SELECT ${n}, '' WHERE NOT EXISTS (SELECT 1 FROM fournisseurs WHERE lower(nom) = lower(${n}))`;
 app.post("/api/achats/depuis-devis", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const [d] = (await sql`SELECT * FROM devis_lignes WHERE id = ${Number(b.devisLigneId)} AND type = 'piece'`) as any[];
@@ -168,6 +169,12 @@ app.post("/api/achats/depuis-devis", async (c) => {
   const fs = (await sql`SELECT id, nom FROM fournisseurs WHERE actif = true ORDER BY nom`) as any[];
   let f: any = fs.find((x) => x.id === Number(b.fournisseurId));
   let raison = "";
+  const nomF = clean(b.fournisseurNom, 80);
+  if (!f && nomF) { // panier choisi par son nom (P2R, Volt, autre) : on le retrouve ou on le crée
+    f = fs.find((x) => x.nom.toLowerCase() === nomF.toLowerCase());
+    if (!f) { [f] = (await sql`INSERT INTO fournisseurs (nom, email) VALUES (${nomF}, '') RETURNING id, nom`) as any[]; }
+    raison = "choisi";
+  }
   if (!f && (d.shopify_variant_id || d.sku)) {
     const [h] = (await sql`SELECT fournisseur_id FROM commande_lignes WHERE (${d.shopify_variant_id ?? ""} <> '' AND variant_id = ${d.shopify_variant_id ?? ""}) OR (${d.sku ?? ""} <> '' AND sku = ${d.sku ?? ""}) ORDER BY id DESC LIMIT 1`) as any[];
     f = h && fs.find((x) => x.id === h.fournisseur_id);
