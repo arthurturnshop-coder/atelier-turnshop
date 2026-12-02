@@ -214,6 +214,7 @@ function caisseHtml(){
   h+=(CPOP?modeBar():histoHtml()+cloHtml())+"</div>";
   return h}
 async function ajouterProduit(p,ctx){
+  if(ctx==="cre"){(CRE.lns=CRE.lns||[]).push({type:"piece",libelle:p.libelle,quantite:1,prix:String(p.prix).replace(".",","),variantId:p.variantId,sku:p.sku,barcode:p.barcode||"",marque:p.marque||""});render();setTimeout(function(){var e=document.querySelector("[data-ps='cre']");if(e)e.focus()},60);return}
   if(ctx==="etq"){ETQ.push({titre:p.libelle,prix:String(p.prix),barcode:p.barcode||"",sku:p.sku||"",qte:1});render();return}
   if(ctx.indexOf("mait")===0){await maitLier(ctx,p);return}
   if(ctx==="dvs"){await dvAjoutProduit(p);return}

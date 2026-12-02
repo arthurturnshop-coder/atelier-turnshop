@@ -53,9 +53,10 @@ function creDevisHtml(){
   var h="<div class='cre-sec'><div class='cre-h'><span class='cre-n'>6</span>Prestations et pièces</div>";
   if(P.length)h+="<div class='presta'>"+P.slice(0,8).map(function(x){var F=PRFAM[prFam(x.nom)];return"<button class='sec' style='border-left:5px solid "+F[1]+";background:"+F[2]+"' data-act='crePresta' data-id='"+x.id+"'><b>"+esc(x.nom)+"</b><br><span class='muted'>"+eur(x.prixCents)+"</span></button>"}).join("")+"</div>"
     +"<select id='cr-pr'><option value=''>Toutes les prestations…</option>"+P.map(function(x){return"<option value='"+x.id+"'>"+esc(x.nom)+" · "+eur(x.prixCents)+"</option>"}).join("")+"</select>";
+  h+="<div class='muted' style='margin-top:8px'>🔎 Pièce du catalogue turnshop.fr : cherche-la ou scanne son code-barres.</div>"+prodBox("cre");
   h+="<div class='dl' style='margin-top:8px'><select id='cr-lt' class='t'><option value='main_oeuvre'>Main-d'œuvre</option><option value='piece'>Pièce</option></select><input id='cr-ll' class='lb' placeholder='Autre ligne : libellé'><input id='cr-lq' class='q' type='number' min='1' value='1'><input id='cr-lp' class='p' placeholder='Prix €'><button class='sec' data-act='creLigne'>Ajouter</button></div>";
   if(CRE.lns.length){var T=creTot();h+="<table style='margin-top:8px'><tr><th>Libellé</th><th class='n'>Qté</th><th class='n'>Prix</th><th></th></tr>"+CRE.lns.map(function(l,i){return"<tr><td>"+esc(l.libelle)+"</td><td class='n'>"+l.quantite+"</td><td class='n'>"+eur(pxCents(l.prix)*l.quantite)+"</td><td><button class='link' data-act='creLnDel' data-i='"+i+"'>✕</button></td></tr>"}).join("")+"</table>"
-    +(T.remise?"<div class='muted'>Remise plusieurs prestations : -"+eur(T.remise)+"</div>":"")+"<div class='tot'>Total estimé : "+eur(T.net)+"</div><div class='muted'>Les pièces du catalogue turnshop.fr s'ajoutent ensuite sur la fiche (avant la facture).</div>"}
+    +(T.remise?"<div class='muted'>Remise plusieurs prestations : -"+eur(T.remise)+"</div>":"")+"<div class='tot'>Total estimé : "+eur(T.net)+"</div>"}
   else h+="<div class='muted' style='margin-top:6px'>Aucune ligne : tu peux aussi les ajouter après sur la fiche.</div>";
   return h+"</div>"}
 function creAcompteHtml(){
@@ -110,7 +111,7 @@ async function creRun(payer){
       var dt=await api("/trottinettes",{customerId:cid,marque:v("ct-m"),modele:v("ct-mo"),serie:v("ct-s")||("NC-"+Date.now())});tid=dt.id;CRE.tid=tid;CRE.tcid=cid}
     var d=await api("/reparations",{customerId:cid,trottinetteId:tid,panne:(m==="devis"?"Devis : ":"")+pn,etat:v("cr-e"),remarques:v("cr-r"),boite:v("cr-b"),affaires:affairesLire("cr"),codeAcces:v("cr-k"),dateDepot:v("cr-d"),enMagasin:!(abs&&abs.checked),sousGarantie:!!(gar&&gar.checked),repday:!!(document.getElementById("cr-rep")&&document.getElementById("cr-rep").checked),echeance:v("cr-ech"),statut:v("cr-st")});
     await affairesAutreSave(d.id,"cr",affairesLire("cr").indexOf("Autre")>=0?affairesAutreLire("cr"):"");
-    for(var li=0;li<lns.length;li++)await api("/devis/ligne",{repairId:d.id,type:lns[li].type,libelle:lns[li].libelle,quantite:lns[li].quantite,prix:lns[li].prix});
+    for(var li=0;li<lns.length;li++)await api("/devis/ligne",{repairId:d.id,type:lns[li].type,libelle:lns[li].libelle,quantite:lns[li].quantite,prix:lns[li].prix,variantId:lns[li].variantId||"",sku:lns[li].sku||"",barcode:lns[li].barcode||"",marque:lns[li].marque||""});
     if(payer){try{await api("/reparations/acompte",{mdpCaissier:codeP,repairId:d.id,paiements:pays});ACS=[];bigOk("Acompte encaissé","")}catch(e2){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e2.message+" (tu peux l encaisser sur la fiche).");payer=false}}
     CRE.busy=false;CRE.tid=0;CREF={};ATSUB="liste";
     await ouvrirFiche(d.id);

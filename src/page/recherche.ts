@@ -88,6 +88,7 @@ ACTS.psAdd=async function(b){
   if(ctx==="assoc"){ACTS.stAssocie(x);return}
   if(ctx.indexOf("mait")===0){maitLier(ctx,l);return}
   if(ctx.indexOf("jum")===0){jumLier(ctx,l);return}
+  if(ctx==="cre"){(CRE.lns=CRE.lns||[]).push({type:"piece",libelle:l.libelle,quantite:1,prix:l.prix,variantId:l.variantId,sku:l.sku,barcode:l.barcode,marque:l.marque});render();return}
   if(ctx==="dvs"){try{await dvAjoutProduit(l)}catch(err){alert(err.message)}return}
   if(ctx==="etq"){ETQ.push({titre:l.libelle,prix:String(x.prix||"0"),barcode:l.barcode,sku:l.sku,qte:1});render();return}
   if(ctx.indexOf("mod")===0){try{await api("/modeles/piece",{modeleId:+ctx.slice(3),libelle:l.libelle,sku:l.sku,variantId:l.variantId,categorie:"pneu"});MODS=null;render()}catch(err){alert(err.message)}return}
