@@ -96,7 +96,7 @@ var ACTS={
       CACO=f.acompte?f.acompte.resteCents:0;
       CCLI=d.client;CFID=d.fidelite;CUSE=false;CAVOFF=[];CREC=null;CHOPEN=0;CREP=f.id;CAFF=f.affaires||[];CRAFF=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";
       CMODE=b.dataset.m||"paiement";CPOP=true;await chargeHisto()}catch(e){alert(e.message)}},
-  cpFerme:function(){var id=FICHE?FICHE.id:0;CPOP=false;if(!CREC)cReset();CREC=null;if(id)recharger(id);else render()},
+  cpFerme:function(){var id=FICHE?FICHE.id:0;CPOP=false;CCMD=false;if(!CREC)cReset();CREC=null;if(id)recharger(id);else render()},
   pcrPop:function(){PCRPOP=true;PCR=null;PCRO=null;render()},
   pcrFerme:function(){PCRPOP=false;PCRO=null;PCR=null;render()},
   pcrOpen:function(b){var id=+b.dataset.id;PCRO=(PCRO&&PCRO.id===id&&PCRO.m===b.dataset.m)?null:{id:id,m:b.dataset.m};render()},
@@ -132,7 +132,7 @@ var ACTS={
   cShopRetry:async function(b){try{var d=await api("/caisse/shopify",{venteId:+b.dataset.id});if(!d.ok)alert(d.erreur);await chargeHisto();if(CREC&&CREC.id===+b.dataset.id){var h=await api("/caisse/historique"+(CCLI?"?clientId="+CCLI.id:""));var m=h.ventes.filter(function(x){return x.id===CREC.id})[0];if(m){CREC=m;render()}}}catch(e){alert(e.message)}},
   tickSave:async function(){try{var d=await api("/reglages/ticket",{entete:v("tk-ent"),avisAmiens:v("tk-am"),avisRouen:v("tk-ro"),rdvUrl:v("tk-rdv"),siteUrl:v("tk-site"),coordAmiens:v("tk-ca"),coordRouen:v("tk-cr")});TICKMSG=d.message;TICK=null;render()}catch(e){TICKMSG=e.message;render()}},
   shopCmd:async function(b){try{await api("/reglages/commandes",{actif:b.dataset.v==="1"});SHOPCMD=null;render()}catch(e){alert(e.message)}},
-  dashCmd:function(){var e=document.getElementById('cq');if(e){e.scrollIntoView({block:'center'});e.focus()}alert('Commande client : cherche le client dans la caisse (à droite), ajoute les articles, saisis ce qu\\'il paie, puis « 📦 Commander pour le client ».')},
+  dashCmd:function(){cReset();CREC=null;CMODE="paiement";CCMD=true;CPOP=true;render();setTimeout(function(){var e=document.querySelector('#cpop #cq');if(e)e.focus()},80)},
   raccFin:function(){RACC="";render()},
   racc:function(b){RACC=b.dataset.k;CUR=null;RES=[];SEARCHED=false;NEWCLI=false;FICHE=null;TAB="accueil";render()},
   cScan:function(){return scanCode(v("cq"),"caisse")},
