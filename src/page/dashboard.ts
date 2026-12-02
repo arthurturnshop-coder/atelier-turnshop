@@ -123,11 +123,11 @@ function vAccueil(){
   var q=document.getElementById("q");if(q)q.addEventListener("keydown",function(e){if(e.key==="Enter")ACTS.search()});
   if(!CONS||!CHIF)loadAccueil()}
 var QLSEQ=0,QLT=null;
-ACTS.corbOpen=async function(){try{var d=await api("/reparations/supprimees");var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:9600;display:flex;align-items:center;justify-content:center;padding:20px";
+async function corbOpen(){try{var d=await api("/reparations/supprimees");var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:9600;display:flex;align-items:center;justify-content:center;padding:20px";
   o.innerHTML="<div class='card' style='max-width:640px;width:100%;max-height:85vh;overflow:auto'><div class='step'>🗑 Corbeille : prises en charge supprimées (60 derniers jours)</div>"+(d.length?d.map(function(r){return"<div class='dl' style='align-items:center;margin-top:6px'><div class='lb'><b>"+esc(r.numero)+"</b> · "+esc(r.client)+" · "+esc(r.trottinette)+"<div class='muted'>"+esc(r.panne||"")+" · supprimée le "+esc(dateLongue(r.supprimeLe))+"</div></div><button data-rid='"+r.id+"'>Restaurer</button></div>"}).join(""):"<div class='muted'>Aucune prise en charge supprimée.</div>")+"<div class='actions'><button class='sec' data-rid='0'>Fermer</button></div></div>";
   document.body.appendChild(o);
   o.addEventListener("click",async function(e){var t=e.target;if(t===o){o.remove();return}if(!t||t.dataset.rid===undefined)return;var id=+t.dataset.rid;if(!id){o.remove();return}
-    try{var r=await api("/reparations/restaurer",{repairId:id});o.remove();toastOk(r.message);await ouvrirFiche(id)}catch(err){toastKo(err.message)}})}catch(e){toastKo(e.message)}};
+    try{var r=await api("/reparations/restaurer",{repairId:id});o.remove();toastOk(r.message);await ouvrirFiche(id)}catch(err){toastKo(err.message)}})}catch(e){toastKo(e.message)}}
 document.addEventListener("input",function(e){
   var t=e.target;if(!t||t.id!=="q")return;
   clearTimeout(QLT);var q=t.value.trim(),box=document.getElementById("qlive");if(!box)return;
