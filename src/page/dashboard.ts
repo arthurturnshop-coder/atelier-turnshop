@@ -132,5 +132,5 @@ document.addEventListener("input",function(e){
     if(seq!==QLSEQ)return;var b2=document.getElementById("qlive");if(!b2)return;
     RES=d;SEARCHED=false;
     b2.innerHTML=d.length?d.slice(0,30).map(function(c,i){var n=0;(c.trottinettes||[]).forEach(function(tr){n+=tr.reparations.filter(function(r){return r.statut!=="récupéré"}).length});
-      return"<button class='sec qline' data-act='open' data-i='"+i+"'><b>"+esc(c.name||"Sans nom")+"</b> <span class='muted'>"+esc(c.phone||"")+(c.email?" · "+esc(c.email):"")+"</span>"+(n?" <span class='tag'>"+n+" en cours</span>":"")+"</button>"}).join(""):"<div class='muted' style='padding:4px 8px'>Aucun client trouvé.</div>"}).catch(function(){})},250)});
+      return"<div class='qrow'><button class='sec qline' data-act='cliCaisse' data-i='"+i+"' title='Mettre ce client dans la caisse'><b>"+esc(c.name||"Sans nom")+"</b> <span class='muted'>"+esc(c.phone||"")+(c.email?" · "+esc(c.email):"")+"</span>"+(n?" <span class='tag'>"+n+" en cours</span>":"")+"</button><button class='sec qprof' data-act='open' data-i='"+i+"' title='Ouvrir la fiche client'>Fiche</button></div>"}).join(""):"<div class='muted' style='padding:4px 8px'>Aucun client trouvé.</div>"}).catch(function(){})},250)});
 `;
