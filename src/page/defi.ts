@@ -30,7 +30,7 @@ ACTS.defiSave=function(){api("/defi",{actif:document.getElementById("df-on").che
 ACTS.mdpSave=function(){api("/moi/mot-de-passe",{ancien:document.getElementById("mp-a").value,nouveau:document.getElementById("mp-n").value}).then(function(d){MDPMSG=d.message;render()}).catch(function(e){MDPMSG=e.message;render()})};
 function demandeCode(titre){
   return new Promise(function(res){
-    var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center";
+    var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200000;display:flex;align-items:center;justify-content:center";
     o.innerHTML="<div style='background:#fff;border-radius:14px;padding:22px;width:290px;text-align:center'><div style='font-size:18px;font-weight:700;margin-bottom:4px'>"+esc(titre)+"</div><div class='muted' style='margin-bottom:10px'>Tape ton code à 3 chiffres</div><input type='text' name='code3' inputmode='numeric' autocomplete='one-time-code' autocapitalize='off' autocorrect='off' spellcheck='false' data-lpignore='true' data-1p-ignore='true' data-form-type='other' maxlength='40' style='font-size:30px;text-align:center;letter-spacing:10px;width:100%;box-sizing:border-box;-webkit-text-security:disc'><div class='actions' style='justify-content:center;margin-top:10px'><button class='sec' data-x='1'>Annuler</button></div></div>";
     document.body.appendChild(o);var inp=o.querySelector("input"),done=false;inp.focus();
     function fin(x){if(done)return;done=true;o.remove();res(x)}
