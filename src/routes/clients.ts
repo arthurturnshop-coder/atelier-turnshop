@@ -30,13 +30,15 @@ export async function fiche(id: number) {
 
 
 // Pré-filtre en base (chaque mot doit se retrouver quelque part) : plus de limite arbitraire qui masquait les clients en fin d'alphabet.
+// Recherche sans accents ni majuscules ; « - » et « ' » comptent comme des espaces ; l'ordre prénom / nom n'a pas d'importance.
+const normJs = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-'’.]/g, " ").replace(/\s+/g, " ").trim();
 async function poolClients(mots: string[]): Promise<any[]> {
   let where = sql`TRUE`;
   for (const m of mots) {
     const like = `%${m.replace(/[\\%_]/g, "\\$&")}%`;
     const d = m.replace(/\D/g, "");
     const likeTel = d.length >= 3 && d === m ? `%${d}%` : "@@aucun@@";
-    where = sql`${where} AND (lower(prenom) LIKE ${like} OR lower(nom) LIKE ${like} OR lower(email) LIKE ${like} OR regexp_replace(coalesce(telephone,''), '\\D', '', 'g') LIKE ${likeTel})`;
+    where = sql`${where} AND (translate(lower(coalesce(prenom,'') || ' ' || coalesce(nom,'') || ' ' || coalesce(email,'')), 'àâäçéèêëîïôöùûüÿñ-''’.', 'aaaceeeeiioouuuyn    ') LIKE ${like} OR regexp_replace(coalesce(telephone,''), '\\D', '', 'g') LIKE ${likeTel})`;
   }
   return (await sql`SELECT id, prenom, nom, email, telephone, lower(coalesce(prenom,'')) AS p, lower(coalesce(nom,'')) AS n, lower(coalesce(email,'')) AS e, regexp_replace(coalesce(telephone,''), '\\D', '', 'g') AS t FROM clients WHERE ${where} ORDER BY nom LIMIT 300`) as any[];
 }
@@ -45,15 +47,15 @@ app.get("/api/search", async (c) => {
   const q = clean(c.req.query("q"), 100);
   if (!q) return c.json([]);
   // Chaque mot doit se retrouver dans le prénom, le nom, l'email ou le téléphone (chiffres seuls pour le téléphone).
-  const mots = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 5);
+  const mots = normJs(q).split(/\s+/).filter(Boolean).slice(0, 5);
   const pool = await poolClients(mots);
   const sc = (r: any) => {
     let s = 0;
     for (const m of mots) {
       const d = m.replace(/\D/g, "");
-      const ok = r.p.includes(m) || r.n.includes(m) || r.e.includes(m) || (d.length >= 3 && d === m && r.t.includes(d));
+      const ok = normJs(r.p).includes(m) || normJs(r.n).includes(m) || normJs(r.e).includes(m) || normJs(r.p + " " + r.n).includes(m) || (d.length >= 3 && d === m && r.t.includes(d));
       if (!ok) return -1;
-      s += r.n.startsWith(m) || r.p.startsWith(m) ? 3 : (r.n === m || r.p === m ? 5 : 1);
+      s += normJs(r.n).startsWith(m) || normJs(r.p).startsWith(m) ? 3 : (normJs(r.n) === m || normJs(r.p) === m ? 5 : 1);
     }
     return s;
   };
