@@ -363,7 +363,7 @@ function vEtq(){etqEmpl();
   if(ETQ.length)h+="<div class='actions'><button data-act='etqPrint'>Imprimer</button><button class='sec' data-act='etqVider'>Tout vider</button></div>"
     +"<div class='step' style='margin-top:10px'>Aperçu</div><div style='overflow:auto;background:#eee;padding:8px'>"+etqLabel(ETQ[0],F)+"</div>";
   app.innerHTML=h+"</div>"}
-var ETQTAB="prod",EMP=[],EMPOUT="a4";
+var ETQTAB="prod",EMP=[],EMPOUT="brother";
 function etqTabs(){return"<div class='seg' style='margin-bottom:10px'><button class='"+(ETQTAB==="prod"?"on":"")+"' data-act='etqTab' data-t='prod'>🏷 Étiquettes produits</button><button class='"+(ETQTAB==="empl"?"on":"")+"' data-act='etqTab' data-t='empl'>📍 Emplacements et casiers</button></div>"}
 ACTS.etqTab=function(b){ETQTAB=b.dataset.t;render()};
 function vEmpl(){
