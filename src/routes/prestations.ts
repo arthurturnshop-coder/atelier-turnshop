@@ -55,6 +55,23 @@ if (n === 0) await sql`INSERT INTO prestations (nom, prix_cents, avec_piece, pie
     }
     await sql`INSERT INTO reglages (cle, valeur) VALUES ('seed_av_ar_pneus_freins', '1') ON CONFLICT (cle) DO NOTHING`;
   }
+  // Freins : « (avant ou arrière) » devient deux prestations distinctes « (avant) » et « (arrière) » (création unique).
+  const [fr2] = (await sql`SELECT 1 FROM reglages WHERE cle = 'seed_freins_avant_arriere_separes'`) as any[];
+  if (!fr2) {
+    const un2 = (await sql`SELECT id, nom, prix_cents, avec_piece, piece_aide FROM prestations WHERE nom LIKE '%(avant ou arrière)'`) as any[];
+    for (const u of un2) {
+      const base = u.nom.replace(" (avant ou arrière)", "");
+      const nomAv = base + " (avant)", nomAr = base + " (arrière)", nomDeux = base + " (avant + arrière)";
+      await sql`UPDATE prestations SET nom = ${nomAv} WHERE id = ${u.id}`;
+      let [ar] = (await sql`SELECT id FROM prestations WHERE lower(nom) = lower(${nomAr})`) as any[];
+      if (!ar) [ar] = (await sql`INSERT INTO prestations (nom, prix_cents, avec_piece, piece_aide) VALUES (${nomAr}, ${u.prix_cents}, ${u.avec_piece}, ${u.piece_aide}) RETURNING id`) as any[];
+      const [dx] = (await sql`SELECT prix_cents FROM prestations WHERE lower(nom) = lower(${nomDeux})`) as any[];
+      const diff = Math.max(0, (dx?.prix_cents ?? u.prix_cents * 2) - u.prix_cents);
+      await sql`DELETE FROM prestation_options WHERE prestation_id = ${u.id} AND nom LIKE 'Faire aussi%'`;
+      await sql`INSERT INTO prestation_options (prestation_id, nom, prix_cents, type) VALUES (${u.id}, ${"Faire aussi l'arrière (avant + arrière)"}, ${diff}, 'main_oeuvre'), (${ar.id}, ${"Faire aussi l'avant (avant + arrière)"}, ${diff}, 'main_oeuvre')`;
+    }
+    await sql`INSERT INTO reglages (cle, valeur) VALUES ('seed_freins_avant_arriere_separes', '1') ON CONFLICT (cle) DO NOTHING`;
+  }
   // Raccourci « + valve tubeless 3,90 € » sur chaque prestation pneu tubeless (création unique).
   const [vt] = (await sql`SELECT 1 FROM reglages WHERE cle = 'seed_option_valve_tubeless'`) as any[];
   if (!vt) {
@@ -72,10 +89,10 @@ if (n === 0) await sql`INSERT INTO prestations (nom, prix_cents, avec_piece, pie
     const L: [string, number, string][] = [
       ["Révision complète", 3990, ""], ["Express pneus et freins (supplément)", 1000, ""],
       ["Chambre à air", 2500, "la chambre à air"], ["Pneu à chambre", 2500, "le pneu"], ["Pneu tubeless", 3000, "le pneu tubeless"], ["Pneu plein", 3000, "le pneu plein"], ["Valve tubeless", 1500, "la valve tubeless"],
-      ["Réglage / nettoyage frein (avant ou arrière)", 1500, ""], ["Réglage / nettoyage frein (avant + arrière)", 2000, ""],
-      ["Purge de frein (avant ou arrière)", 2000, ""], ["Purge de frein (avant + arrière)", 3000, ""],
-      ["Plaquettes de frein, pose (avant ou arrière)", 1500, "les plaquettes"], ["Plaquettes de frein, pose (avant + arrière)", 2000, "les plaquettes"],
-      ["Disque de frein, pose (avant ou arrière)", 1700, "le disque"], ["Disque de frein, pose (avant + arrière)", 2400, "le disque"],
+      ["Réglage / nettoyage frein (avant)", 1500, ""], ["Réglage / nettoyage frein (arrière)", 1500, ""], ["Réglage / nettoyage frein (avant + arrière)", 2000, ""],
+      ["Purge de frein (avant)", 2000, ""], ["Purge de frein (arrière)", 2000, ""], ["Purge de frein (avant + arrière)", 3000, ""],
+      ["Plaquettes de frein, pose (avant)", 1500, "les plaquettes"], ["Plaquettes de frein, pose (arrière)", 1500, "les plaquettes"], ["Plaquettes de frein, pose (avant + arrière)", 2000, "les plaquettes"],
+      ["Disque de frein, pose (avant)", 1700, "le disque"], ["Disque de frein, pose (arrière)", 1700, "le disque"], ["Disque de frein, pose (avant + arrière)", 2400, "le disque"],
       ["Levier de frein mécanique, pose (D ou G)", 2000, "le levier de frein"], ["Câble de frein, pose", 1500, "le câble de frein"],
       ["Diagnostic batterie", 4900, ""], ["Pose éclairage LED", 2000, "l'éclairage LED"], ["Pose gâchette", 2500, "la gâchette"], ["Câble data, pose", 2500, "le câble data"],
       ["Pose câble moteur", 8000, "le câble moteur"], ["Pose kit contrôleur", 8000, "le kit contrôleur"],
