@@ -417,6 +417,18 @@ app.post("/api/caisse/encaisser", async (c) => {
 });
 
 // Envoi du reçu / de la facture par email (texte du ticket fourni par l'écran, adresse = client de la vente ou saisie).
+// Commande d'un article d'un ticket déjà encaissé : la prise en charge créée est liée au ticket (pas de double facturation).
+app.post("/api/caisse/ticket-lie", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [v] = (await sql`SELECT id, numero_facture, reparation_id FROM ventes WHERE id = ${Number(b.venteId)}`) as any[];
+  if (!v) throw new AppError(404, "Ticket introuvable.");
+  const rid = Number(b.repairId);
+  if (!rid) throw new AppError(400, "Prise en charge manquante.");
+  if (!v.reparation_id) await sql`UPDATE ventes SET reparation_id = ${rid} WHERE id = ${v.id}`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${rid}, 'note', ${"Déjà payé : ticket " + (v.numero_facture ?? "n°" + v.id) + ". Articles commandés après coup, rien à encaisser."})`;
+  return c.json({ ok: true });
+});
+
 app.post("/api/caisse/email", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const id = Number(b.venteId);

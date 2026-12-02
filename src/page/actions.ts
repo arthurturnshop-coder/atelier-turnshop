@@ -165,6 +165,7 @@ var ACTS={
   svNo:function(){SAVF=null;vjSync()},
   svOk:async function(b){var id=+b.dataset.id,f=SAVF;if(!f)return;btnFlash(b);var l=document.getElementById("sv-l"),mot=v("sv-mot");
     try{var d;
+      if(f.mode==="cmd"){await ticketCommander(id);return}
       if(f.mode==="remb")d=await api("/sav/rembourser",{venteId:id,montant:v("sv-m"),moyen:document.getElementById("sv-moy").value,motif:mot});
       else if(f.mode==="ech")d=await api("/sav/echange",{venteId:id,ligne:+l.value,motif:mot});
       else{d=await api("/sav/garantie",{venteId:id,ligne:+l.value,motif:mot,fournisseur:v("sv-f")});if(d.id){SAVF=null;PACH=null;CACLI=null;VJ=null;vjSync();ACTS.svOuvre({dataset:{id:d.id}});toastOk(d.message);return}}
