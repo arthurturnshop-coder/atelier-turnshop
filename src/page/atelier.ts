@@ -34,7 +34,7 @@ document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset|
   if(t.id==="cr-ech"||t.id==="ech"){var cb=document.getElementById(t.id==="ech"?"rep":"cr-rep");if(cb&&t.value===echIso(new Date()))cb.checked=true;if(t.id==="cr-ech"&&typeof CREF!=="undefined"&&cb)CREF["cr-rep"]=cb.checked;return}
   if(t.id==="fich-ech"&&FICHE)api("/reparations/echeance",{id:FICHE.id,date:t.value}).then(function(){return recharger(FICHE.id)}).catch(function(er){alert(er.message)})});
 var AFE=["reçu","diagnostic","à faire","en réparation"];
-function colOf(r){if(r.enMagasin===false)return"rdv";if(r.statut==="en attente de pièce")return r.aCommander?"acmd":"cmd";if(r.statut==="prêt")return"pret";if(r.sousGarantie===true)return"gar";if(AFE.indexOf(r.statut)>=0)return r.repday===true?"rd":(r.statut==="diagnostic"?"dg":"af");return""}
+function colOf(r){if(r.enMagasin===false)return"rdv";if(r.statut==="en commande")return"cmd";if(r.statut==="en attente de pièce")return r.aCommander?"acmd":"cmd";if(r.statut==="prêt")return"pret";if(r.sousGarantie===true)return"gar";if(AFE.indexOf(r.statut)>=0)return r.repday===true?"rd":(r.statut==="diagnostic"?"dg":"af");return""}
 async function loadEnc(){
   var el=document.getElementById("liste");if(!el)return;var d;
   try{d=await api("/reparations?vue="+encodeURIComponent(VUE==="pieces"?"tout":VUE));try{SAV=(await api("/sav/dossiers")).dossiers}catch(e2){}}catch(e){el.innerHTML="<div class='card'>"+esc(e.message)+"</div>";return}

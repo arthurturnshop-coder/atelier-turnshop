@@ -273,6 +273,13 @@ app.post("/api/achats/commander", async (c) => {
   for (const r of rows) {
     if (r.reparation_id) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${r.reparation_id}, 'note', ${`Pièce commandée chez ${f.nom} : ${r.libelle}${signature(c)}`})`;
   }
+  // La commande est passée : les prises en charge « en attente de pièce » (sans autre pièce à commander) passent « en commande ».
+  for (const rid of [...new Set(rows.map((r) => r.reparation_id).filter((x) => x))]) {
+    const [reste] = (await sql`SELECT count(*)::int AS n FROM commande_lignes WHERE reparation_id = ${rid} AND statut = 'panier'`) as any[];
+    if (reste.n > 0) continue;
+    const u = (await sql`UPDATE reparations SET statut = 'en commande', maj_le = now() WHERE id = ${rid} AND statut = 'en attente de pièce' RETURNING id`) as any[];
+    if (u.length) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${rid}, 'statut', ${`Statut : en attente de pièce → en commande${signature(c)}`})`;
+  }
   return c.json({ message: `Commande n°${String(cmd.id).padStart(4, "0")} ${f.nom} enregistrée (${rows.length} ligne(s)).`, commandeId: cmd.id });
 });
 

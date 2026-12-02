@@ -85,7 +85,7 @@ export function ligneListe(r: any, journal: any[]) {
 }
 
 // Liste des réparations : vue = rdv | afaire | commande | pretes | garantie | tout. Compteurs renvoyés avec.
-const garantieCol = (r: any) => r.sous_garantie === true && r.en_magasin !== false && r.statut !== "en attente de pièce" && r.statut !== "prêt";
+const garantieCol = (r: any) => r.sous_garantie === true && r.en_magasin !== false && r.statut !== "en attente de pièce" && r.statut !== "en commande" && r.statut !== "prêt";
 app.get("/api/reparations", async (c) => {
   const vue = clean(c.req.query("vue"), 20) || "tout";
   const rows = (await sql`SELECT r.*, c.prenom, c.nom, c.telephone, c.email, t.marque, t.modele, t.serie, EXISTS (SELECT 1 FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie)))) AS volee, (SELECT tv.vole_note FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie))) LIMIT 1) AS vole_note FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.supprime_le IS NULL AND r.commande_client = false AND r.statut <> 'récupéré' AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) ORDER BY r.maj_le DESC, r.id DESC LIMIT 300`) as any[];
@@ -99,7 +99,7 @@ app.get("/api/reparations", async (c) => {
     repday: rows.filter((r) => r.en_magasin !== false && r.repday === true && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut)).length,
     diag: rows.filter((r) => r.en_magasin !== false && r.repday !== true && r.statut === "diagnostic").length,
     attente: rows.filter((r) => r.en_magasin !== false && r.statut === "devis envoyé").length,
-    commande: rows.filter((r) => r.statut === "en attente de pièce" && !r.a_commander).length,
+    commande: rows.filter((r) => (r.statut === "en commande" || r.statut === "en attente de pièce") && !r.a_commander).length,
     acommander: rows.filter((r) => r.a_commander).length,
     pretes: rows.filter((r) => r.statut === "prêt").length,
     garantie: rows.filter(garantieCol).length,
@@ -111,7 +111,7 @@ app.get("/api/reparations", async (c) => {
     if (vue === "diag") return r.en_magasin !== false && r.repday !== true && r.statut === "diagnostic";
     if (vue === "afaire") return r.en_magasin !== false && r.repday !== true && ["reçu", "à faire", "en réparation"].includes(r.statut);
     if (vue === "attente") return r.en_magasin !== false && r.statut === "devis envoyé";
-    if (vue === "commande") return r.statut === "en attente de pièce" && !r.a_commander;
+    if (vue === "commande") return (r.statut === "en commande" || r.statut === "en attente de pièce") && !r.a_commander;
     if (vue === "acommander") return r.a_commander === true;
     if (vue === "pretes") return r.statut === "prêt";
     if (vue === "garantie") return garantieCol(r);
