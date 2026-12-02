@@ -10,12 +10,12 @@ var CAUSE=0,CACL=null;
 function acoLoad(){if(CCLI&&!CREP&&(!CACL||CACL.id!==CCLI.id)&&!(CACL&&CACL.busy===CCLI.id)){var cid=CCLI.id;CACL={id:cid,list:[],busy:cid};api("/caisse/client?id="+cid).then(function(d){CACL={id:cid,list:d.acomptes||[]};CAUSE=0;render()}).catch(function(){CACL={id:cid,list:[]}})}}
 function acoSel(){if(CREP||!CCLI||!CACL||CACL.id!==CCLI.id||!CAUSE)return 0;var x=(CACL.list||[]).filter(function(a){return a.repairId===CAUSE})[0];return x?x.resteCents:0}
 function acoDeduit(reste){var m=CREP?CACO:acoSel();return m>0?Math.max(0,Math.min(m,reste)):0}
-var CLIV={adresse:"",cp:"",ville:""};
+var CLIV={adresse:"",cp:"",ville:""},CDROP=false;
 function livIdx(){for(var i=0;i<PAN.length;i++)if(/^Livraison à domicile/i.test(PAN[i].libelle))return i;return -1}
 function livHtml(){
-  if(livIdx()<0)return"<div style='margin-top:8px'><button class='sec' data-act='cLivOn'>🚚 Livraison à domicile : 4,95 €</button></div>";
-  return"<div class='card avbox' style='margin-top:8px'><b>🚚 Livraison à domicile (4,95 €)</b><div class='dl'><input id='cliv-a' class='lb' placeholder='Adresse' value='"+esc(CLIV.adresse)+"'></div><div class='dl'><input id='cliv-c' placeholder='Code postal' value='"+esc(CLIV.cp)+"' style='max-width:140px'><input id='cliv-v' class='lb' placeholder='Ville' value='"+esc(CLIV.ville)+"'></div><button class='link' data-act='cLivOff'>Retirer la livraison</button></div>"}
-function livBody(){return livIdx()<0?null:{adresse:CLIV.adresse,cp:CLIV.cp,ville:CLIV.ville}}
+  if(livIdx()<0&&!CDROP)return"<div style='margin-top:8px'><button class='sec' data-act='cLivOn'>🚚 Livraison à domicile : 4,95 €</button> <button class='sec' data-act='cDropOn'>📦 Envoi direct chez le client (drop)</button></div>";
+  return"<div class='card avbox' style='margin-top:8px'><b>"+(CDROP?"📦 Envoi direct chez le client (drop) : adresse de livraison":"🚚 Livraison à domicile (4,95 €)")+"</b><div class='dl'><input id='cliv-a' class='lb' placeholder='Adresse' value='"+esc(CLIV.adresse)+"'></div><div class='dl'><input id='cliv-c' placeholder='Code postal' value='"+esc(CLIV.cp)+"' style='max-width:140px'><input id='cliv-v' class='lb' placeholder='Ville' value='"+esc(CLIV.ville)+"'></div><button class='link' data-act='cLivOff'>Retirer la livraison</button></div>"}
+function livBody(){return(livIdx()<0&&!CDROP)?null:{adresse:CLIV.adresse,cp:CLIV.cp,ville:CLIV.ville}}
 document.addEventListener("input",function(e){var i=e.target&&e.target.id;if(i==="cliv-a")CLIV.adresse=e.target.value;else if(i==="cliv-c")CLIV.cp=e.target.value;else if(i==="cliv-v")CLIV.ville=e.target.value});
 function prestaLoad(){if(PRESTA===null&&!PRESBUSY){PRESBUSY=true;api("/prestations").then(function(d){PRESTA=d;PRESBUSY=false;render()}).catch(function(){PRESTA={prestations:[],multi:{seuil:2,remiseCents:0}};PRESBUSY=false;render()})}}
 function multiRem(brut){

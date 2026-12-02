@@ -281,7 +281,7 @@ app.post("/api/caisse/encaisser", async (c) => {
     series: (Array.isArray(l.series) ? l.series : []).map((x: any) => clean(x, 60).replace(/\s+/g, " ")),
   }));
   if (nettoyees.some((l: any) => !l.libelle)) throw new AppError(400, "Chaque ligne doit avoir un libellé.");
-  const livLigne = nettoyees.some((l: any) => /^Livraison à domicile/i.test(String(l.libelle)));
+  const livLigne = b.drop === true || nettoyees.some((l: any) => /^Livraison à domicile/i.test(String(l.libelle)));
   const [repLiv] = Number(b.repairId) > 0 ? ((await sql`SELECT livraison FROM reparations WHERE id = ${Number(b.repairId)}`) as any[]) : [undefined];
   const src = b.livraison?.adresse ? b.livraison : (repLiv?.livraison ?? {});
   const liv = { adresse: clean(src.adresse, 200), cp: clean(src.cp, 10), ville: clean(src.ville, 80) };

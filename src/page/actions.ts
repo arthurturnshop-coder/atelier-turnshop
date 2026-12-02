@@ -8,7 +8,7 @@ function recupPop(id){var o=document.createElement("div");o.style.cssText="posit
   o.innerHTML="<div class='card' style='padding:30px 40px;text-align:center;max-width:480px'><div style='font-size:56px'>🛴</div><div style='font-size:26px;font-weight:800;margin:10px 0'>Trottinette récupérée par le client ?</div><div class='muted'>"+pcn(id)+"</div><div class='actions' style='justify-content:center;margin-top:18px'><button id='rp-oui' style='font-size:20px;padding:14px 28px'>✅ Oui, récupérée</button><button class='sec' id='rp-non' style='font-size:20px;padding:14px 28px'>Non, pas encore</button></div></div>";
   document.body.appendChild(o);document.getElementById("rp-non").onclick=function(){o.remove()};
   document.getElementById("rp-oui").onclick=async function(){try{await api("/reparations/maj",{repairId:id,statut:"récupéré"});o.remove();bigOk("Trottinette récupérée","");if(FICHE)recharger(FICHE.id)}catch(e){alert(e.message)}}}
-function cReset(){CAUSE=0;CACL=null;CLIV={adresse:"",cp:"",ville:""};CREP=null;CAFF=[];CRAFF=[];CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CCLI=null;CFID=null;CUSE=false;CAVOFF=[];CMSG=""}
+function cReset(){CDROP=false;CAUSE=0;CACL=null;CLIV={adresse:"",cp:"",ville:""};CREP=null;CAFF=[];CRAFF=[];CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CCLI=null;CFID=null;CUSE=false;CAVOFF=[];CMSG=""}
 var ACTS={
   offrePop:function(){OFP=true;OFD=null;offrePopRender();api("/marketing/offres").then(function(d){OFD=d;offrePopRender()}).catch(function(){OFD={avantages:[],offres:[]};offrePopRender()})},
   offreFerme:function(){OFP=false;offrePopRender()},
@@ -122,7 +122,7 @@ var ACTS={
       if(f.garde&&f.garde.fraisCents>0)lignes.push({libelle:"Gardiennage ("+f.garde.joursFrais+" jours x "+(f.garde.prixCents/100)+" EUR)",quantite:f.garde.joursFrais,prix:String(f.garde.prixCents/100).replace(".",","),type:"article",variantId:"",sku:""});
       var c=await api("/caisse/client?id="+f.customerId);
       var pay=due>0?[{moyen:ACM,montant:String(due/100).replace(".",",")}]:[];
-      var d=await api("/caisse/encaisser",{livraison:livBody(),lignes:lignes,paiements:pay,clientId:f.customerId,utiliserFidelite:false,avantageIds:[],repairId:f.id,mdpCaissier:mdpC});
+      var d=await api("/caisse/encaisser",{drop:CDROP,livraison:livBody(),lignes:lignes,paiements:pay,clientId:f.customerId,utiliserFidelite:false,avantageIds:[],repairId:f.id,mdpCaissier:mdpC});
       ACV=null;ACR="";await recharger(f.id);alert("✅ Facture créée"+(d.vente&&d.vente.numeroFacture?" : "+d.vente.numeroFacture:"")+"."+(rendu>0?"\\n💶 Monnaie à rendre au client : "+eur(rendu):""))}catch(e){alert(e.message)}},
   rbFait:async function(b){if(!RBM){alert("Choisis comment rembourser.");return}
     var P=payInfo(FICHE),mt=v("rb-m"),cents=mt?pxCents(mt):P.a.resteCents;
@@ -193,7 +193,7 @@ var ACTS={
       if(!PAN.every(serieOk)){CMSG="Trottinette : saisis le numéro de série (un par trottinette) avant d encaisser.";render();return}
       if(!CCLI&&PAN.some(function(l){return(l.series||[]).some(Boolean)})){CMSG="Trottinette : choisis le client (sa garantie est liée à son compte).";render();return}}
     var mdpC=await demandeCode("Qui encaisse ?");if(mdpC===null)return;
-    try{var rp=CREP;var d=await api("/caisse/encaisser",{livraison:livBody(),lignes:PAN,paiements:pay,clientId:CCLI?CCLI.id:null,utiliserFidelite:CUSE,avantageIds:ids,repairId:CREP,acompteRepairId:(CREP?0:CAUSE),mdpCaissier:mdpC});CMDP="";CAUSE=0;CACL=null;CRAFF=CREP?CAFF:[];CAFF=[];CREP=null;CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CUSE=false;CAVOFF=[];CREC=d.vente;CMSG="";CHOPEN=0;CCLI=null;CFID=null;await chargeHisto();if(CPOP){CREC=null;CPOP=false;bigOk("Paiement validé",d.renduCents?"💶 Monnaie à rendre au client : "+eur(d.renduCents):"");if(FICHE)recharger(FICHE.id)}else if(d.renduCents)alert("💶 Monnaie à rendre au client : "+eur(d.renduCents));if(rp)recupPop(rp)}catch(e){CMSG=e.message;render()}},
+    try{var rp=CREP;var d=await api("/caisse/encaisser",{livraison:livBody(),lignes:PAN,paiements:pay,clientId:CCLI?CCLI.id:null,utiliserFidelite:CUSE,avantageIds:ids,repairId:CREP,acompteRepairId:(CREP?0:CAUSE),mdpCaissier:mdpC});CMDP="";CDROP=false;CAUSE=0;CACL=null;CRAFF=CREP?CAFF:[];CAFF=[];CREP=null;CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CUSE=false;CAVOFF=[];CREC=d.vente;CMSG="";CHOPEN=0;CCLI=null;CFID=null;await chargeHisto();if(CPOP){CREC=null;CPOP=false;bigOk("Paiement validé",d.renduCents?"💶 Monnaie à rendre au client : "+eur(d.renduCents):"");if(FICHE)recharger(FICHE.id)}else if(d.renduCents)alert("💶 Monnaie à rendre au client : "+eur(d.renduCents));if(rp)recupPop(rp)}catch(e){CMSG=e.message;render()}},
   shopTest:async function(){SHOPRES="<div class='muted'>Test en cours…</div>";render();try{var d=await api("/shopify/diagnostic");SHOPRES=d.etapes.map(function(e){return"<div>"+(e.ok?"✅ ":"❌ ")+"<b>"+esc(e.nom)+"</b><div class='muted'>"+esc(e.detail)+"</div></div>"}).join("")}catch(e){SHOPRES=esc(e.message)}render()},
   prPop:function(){PRPOP={sel:{}};render()},
   prFerme:function(){PRPOP=null;render()},

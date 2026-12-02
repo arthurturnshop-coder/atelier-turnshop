@@ -34,7 +34,8 @@ ACTS.dvOuvre=function(b){DV.hint="";var d=DV.list[+b.dataset.i];DV.ed=JSON.parse
 ACTS.dvRetour=function(){DV.ed=null;DV.list=null;DV.msg="";render()};
 ACTS.cLivOn=async function(){if(livIdx()<0)PAN.push({libelle:"Livraison à domicile",quantite:1,prix:"4,95",type:"article",variantId:"",sku:""});
   if(CCLI&&!CLIV.adresse){try{var a=await api("/client-adresse?id="+CCLI.id);CLIV={adresse:a.adresse,cp:a.cp,ville:a.ville}}catch(e){}}render()};
-ACTS.cLivOff=function(){var i=livIdx();if(i>=0)PAN.splice(i,1);render()};
+ACTS.cLivOff=function(){var i=livIdx();if(i>=0)PAN.splice(i,1);CDROP=false;render()};
+ACTS.cDropOn=async function(){CDROP=true;if(CCLI&&!CLIV.adresse){try{var a=await api("/client-adresse?id="+CCLI.id);CLIV={adresse:a.adresse,cp:a.cp,ville:a.ville}}catch(e){}}render()};
 function dvPrestaBox(){
   prestaLoad();
   var l=(PRESTA?PRESTA.prestations:[]).filter(function(x){return x.actif});
@@ -79,7 +80,7 @@ async function cartVersDevis(){
   if(!CCLI&&nom){tel=(prompt("Téléphone du client (sa fiche client sera créée) ?")||"").trim();if(!tel)return null}
   var r=await api("/devis-simples",{clientId:CCLI?CCLI.id:0,nom:nom,telephone:tel,email:CCLI?(CCLI.email||""):"",lignes:PAN.map(function(l){return{libelle:l.libelle,quantite:l.quantite,prix:l.prix,variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||"",series:(l.series||[]).filter(Boolean).join(",")}})});
   return r}
-function cartVide(){PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";CCLI=null;CFID=null;CUSE=false;CAVOFF=[];CREP=null;CACO=0}
+function cartVide(){CDROP=false;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";CCLI=null;CFID=null;CUSE=false;CAVOFF=[];CREP=null;CACO=0}
 ACTS.cEnDevis=async function(){
   try{var r=await cartVersDevis();if(!r)return;cartVide();DV.list=null;DV.ed=null;DV.res=null;DV.hint="";DV.msg="Devis "+dvNum(r.id)+" enregistré.";FICHE=null;CUR=null;TAB="enc";ATSUB="devis";
     try{var ls=await api("/devis-simples");DV.list=ls.devis;var d=ls.devis.filter(function(x){return x.id===r.id})[0];if(d){DV.ed=JSON.parse(JSON.stringify(d));if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes}}catch(e2){}
@@ -102,15 +103,15 @@ ACTS.cCmdClient=async function(){
   if(!PAN.length){alert("Le panier est vide.");return}
   if(!CCLI){alert("Choisis d'abord le client (recherche ou scan de carte).");return}
   lirePay();
-  var tot=panierTotal(),dom=livIdx()>=0;
+  var tot=panierTotal(),dom=livIdx()>=0||CDROP;
   var pay={carte:pxCents(CPAY.carte),especes:pxCents(CPAY.especes),virement:pxCents(CPAY.virement),bon_achat:pxCents(CPAY.bon_achat)};
   var bonFid=remiseCents();if(bonFid>0)pay.bon_achat+=bonFid;
   var sum=pay.carte+pay.especes+pay.virement+pay.bon_achat;
   if(sum<=0){alert("Saisis d'abord ce que le client paie (carte, espèces, virement ou bon d'achat), puis clique sur « Commander pour le client ».");return}
   if(sum>tot){var ex=sum-tot;if(pay.especes>=ex)pay.especes-=ex;else{alert("Le client paie "+eur(sum)+" pour "+eur(tot)+" de commande.");return}sum=tot}
-  var adr={adresse:"",cp:"",ville:""};
+  var adr={adresse:CLIV.adresse||"",cp:CLIV.cp||"",ville:CLIV.ville||""};
   if(dom){
-    try{var a=await api("/client-adresse?id="+CCLI.id);adr={adresse:a.adresse||"",cp:a.cp||"",ville:a.ville||""}}catch(e){}
+    if(!adr.adresse.trim()){try{var a=await api("/client-adresse?id="+CCLI.id);adr={adresse:a.adresse||"",cp:a.cp||"",ville:a.ville||""}}catch(e){}}
     if(!adr.adresse.trim())adr.adresse=(prompt("Adresse de livraison ?")||"").trim();
     if(!adr.cp.trim())adr.cp=(prompt("Code postal ?")||"").trim();
     if(!adr.ville.trim())adr.ville=(prompt("Ville ?")||"").trim();
@@ -126,7 +127,7 @@ ACTS.cCmdClient=async function(){
     var skip={};if(PAN.some(function(l){return l.cmd})){var used={};PAN.forEach(function(l){if(l.cmd)return;var mm=((f.devis&&f.devis.lignes)||[]).filter(function(x){return x.type==="piece"&&x.libelle===l.libelle&&!used[x.id]})[0];if(mm){used[mm.id]=1;skip[mm.id]=1}});
       for(var sid in skip)await api("/devis/ligne/retire",{id:+sid,v:true})}
     var m=await cmdAuto(cmdLignesPieces(f).filter(function(id){return !skip[id]}));
-    await api("/reparations/acompte",{mdpCaissier:mdpP,repairId:p.reparationId,paiements:pl});
+    var ac=await api("/reparations/acompte",{mdpCaissier:mdpP,repairId:p.reparationId,paiements:pl});try{if(ac&&ac.vente){await rdvInfos();var tmp=document.createElement("div");tmp.innerHTML=recuHtml(ac.vente);var rr=tmp.querySelector("[data-recu]")||tmp;rr.className="printme";impImprimer(rr.outerHTML,"","",true)}}catch(ep){}
     var du=tot-sum;
     CPOP=false;CCMD=false;cartVide();CMD=null;CCL=null;FICHE=null;CUR=null;TAB="enc";ATSUB="devis";DV.list=null;DV.ed=null;DV.res=null;DV.hint="";
     DV.msg="Commande client créée ("+(dom?"livraison à domicile":"retrait en boutique")+") : "+m+" Acompte de "+eur(sum)+" encaissé"+(du>0?", reste à payer "+eur(du):", soldé")+".";
