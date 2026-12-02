@@ -110,7 +110,7 @@ function newCliForm(){var pre=newPre();
 function vAccueil(){
   if(CUR){vProfil();return}
   var RL={prise:"Nouvelle prise en charge",rdv:"Nouveau rendez-vous",devis:"Nouveau devis"};
-  var h="<div class='dash'><div class='dleft'><div class='dtop'><div class='dtl'>"+(RACC?"<div class='card avbox'><b>"+RL[RACC]+"</b><div class='muted'>Cherche le client ci-dessous (ou crée-le), puis « Créer une prise en charge ».</div><button class='link' data-act='raccFin'>Annuler</button></div>":"")+"<div class='sub dshbtns'><button data-act='creer' data-k='prise'>🛠 Créer une prise en charge</button><button class='sec' data-act='creer' data-k='devis'>📝 Devis</button><button class='sec' data-act='dashCmd'>📦 Commande client</button><button class='sec' data-act='dashGar'>🛠 Garantie pièce</button></div><div class='search'><input id='q' placeholder='Rechercher un client' autofocus><button data-act='search'>Rechercher</button></div>";
+  var h="<div class='dash'><div class='dleft'><div class='dtop'><div class='dtl'>"+(RACC?"<div class='card avbox'><b>"+RL[RACC]+"</b><div class='muted'>Cherche le client ci-dessous (ou crée-le), puis « Créer une prise en charge ».</div><button class='link' data-act='raccFin'>Annuler</button></div>":"")+"<div class='sub dshbtns'><button data-act='creer' data-k='prise'>🛠 Créer une prise en charge</button><button class='sec' data-act='creer' data-k='devis'>📝 Devis</button><button class='sec' data-act='dashCmd'>📦 Commande client</button><button class='sec' data-act='dashGar'>🛠 Garantie pièce</button></div><div class='search'><input id='q' placeholder='Rechercher un client' autofocus><button data-act='search'>Rechercher</button></div><div id='qlive' class='qlive'></div>";
   if(NEWCLI)h+=newCliForm();
   else h+="<div class='newbtn'><button class='sec' data-act='showNew'>+ Nouveau client</button></div>";
   if(SEARCHED&&!RES.length)h+="<div class='card'>Aucun client trouvé.</div>";
@@ -124,4 +124,15 @@ function vAccueil(){
   app.innerHTML=h;caisseBind();
   var q=document.getElementById("q");if(q)q.addEventListener("keydown",function(e){if(e.key==="Enter")ACTS.search()});
   if(!CONS||!CHIF)loadAccueil()}
+var QLSEQ=0,QLT=null;
+document.addEventListener("input",function(e){
+  var t=e.target;if(!t||t.id!=="q")return;
+  clearTimeout(QLT);var q=t.value.trim(),box=document.getElementById("qlive");if(!box)return;
+  if(q.length<2){box.innerHTML="";return}
+  var seq=++QLSEQ;
+  QLT=setTimeout(function(){api("/search?q="+encodeURIComponent(q)).then(function(d){
+    if(seq!==QLSEQ)return;var b2=document.getElementById("qlive");if(!b2)return;
+    RES=d;SEARCHED=false;
+    b2.innerHTML=d.length?d.slice(0,30).map(function(c,i){var n=0;(c.trottinettes||[]).forEach(function(tr){n+=tr.reparations.filter(function(r){return r.statut!=="récupéré"}).length});
+      return"<button class='sec qline' data-act='open' data-i='"+i+"'><b>"+esc(c.name||"Sans nom")+"</b> <span class='muted'>"+esc(c.phone||"")+(c.email?" · "+esc(c.email):"")+"</span>"+(n?" <span class='tag'>"+n+" en cours</span>":"")+"</button>"}).join(""):"<div class='muted' style='padding:4px 8px'>Aucun client trouvé.</div>"}).catch(function(){})},250)});
 `;
