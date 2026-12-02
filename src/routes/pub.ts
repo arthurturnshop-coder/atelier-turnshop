@@ -229,7 +229,7 @@ async function paiementsEnAttente(repId: number) {
 // Une demande de RDV payée (paiement 'paye') quitte l'état brouillon et arrive à l'atelier. Rejouable sans risque.
 export async function activeRdvPayes(forceRepId = 0) {
   const rows = (await sql`UPDATE reparations r SET rdv_statut = 'attente', supprime_le = NULL, maj_le = now()
-    WHERE r.rdv_statut = 'a_payer' AND (r.id = ${forceRepId} OR EXISTS (SELECT 1 FROM paiements_web p WHERE p.reparation_id = r.id AND p.statut = 'paye'))
+    WHERE r.rdv_statut = 'a_payer' AND (r.id = ${forceRepId} OR EXISTS (SELECT 1 FROM paiements_web p WHERE p.reparation_id = r.id AND p.statut = 'paye') OR EXISTS (SELECT 1 FROM ventes a WHERE a.reparation_id = r.id AND a.type = 'acompte' AND a.total_cents > 0))
     RETURNING r.id, r.rdv_souhaite, r.rdv_info, r.magasin`) as any[];
   for (const br of rows) {
     try {
@@ -264,6 +264,7 @@ app.post("/pub/moi", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const q = await verifie(b);
   const cid = await clientDe(q);
+  try { await activeRdvPayes(); } catch (e) { console.error("activeRdvPayes", e); }
   const blocage = await blocageCents();
   const rows = (await sql`SELECT r.*, t.marque, t.modele FROM reparations r JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.client_id = ${cid} AND (r.supprime_le IS NULL OR r.rdv_statut IN ('refuse','a_payer')) ORDER BY r.id DESC LIMIT 30`) as any[];
   const reparations = [];
@@ -414,6 +415,7 @@ app.get("/pub/img/atelier-reparation.png", () => new Response(Bun.file(new URL("
 export async function creerPaiementWeb(repId: number, cid: number, gid: string, email: string, mode: string): Promise<{ url: string; montantCents: number }> {
   const dv = await devisDe(repId), ac = await acomptesDe(repId);
   const blocageMode = mode === "blocage";
+  if (mode !== "total" && ac.verseCents > 0) { try { await activeRdvPayes(repId); } catch {} throw new AppError(400, "Un acompte a déjà été versé en boutique : rien à payer de plus pour engager ton rendez-vous."); }
   const reste = dv.netCents - ac.verseCents;
   if (blocageMode) {
     if (dv.netCents > 0 || ac.verseCents > 0) throw new AppError(400, "Le blocage de rendez-vous n'est pas nécessaire ici.");
