@@ -1,5 +1,6 @@
 export const COMMANDES = `// ---------- Commandes fournisseurs ----------
-var CMD=null,CMDMSG="",RE=null,REPS=[];
+var CMD=null,CMDMSG="",RE=null,REPS=[],FOPEN={};
+ACTS.fToggle=function(b){var id=+b.dataset.id;FOPEN[id]=!FOPEN[id];render()};
 function nlc(){return String.fromCharCode(10)}
 function texteCommande(f){
   var nl=nlc();
@@ -100,24 +101,25 @@ function vCmd(){
   if(!CMD.fournisseurs.length)h+="<div class='card'>Ajoute ton premier fournisseur ci-dessus (eWheel, ...). Chaque fournisseur a son panier.</div>";
   CMD.fournisseurs.forEach(function(f,fi){
     var tc=TINTS[fi%TINTS.length];
-    h+="<div class='card' style='background:"+tc[0]+";border-left:5px solid "+tc[1]+"'><div class='head'><div class='big'>"+esc(f.nom)+"</div><div class='dl'><input id='fe-"+f.id+"' value='"+esc(f.email)+"' placeholder='Email de commande' class='lb'><button class='sec' data-act='fMail' data-id='"+f.id+"'>Enregistrer l'email</button><button class='sec' data-act='fMode' data-id='"+f.id+"' title='Bloc = un seul suivi pour toute la commande ; Unitaire = un suivi par produit'>Mode : "+(f.mode==="unitaire"?"par produit":"bloc")+"</button></div></div>";
-    h+=francoHtml(f);
-    if(REC&&REC.fid===f.id)h+=recepHtml(f);
-    h+="<div class='step' style='margin-top:10px'>Panier ("+f.panier.length+")</div>";
-    if(f.panier.length)h+="<table class='devis' style='width:100%'><tr><th>Produit</th><th class='n'>Qté</th><th></th></tr>"+f.panier.map(function(l){return ligneCmd(l,"panier")}).join("")+"</table>";
-    else h+="<div class='muted'>Panier vide.</div>";
-    h+="<div style='margin-top:8px'>"+prodBox("cmd"+f.id)+"</div><div class='dl' style='margin-top:6px'><input id='cl-"+f.id+"' class='lb' placeholder='Ou saisie libre : produit / référence'><input id='cq-"+f.id+"' class='q' type='number' min='1' value='1'><button class='sec' data-act='cmdLigne' data-id='"+f.id+"'>Ajouter</button></div>";
-    if(f.panier.length)h+="<div class='dl'><input id='cmd-num-"+f.id+"' placeholder='N° de commande fournisseur (facultatif)' class='lb'></div><div class='actions'><button data-act='cmdPasser' data-id='"+f.id+"'>Marquer comme commandé</button><button class='sec' data-act='cmdCopy' data-id='"+f.id+"'>Copier la commande</button><button class='sec' data-act='cmdEwCopy' data-id='"+f.id+"'>🛒 Remplir le panier eWheel</button><button class='sec' data-act='cmdFeuille' data-id='"+f.id+"'>🖨 Imprimer la feuille A4</button><button class='sec' data-act='cmdCsv' data-id='"+f.id+"'>Télécharger (CSV)</button>"
+    var b="<div class='head'><div class='dl'><input id='fe-"+f.id+"' value='"+esc(f.email)+"' placeholder='Email de commande' class='lb'><button class='sec' data-act='fMail' data-id='"+f.id+"'>Enregistrer l'email</button><button class='sec' data-act='fMode' data-id='"+f.id+"' title='Bloc = un seul suivi pour toute la commande ; Unitaire = un suivi par produit'>Mode : "+(f.mode==="unitaire"?"par produit":"bloc")+"</button></div></div>";
+    b+=francoHtml(f);
+    if(REC&&REC.fid===f.id)b+=recepHtml(f);
+    b+="<div class='step' style='margin-top:10px'>Panier ("+f.panier.length+")</div>";
+    if(f.panier.length)b+="<table class='devis' style='width:100%'><tr><th>Produit</th><th class='n'>Qté</th><th></th></tr>"+f.panier.map(function(l){return ligneCmd(l,"panier")}).join("")+"</table>";
+    else b+="<div class='muted'>Panier vide.</div>";
+    b+="<div style='margin-top:8px'>"+prodBox("cmd"+f.id)+"</div><div class='dl' style='margin-top:6px'><input id='cl-"+f.id+"' class='lb' placeholder='Ou saisie libre : produit / référence'><input id='cq-"+f.id+"' class='q' type='number' min='1' value='1'><button class='sec' data-act='cmdLigne' data-id='"+f.id+"'>Ajouter</button></div>";
+    if(f.panier.length)b+="<div class='dl'><input id='cmd-num-"+f.id+"' placeholder='N° de commande fournisseur (facultatif)' class='lb'></div><div class='actions'><button data-act='cmdPasser' data-id='"+f.id+"'>Marquer comme commandé</button><button class='sec' data-act='cmdCopy' data-id='"+f.id+"'>Copier la commande</button><button class='sec' data-act='cmdEwCopy' data-id='"+f.id+"'>🛒 Remplir le panier eWheel</button><button class='sec' data-act='cmdFeuille' data-id='"+f.id+"'>🖨 Imprimer la feuille A4</button><button class='sec' data-act='cmdCsv' data-id='"+f.id+"'>Télécharger (CSV)</button>"
       +(f.email?"<a class='btn' href='mailto:"+esc(f.email)+"?subject="+encodeURIComponent("Commande TURN SOCIETY")+"&body="+encodeURIComponent(texteCommande(f))+"'>Envoyer par email</a>":"")+"</div><div class='muted'>L'envoi direct par l'API du fournisseur s'ajoute fournisseur par fournisseur.</div>";
-    if(f.commandees.length){h+="<div class='step' style='margin-top:12px'>Commandé, en attente de réception ("+f.commandees.length+")</div>";
-      if(f.mode==="unitaire")h+="<table class='devis' style='width:100%'><tr><th>Produit</th><th class='n'>Qté</th><th></th></tr>"+f.commandees.map(function(l){return ligneCmd(l,"commandee")}).join("")+"</table>";
+    if(f.commandees.length){b+="<div class='step' style='margin-top:12px'>Commandé, en attente de réception ("+f.commandees.length+")</div>";
+      if(f.mode==="unitaire")b+="<table class='devis' style='width:100%'><tr><th>Produit</th><th class='n'>Qté</th><th></th></tr>"+f.commandees.map(function(l){return ligneCmd(l,"commandee")}).join("")+"</table>";
       else{var gr={},ord=[];f.commandees.forEach(function(l){var k=l.commandeId||0;if(!gr[k]){gr[k]=[];ord.push(k)}gr[k].push(l)});
-        ord.forEach(function(k){var ls=gr[k];h+="<div class='card' style='margin:6px 0'><div><span class='tag'>"+(k?cmdNum(k):"Commande")+"</span> <span class='muted'>"+ls.length+" produit"+(ls.length>1?"s":"")+"</span></div>"+(k?"<div class='dl' style='margin-top:4px'><input id='cn-"+k+"' value='"+esc(ls[0].numero||"")+"' placeholder='N° de commande fournisseur'><button class='sec' data-act='cmdNumero' data-cid='"+k+"'>OK</button></div>":"")+suiviHtml(ls[0])+"<table class='devis' style='width:100%'><tr><th>Produit</th><th class='n'>Qté</th><th></th></tr>"+ls.map(function(l){return ligneCmd(l,"commandee-g")}).join("")+"</table></div>"})}
-      h+="<div class='actions'><button data-act='recOpen' data-id='"+f.id+"'>Réceptionner (scan)</button><button class='sec' data-act='cmdRecevoirTout' data-id='"+f.id+"'>Tout réceptionner</button></div>"}
-    h+="<details style='margin-top:12px'"+((ACCO[f.id]||(HISTC&&HISTC.fid===f.id))?" open":"")+" data-acc='"+f.id+"'><summary style='cursor:pointer;font-weight:600'>Anciennes commandes</summary>";
-    if(f.recues.length)h+="<div class='step' style='margin-top:8px'>Reçu cette semaine</div><table class='devis' style='width:100%'>"+f.recues.map(function(l){return ligneCmd(l,"recue")}).join("")+"</table>"+ecHtml(f);
-    h+="<div class='actions' style='margin-top:6px'><button class='sec' data-act='histoOpen' data-id='"+f.id+"'>"+(HISTC&&HISTC.fid===f.id?"Masquer l'historique":"Historique des commandes")+"</button></div>"+(HISTC&&HISTC.fid===f.id?histoCmdHtml():"")+"</details>";
-    h+="</div>"});
+        ord.forEach(function(k){var ls=gr[k];b+="<div class='card' style='margin:6px 0'><div><span class='tag'>"+(k?cmdNum(k):"Commande")+"</span> <span class='muted'>"+ls.length+" produit"+(ls.length>1?"s":"")+"</span></div>"+(k?"<div class='dl' style='margin-top:4px'><input id='cn-"+k+"' value='"+esc(ls[0].numero||"")+"' placeholder='N° de commande fournisseur'><button class='sec' data-act='cmdNumero' data-cid='"+k+"'>OK</button></div>":"")+suiviHtml(ls[0])+"<table class='devis' style='width:100%'><tr><th>Produit</th><th class='n'>Qté</th><th></th></tr>"+ls.map(function(l){return ligneCmd(l,"commandee-g")}).join("")+"</table></div>"})}
+      b+="<div class='actions'><button data-act='recOpen' data-id='"+f.id+"'>Réceptionner (scan)</button><button class='sec' data-act='cmdRecevoirTout' data-id='"+f.id+"'>Tout réceptionner</button></div>"}
+    b+="<details style='margin-top:12px'"+((ACCO[f.id]||(HISTC&&HISTC.fid===f.id))?" open":"")+" data-acc='"+f.id+"'><summary style='cursor:pointer;font-weight:600'>Anciennes commandes</summary>";
+    if(f.recues.length)b+="<div class='step' style='margin-top:8px'>Reçu cette semaine</div><table class='devis' style='width:100%'>"+f.recues.map(function(l){return ligneCmd(l,"recue")}).join("")+"</table>"+ecHtml(f);
+    b+="<div class='actions' style='margin-top:6px'><button class='sec' data-act='histoOpen' data-id='"+f.id+"'>"+(HISTC&&HISTC.fid===f.id?"Masquer l'historique":"Historique des commandes")+"</button></div>"+(HISTC&&HISTC.fid===f.id?histoCmdHtml():"")+"</details>";
+    var ouv=!!FOPEN[f.id]||(REC&&REC.fid===f.id)||(ECMD&&ECMD.fid===f.id);
+    h+="<div class='card' style='background:"+tc[0]+";border-left:5px solid "+tc[1]+"'><button class='sec' style='width:100%;text-align:left;margin:0;font-size:18px' data-act='fToggle' data-id='"+f.id+"'>"+(ouv?"▾ ":"▸ ")+"<b>"+esc(f.nom)+"</b> <span class='muted'>· panier "+f.panier.length+" · commandé "+f.commandees.length+"</span></button>"+(ouv?"<div style='margin-top:8px'>"+b+"</div>":"")+"</div>"});
   app.innerHTML=h}
 function cmdRun(p,msg){return p.then(function(d){HISTC=null;CCL=null;CMDF=null;CMDMSG=(d&&d.message)||msg||"";CMD=null;render()}).catch(function(e){CMDMSG=e.message;render()})}
 ACTS.cmdReappro=function(b){var id=+b.dataset.id,f=document.getElementById("rf-"+id);if(!f||!f.value){CMDMSG="Ajoute d'abord un fournisseur.";render();return}cmdRun(api("/stock/reappro/ajouter",{id:id,fournisseurId:+f.value,quantite:v("rq-"+id)}))};
