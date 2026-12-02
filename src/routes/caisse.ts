@@ -376,7 +376,7 @@ app.post("/api/caisse/encaisser", async (c) => {
   const u = c.get("user");
   // Garde-fou : une réparation déjà facturée ne se refacture pas (évite de faire payer deux fois le client).
   if (reparationId) {
-    const [deja] = (await sql`SELECT numero_facture FROM ventes WHERE reparation_id = ${reparationId} AND type = 'vente' ORDER BY id LIMIT 1`) as any[];
+    const [deja] = (await sql`SELECT numero_facture FROM ventes WHERE reparation_id = ${reparationId} AND type = 'vente' AND NOT (total_cents > 0 AND COALESCE((SELECT sum(rb.montant_cents) FROM remboursements rb WHERE rb.vente_id = ventes.id), 0) >= total_cents) ORDER BY id LIMIT 1`) as any[];
     if (deja) throw new AppError(409, `Cette réparation a déjà été facturée (${deja.numero_facture ?? "facture existante"}). Rien à encaisser de plus : ouvre la facture depuis la fiche.`);
   }
   const vendeur = await vendeurParMdp(c, b.mdpCaissier);

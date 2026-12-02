@@ -275,7 +275,7 @@ app.post("/pub/moi", async (c) => {
     const ac = await acomptesDe(r.id);
     const g = infosGarde(r.pret_le, r.statut, r.abandonnee_le);
     const [dvl] = (await sql`SELECT token FROM devis_envois WHERE reparation_id = ${r.id} AND statut = 'envoye' AND expire_le > now() ORDER BY id DESC LIMIT 1`.catch(() => [])) as any[];
-    const [vf] = (await sql`SELECT id FROM ventes WHERE reparation_id = ${r.id} AND COALESCE(type, 'vente') = 'vente' ORDER BY id DESC LIMIT 1`.catch(() => [])) as any[];
+    const [vf] = (await sql`SELECT id FROM ventes WHERE reparation_id = ${r.id} AND COALESCE(type, 'vente') = 'vente' AND NOT (total_cents > 0 AND COALESCE((SELECT sum(rb.montant_cents) FROM remboursements rb WHERE rb.vente_id = ventes.id), 0) >= total_cents) ORDER BY id DESC LIMIT 1`.catch(() => [])) as any[];
     reparations.push({
       factureLien: vf ? lienFacture(vf.id) : "",
       devisLien: dvl && !vf ? `${(Bun.env.PUBLIC_URL || "https://atelier-turnshop-production.up.railway.app").replace(/\/$/, "")}/pub/devis/${dvl.token}` : "",

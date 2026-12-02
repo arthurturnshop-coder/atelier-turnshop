@@ -19,7 +19,7 @@ export async function acomptesDe(repId: number) {
   const ids = rows.map((r) => r.id);
   const pays = ids.length ? ((await sql`SELECT vente_id, moyen, montant_cents FROM vente_paiements WHERE vente_id = ANY(${ids}) ORDER BY id`) as any[]) : [];
   const rbs = (await sql`SELECT montant_cents, moyen, par, cree_le FROM remboursements WHERE reparation_id = ${repId} AND motif LIKE 'Acompte%' ORDER BY id`) as any[];
-  const [fac] = (await sql`SELECT id, numero_facture, total_cents, cree_le FROM ventes WHERE reparation_id = ${repId} AND COALESCE(type, 'vente') <> 'acompte' ORDER BY id DESC LIMIT 1`) as any[];
+  const [fac] = (await sql`SELECT id, numero_facture, total_cents, cree_le FROM ventes WHERE reparation_id = ${repId} AND COALESCE(type, 'vente') <> 'acompte' AND NOT (total_cents > 0 AND COALESCE((SELECT sum(rb.montant_cents) FROM remboursements rb WHERE rb.vente_id = ventes.id), 0) >= total_cents) ORDER BY id DESC LIMIT 1`) as any[];
   const rembourse = Math.min(verse, rbs.reduce((s, r) => s + r.montant_cents, 0));
   const histo = [
     ...rows.map((r) => ({ kind: "acompte", cents: r.total_cents, date: r.cree_le, par: r.vendeur ?? "", moyen: pays.filter((p) => p.vente_id === r.id).map((p) => p.moyen).join("+") })),
