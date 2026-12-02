@@ -133,6 +133,7 @@ var ACTS={
   tickSave:async function(){try{var d=await api("/reglages/ticket",{entete:v("tk-ent"),avisAmiens:v("tk-am"),avisRouen:v("tk-ro"),rdvUrl:v("tk-rdv"),siteUrl:v("tk-site"),coordAmiens:v("tk-ca"),coordRouen:v("tk-cr")});TICKMSG=d.message;TICK=null;render()}catch(e){TICKMSG=e.message;render()}},
   shopCmd:async function(b){try{await api("/reglages/commandes",{actif:b.dataset.v==="1"});SHOPCMD=null;render()}catch(e){alert(e.message)}},
   dashCmd:function(){cReset();CREC=null;CMODE="paiement";CCMD=true;CPOP=true;render();setTimeout(function(){var e=document.querySelector('#cpop #cq');if(e)e.focus()},80)},
+  archPec:async function(b){var id=+b.dataset.id;if(!confirm('La trottinette est repartie ? La prise en charge sera archivée (récupérée) et les pièces restent suivies dans Commandes > commandes clients, puis dans le bloc Client à leur arrivée.'))return;try{await api('/devis-lignes/remise-client',{repairId:id,valeur:true});await api('/devis-simples/commande-client',{repairId:id});await api('/reparations/maj',{repairId:id,statut:'récupéré'});CMD=null;bigOk('Archivée : commande client suivie','');await recharger(id)}catch(e){alert(e.message)}},
   raccFin:function(){RACC="";render()},
   racc:function(b){RACC=b.dataset.k;CUR=null;RES=[];SEARCHED=false;NEWCLI=false;FICHE=null;TAB="accueil";render()},
   cScan:function(){return scanCode(v("cq"),"caisse")},
