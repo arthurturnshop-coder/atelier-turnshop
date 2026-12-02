@@ -111,8 +111,6 @@ function vAccueil(){
   if(CUR){vProfil();return}
   var RL={prise:"Nouvelle prise en charge",rdv:"Nouveau rendez-vous",devis:"Nouveau devis"};
   var h="<div class='dash'><div class='dleft'><div class='dtop'><div class='dtl'>"+(RACC?"<div class='card avbox'><b>"+RL[RACC]+"</b><div class='muted'>Cherche le client ci-dessous (ou crée-le), puis « Créer une prise en charge ».</div><button class='link' data-act='raccFin'>Annuler</button></div>":"")+"<div class='sub dshbtns'><button data-act='creer' data-k='prise'>🛠 Créer une prise en charge</button><button class='sec' data-act='creer' data-k='devis'>📝 Devis</button><button class='sec' data-act='dashCmd'>📦 Commande client</button><button class='sec' data-act='dashRet'>↩ Retour</button></div>";
-  if(NEWCLI)h+=newCliForm();
-  else h+="<div class='newbtn'><button class='sec' data-act='showNew'>+ Nouveau client</button></div>";
   if(SEARCHED&&!RES.length)h+="<div class='card'>Aucun client trouvé.</div>";
   if(SEARCHED&&!NEWCLI)h+="<div class='actions'><button class='sec' data-act='showNewPre' data-q='"+esc(v("q"))+"'>+ Créer un client « "+esc(v("q"))+" »</button></div>";
   RES.forEach(function(c,i){
