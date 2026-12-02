@@ -30,6 +30,7 @@ app.get("/api/chiffres", async (c) => {
   const [encours] = await sql`SELECT count(*)::int AS n FROM reparations WHERE statut <> 'récupéré' AND supprime_le IS NULL AND (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)})`;
   const [pretes] = await sql`SELECT count(*)::int AS n FROM reparations WHERE statut = 'prêt' AND supprime_le IS NULL AND (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)})`;
   const [recup] = await sql`SELECT count(*)::int AS n FROM reparations WHERE statut = 'récupéré' AND maj_le::date = CURRENT_DATE AND supprime_le IS NULL AND (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)})`;
+  const [repar] = await sql`SELECT count(*)::int AS n FROM reparations WHERE supprime_le IS NULL AND ((pret_le AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date OR (pret_le IS NULL AND statut = 'récupéré' AND (maj_le AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date)) AND (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)})`;
   const [clients] = await sql`SELECT count(*)::int AS n FROM clients WHERE cree_le::date = CURRENT_DATE`;
   const [avis] = await sql`SELECT count(*)::int AS n FROM reparations WHERE avis_statut = 'programme' AND supprime_le IS NULL AND (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)})`;
   const [ca] = await sql`SELECT COALESCE(sum(total_cents), 0)::int AS n FROM ventes WHERE cree_le::date = CURRENT_DATE AND (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)})`;
@@ -40,6 +41,7 @@ app.get("/api/chiffres", async (c) => {
     enCours: encours.n,
     pretesARendre: pretes.n,
     recuperees: recup.n,
+    reparees: repar.n,
     nouveauxClients: clients.n,
     avisProgrammes: avis.n,
     caCaisseCents: ca.n,
