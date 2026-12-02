@@ -112,7 +112,9 @@ function renderPlan(){
   });
   main+="</div></div>";
   h+="<div class='pcols'>"+side+"<div class='pmain'>"+main+"</div></div>";
+  var sy=window.scrollY,sd=document.querySelector(".pside"),ss=sd?sd.scrollTop:0;
   el.innerHTML=h;
+  window.scrollTo(0,sy);var sd2=document.querySelector(".pside");if(sd2&&ss)sd2.scrollTop=ss;
   document.getElementById("pj").addEventListener("change",function(e){var val=e.target.value;if(val.length===10&&!isNaN(Date.parse(val))){PJOUR=val;PSEL=null;PPEND=null;loadPlan()}});
   document.getElementById("pm").addEventListener("change",function(e){PMAG=e.target.value;PSEL=null;PPEND=null;PTECH="";loadPlan()});
   document.getElementById("pft").addEventListener("change",function(e){PTECH=e.target.value;PPEND=null;renderPlan()});
