@@ -137,6 +137,7 @@ var ACTS={
   avArSwap:async function(b){var li=((FICHE&&FICHE.devis&&FICHE.devis.lignes)||[]).filter(function(l){return l.id===+b.dataset.id})[0];if(!li)return;
     var av=/\\(avant\\)$/.test(li.libelle),nm=li.libelle.replace(/\\((avant|arrière)\\)$/,av?"(arrière)":"(avant)"),pr=(PRESTA?PRESTA.prestations:[]).filter(function(p){return p.nom===nm})[0];
     try{await api("/devis/ligne/supprimer",{id:li.id});await api("/devis/ligne",{repairId:FICHE.id,type:"main_oeuvre",libelle:nm,quantite:li.quantite,prix:String((pr?pr.prixCents:li.prixCents)/100).replace(".",",")});await recharger(FICHE.id)}catch(e){alert(e.message)}},
+  dashGar:function(){SVF=null;CUR=null;FICHE=null;VUE="pieces";TAB="enc";ATSUB="liste";RACC="";render()},
   raccFin:function(){RACC="";render()},
   racc:function(b){RACC=b.dataset.k;CUR=null;RES=[];SEARCHED=false;NEWCLI=false;FICHE=null;TAB="accueil";render()},
   cScan:function(){return scanCode(v("cq"),"caisse")},
