@@ -226,3 +226,16 @@ app.post("/api/taches/supprimer", async (c) => {
     }
   }
 }
+
+// Récurrences de l'équipe (création unique) : poubelles. Mercredi soir : poubelle ; samedi soir : poubelle jaune.
+{
+  const [fait] = (await sql`SELECT 1 FROM reglages WHERE cle = 'seed_rec_poubelles'`) as any[];
+  if (!fait) {
+    const auj = await AUJ();
+    for (const [texte, js] of [["Sortir la poubelle (mercredi soir)", 3], ["Sortir la poubelle jaune (samedi soir)", 6]] as [string, number][]) {
+      const [ex] = (await sql`SELECT 1 FROM taches_rec WHERE prive_pour IS NULL AND texte = ${texte}`) as any[];
+      if (!ex) await sql`INSERT INTO taches_rec (texte, unite, intervalle, jour_semaine, jour_mois, priorite, prochaine, prive_pour) VALUES (${texte}, 'semaines', 1, ${js}, 1, false, ${premiere({ unite: "semaines", jour_semaine: js, jour_mois: 1 }, auj)}::date, NULL)`;
+    }
+    await sql`INSERT INTO reglages (cle, valeur) VALUES ('seed_rec_poubelles', '1') ON CONFLICT (cle) DO NOTHING`;
+  }
+}
