@@ -4,6 +4,7 @@ import "./auth";
 import { delaiRelance } from "./garantie";
 import { AppError, clean, exigeResponsable, signature } from "../util";
 import { detailVente } from "./caisse";
+import { vendeurParMdp } from "./caissier";
 
 // SAV depuis une vente : remboursement, échange (bon d'achat), garantie d'une pièce (suivi + relances hebdomadaires jusqu'à contrôle).
 await sql`CREATE TABLE IF NOT EXISTS sav_dossiers (
@@ -52,8 +53,9 @@ app.post("/api/sav/rembourser", async (c) => {
   const dj = await dejaRendu(v.id);
   if (montant + dj.total > v.total_cents) throw new AppError(400, `Maximum encore remboursable : ${eur(Math.max(0, v.total_cents - dj.total))} (déjà rendu sur cette vente : ${eur(dj.total)}).`);
   if (moyen === "bon" && !v.client_id) throw new AppError(400, "Un bon d'achat demande un client sur la vente.");
-  const u = c.get("user") as any;
+  const u = { prenom: await vendeurParMdp(c, b.mdpCaissier) };
   const motif = clean(b.motif, 200);
+  if (!motif) throw new AppError(400, "Indique le motif du remboursement.");
   await sql`INSERT INTO remboursements (reparation_id, client_id, montant_cents, moyen, motif, par, vente_id, magasin) VALUES (${v.reparation_id ?? null}, ${v.client_id ?? null}, ${montant}, ${moyen}, ${`Vente ${nomFacture(v)}${motif ? " · " + motif : ""}`}, ${u?.prenom ?? ""}, ${v.id}, ${v.magasin ?? null})`;
   if (moyen === "bon") await sql`INSERT INTO bons_achat (client_id, montant_cents, motif) VALUES (${v.client_id}, ${montant}, ${"Remboursement " + nomFacture(v)})`;
   await sql`INSERT INTO sav_dossiers (vente_id, client_id, magasin, type, libelle, montant_cents, motif, statut, issue, cree_par, close_le, close_par) VALUES (${v.id}, ${v.client_id ?? null}, ${v.magasin ?? null}, 'remboursement', ${"Remboursement " + nomFacture(v)}, ${montant}, ${motif}, 'termine', ${moyen}, ${u?.prenom ?? ""}, now(), ${u?.prenom ?? ""})`;

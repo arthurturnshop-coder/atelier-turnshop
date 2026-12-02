@@ -85,7 +85,8 @@ app.post("/api/reparations/rembourser", async (c) => {
   const demande = b.montant === undefined || b.montant === "" ? ac.resteCents : Math.round((Number(String(b.montant).replace(",", ".")) || 0) * 100);
   if (demande <= 0 || demande > ac.resteCents) throw new AppError(400, `Montant à rembourser invalide (maximum ${(ac.resteCents / 100).toFixed(2).replace(".", ",")} €).`);
   const cents = demande;
-  const u = c.get("user");
+  if (!clean(b.motif, 200)) throw new AppError(400, "Indique le motif du remboursement.");
+  const u = { prenom: await vendeurParMdp(c, b.mdpCaissier) };
   // Acompte payé en ligne : remboursé sur la carte du client par Shopify, ou transformé en bon d'achat.
   const [{ n: enLigne }] = (await sql`SELECT count(*)::int AS n FROM paiements_web WHERE reparation_id = ${repId} AND statut = 'paye' AND rembourse_le IS NULL`) as any[];
   let msgLigne = "";

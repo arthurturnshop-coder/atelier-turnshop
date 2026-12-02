@@ -257,7 +257,7 @@ ACTS.cloFerme=function(){CLO={open:false,d:CLO.d,h:null,per:CLO.per,msg:"",aj:nu
 ACTS.cloPer=function(b){CLO.per=b.dataset.v;var y=window.scrollY;render();window.scrollTo(0,y);cloHistCharge()};
 ACTS.cloOuvrir=function(){
   var f=document.getElementById("clo-fond");if(!f||!f.value.trim()){CLO.msg="Saisis le montant présent dans le tiroir.";render();return}
-  api("/caisse/ouvrir",{fond:f.value}).then(function(){CLO.msg="Caisse ouverte.";return cloCharge()}).catch(function(e){CLO.msg=e.message;render()})};
+  demandeCode("Qui ouvre la caisse (fond de caisse) ?").then(function(code){if(code===null)return;return api("/caisse/ouvrir",{fond:f.value,mdpCaissier:code}).then(function(){CLO.msg="Caisse ouverte.";return cloCharge()})}).catch(function(e){CLO.msg=e.message;render()})};
 ACTS.cloFermer=function(){
   var cp=document.getElementById("clo-compte");if(!cp||!cp.value.trim()){CLO.msg="Saisis les espèces comptées.";render();return}
   var att=CLO.d.ouverte.fondCents+CLO.d.live.especesNettes,cpt=Math.round((Number(cp.value.split(",").join("."))||0)*100);

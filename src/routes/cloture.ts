@@ -76,8 +76,8 @@ app.post("/api/caisse/ouvrir", async (c) => {
   if (fond < 0) throw new AppError(400, "Montant invalide.");
   const [ex] = (await sql`SELECT id FROM caisse_sessions WHERE magasin = ${m} AND fermee_le IS NULL LIMIT 1`) as any[];
   if (ex) throw new AppError(409, "La caisse est déjà ouverte.");
-  const u = c.get("user") as any;
-  await sql`INSERT INTO caisse_sessions (magasin, jour, fond_cents, ouvert_par) VALUES (${m}, (now() AT TIME ZONE 'Europe/Paris')::date, ${fond}, ${u?.prenom ?? ""})`;
+  const par = await vendeurParMdp(c, b.mdpCaissier);
+  await sql`INSERT INTO caisse_sessions (magasin, jour, fond_cents, ouvert_par) VALUES (${m}, (now() AT TIME ZONE 'Europe/Paris')::date, ${fond}, ${par})`;
   return c.json({ message: "Caisse ouverte." });
 });
 

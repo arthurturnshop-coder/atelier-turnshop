@@ -127,7 +127,9 @@ var ACTS={
   rbFait:async function(b){if(!RBM){alert("Choisis comment rembourser.");return}
     var P=payInfo(FICHE),mt=v("rb-m"),cents=mt?pxCents(mt):P.a.resteCents;
     if(!confirm("Rembourser "+eur(cents)+" au client ?"))return;
-    try{var d=await api("/reparations/rembourser",{repairId:+b.dataset.id,moyen:RBM,montant:mt});RBM="";alert(d.message);await recharger(+b.dataset.id)}catch(e){alert(e.message)}},
+    var mtf=(prompt("Motif du remboursement ?","")||"").trim();if(!mtf){alert("Le motif est obligatoire.");return}
+    var cdA=await demandeCode("Qui fait ce remboursement ?");if(cdA===null)return;
+    try{var d=await api("/reparations/rembourser",{repairId:+b.dataset.id,moyen:RBM,montant:mt,motif:mtf,mdpCaissier:cdA});RBM="";alert(d.message);await recharger(+b.dataset.id)}catch(e){alert(e.message)}},
   cAnnuleRep:function(){CPOP=false;CREP=null;CAFF=[];CACO=0;PAN=[];lirePay();render()},
   cShopRetry:async function(b){try{var d=await api("/caisse/shopify",{venteId:+b.dataset.id});if(!d.ok)alert(d.erreur);await chargeHisto();if(CREC&&CREC.id===+b.dataset.id){var h=await api("/caisse/historique"+(CCLI?"?clientId="+CCLI.id:""));var m=h.ventes.filter(function(x){return x.id===CREC.id})[0];if(m){CREC=m;render()}}}catch(e){alert(e.message)}},
   tickSave:async function(){try{var d=await api("/reglages/ticket",{entete:v("tk-ent"),avisAmiens:v("tk-am"),avisRouen:v("tk-ro"),rdvUrl:v("tk-rdv"),siteUrl:v("tk-site"),coordAmiens:v("tk-ca"),coordRouen:v("tk-cr")});TICKMSG=d.message;TICK=null;render()}catch(e){TICKMSG=e.message;render()}},
@@ -167,7 +169,7 @@ var ACTS={
   svOk:async function(b){var id=+b.dataset.id,f=SAVF;if(!f)return;btnFlash(b);var l=document.getElementById("sv-l"),mot=v("sv-mot");
     try{var d;
       if(f.mode==="cmd"){await ticketCommander(id);return}
-      if(f.mode==="remb")d=await api("/sav/rembourser",{venteId:id,montant:v("sv-m"),moyen:document.getElementById("sv-moy").value,motif:mot});
+      if(f.mode==="remb"){if(!mot.trim()){toastKo("Indique le motif du remboursement.");return}var cdR=await demandeCode("Qui fait ce remboursement ?");if(cdR===null)return;d=await api("/sav/rembourser",{venteId:id,montant:v("sv-m"),moyen:document.getElementById("sv-moy").value,motif:mot,mdpCaissier:cdR})}
       else if(f.mode==="ech")d=await api("/sav/echange",{venteId:id,ligne:+l.value,motif:mot});
       else{d=await api("/sav/garantie",{venteId:id,ligne:+l.value,motif:mot,fournisseur:v("sv-f")});if(d.id){SAVF=null;PACH=null;CACLI=null;VJ=null;vjSync();ACTS.svOuvre({dataset:{id:d.id}});toastOk(d.message);return}}
       SAVF=null;toastOk(d.message);PACH=null;CACLI=null;if(VJ){try{VJ=(await api("/caisse/historique?jour=1")).ventes}catch(e2){}}vjSync();savReload()}catch(e){toastKo(e.message)}},
