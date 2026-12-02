@@ -61,7 +61,7 @@ app.get("/api/planning", async (c) => {
     FROM reparations r
     JOIN clients c ON c.id = r.client_id
     JOIN trottinettes t ON t.id = r.trottinette_id
-    WHERE r.debut IS NOT NULL AND r.supprime_le IS NULL
+    WHERE r.debut IS NOT NULL AND r.supprime_le IS NULL AND r.statut <> 'récupéré'
       AND to_char(r.debut AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') >= ${premier}
       AND to_char(r.debut AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') <= ${dernier}
       AND COALESCE(r.magasin, ${magasinUtilisateur}) = ${magasin}
@@ -72,7 +72,7 @@ app.get("/api/planning", async (c) => {
     JOIN clients c ON c.id = r.client_id
     JOIN trottinettes t ON t.id = r.trottinette_id
     WHERE r.debut IS NULL AND r.supprime_le IS NULL
-      AND r.statut <> 'récupéré'
+      AND r.statut NOT IN ('récupéré', 'prêt', 'devis envoyé')
       AND COALESCE(r.magasin, ${magasinUtilisateur}) = ${magasin}
     ORDER BY r.cree_le, r.id`;
 
