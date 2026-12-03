@@ -26,7 +26,7 @@ app.get("/api/achats/fournisseurs", async (c) => c.json({ fournisseurs: await sq
 
 // Tout l'espace Commandes : par fournisseur, le panier, ce qui est commandé et ce qui est reçu récemment.
 app.get("/api/achats", async (c) => {
-  const fournisseurs = (await sql`SELECT id, nom, email, mode, franco_cents FROM fournisseurs WHERE actif = true ORDER BY nom`) as any[];
+  const fournisseurs = ((await sql`SELECT id, nom, email, mode, franco_cents, actif FROM fournisseurs WHERE actif = true OR id IN (SELECT fournisseur_id FROM commande_lignes WHERE statut IN ('panier','commandee') AND fournisseur_id IS NOT NULL) ORDER BY nom`) as any[]).map((f) => (f.actif ? f : { ...f, nom: f.nom + " (désactivé)" }));
   const lignes = (await sql`SELECT l.*, co.suivi AS suivi_bloc, co.numero AS numero_bloc, trim(cl.prenom || ' ' || cl.nom) AS client FROM commande_lignes l LEFT JOIN commandes co ON co.id = l.commande_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id
     WHERE l.statut <> 'recue' OR l.recue_le > now() - interval '7 days' ORDER BY l.id`) as any[];
   const vers = (l: any) => ({ commandeId: l.commande_id ?? null, id: l.id, libelle: l.libelle, sku: l.sku ?? "", barcode: l.barcode ?? "", variantId: l.variant_id ?? "", quantite: l.quantite, reparationId: l.reparation_id, client: l.client || "", statut: l.statut, commandeLe: l.commandee_le, recueLe: l.recue_le, suivi: l.suivi ?? l.suivi_bloc ?? "", numero: l.numero_bloc ?? "" });
