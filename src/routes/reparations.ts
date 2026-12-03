@@ -546,3 +546,14 @@ app.post("/api/devis/ligne/case", async (c) => {
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${l.reparation_id}, 'note', ${`Pièce « ${l.libelle} » ${nv ? "rangée dans le casier " + nv : "sortie de son casier"}${signature(c)}`})`;
   return c.json({ devis: await devisDe(l.reparation_id), message: nv ? "Rangée dans " + nv + "." : "Sortie du casier." });
 });
+
+// Changer le type d'une ligne du devis (pièce <-> main-d'oeuvre) quand elle a été rangée au mauvais endroit.
+app.post("/api/devis/ligne/type", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.id), type = b.type === "piece" ? "piece" : "main_oeuvre";
+  const [l] = (await sql`SELECT reparation_id FROM devis_lignes WHERE id = ${id}`) as any[];
+  if (!l) throw new AppError(404, "Ligne introuvable.");
+  await sql`UPDATE devis_lignes SET type = ${type} WHERE id = ${id}`;
+  await sql`UPDATE reparations SET maj_le = now() WHERE id = ${l.reparation_id}`;
+  return c.json({ devis: await devisDe(l.reparation_id) });
+});
