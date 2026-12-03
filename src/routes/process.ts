@@ -21,9 +21,13 @@ const DEPART: [string, string, string, string][] = [
 const [{ n }] = (await sql`SELECT count(*)::int AS n FROM process_pages`) as any[];
 if (!n) { let o = 10; for (const [t, c, ct] of DEPART) await sql`INSERT INTO process_pages (titre, categorie, contenu, ordre, maj_par) VALUES (${t}, ${c}, ${ct}, ${o += 10}, 'Départ')`; }
 
+await sql`CREATE TABLE IF NOT EXISTS process_pj (id SERIAL PRIMARY KEY, page_id INT NOT NULL, nom TEXT NOT NULL, mime TEXT NOT NULL, data BYTEA NOT NULL, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
+const PJ_MIMES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"];
+
 app.get("/api/process", async (c) => {
   const rows = (await sql`SELECT id, titre, categorie, contenu, ordre, maj_le, maj_par FROM process_pages ORDER BY ordre, id`) as any[];
-  return c.json(rows.map((r) => ({ id: r.id, titre: r.titre, categorie: r.categorie, contenu: r.contenu, majLe: r.maj_le, majPar: r.maj_par })));
+  const pjs = (await sql`SELECT id, page_id, nom FROM process_pj ORDER BY id`) as any[];
+  return c.json(rows.map((r) => ({ pjs: pjs.filter((p) => p.page_id === r.id).map((p) => ({ id: p.id, nom: p.nom })), id: r.id, titre: r.titre, categorie: r.categorie, contenu: r.contenu, majLe: r.maj_le, majPar: r.maj_par })));
 });
 
 app.post("/api/process/enregistrer", async (c) => {
@@ -45,6 +49,35 @@ app.post("/api/process/enregistrer", async (c) => {
 app.post("/api/process/supprimer", async (c) => {
   exigeResponsable(c);
   const b = await c.req.json().catch(() => ({}));
+  await sql`DELETE FROM process_pj WHERE page_id = ${Number(b.id)}`;
   await sql`DELETE FROM process_pages WHERE id = ${Number(b.id)}`;
   return c.json({ message: "Page supprimée." });
+});
+
+app.post("/api/process/pj", async (c) => {
+  exigeResponsable(c);
+  const b = await c.req.json().catch(() => ({}));
+  const [pg] = (await sql`SELECT id FROM process_pages WHERE id = ${Number(b.pageId)}`) as any[];
+  if (!pg) throw new AppError(404, "Page introuvable.");
+  const mime = String(b.mime ?? "").toLowerCase();
+  if (!PJ_MIMES.includes(mime)) throw new AppError(400, "Format accepté : PDF ou photo (JPG, PNG, WEBP, GIF).");
+  const data = Buffer.from(String(b.data ?? ""), "base64");
+  if (!data.length) throw new AppError(400, "Fichier vide.");
+  if (data.length > 4 * 1024 * 1024) throw new AppError(400, "Fichier trop lourd (4 Mo maximum).");
+  const [n] = (await sql`SELECT count(*)::int AS n FROM process_pj WHERE page_id = ${pg.id}`) as any[];
+  if (n.n >= 10) throw new AppError(400, "10 pièces jointes maximum par page.");
+  await sql`INSERT INTO process_pj (page_id, nom, mime, data) VALUES (${pg.id}, ${clean(b.nom, 120) || "pièce jointe"}, ${mime}, ${data})`;
+  return c.json({ ok: true });
+});
+app.post("/api/process/pj/lire", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [p] = (await sql`SELECT nom, mime, data FROM process_pj WHERE id = ${Number(b.id)}`) as any[];
+  if (!p) throw new AppError(404, "Pièce jointe introuvable.");
+  return c.json({ nom: p.nom, mime: p.mime, data: Buffer.from(p.data).toString("base64") });
+});
+app.post("/api/process/pj/supprimer", async (c) => {
+  exigeResponsable(c);
+  const b = await c.req.json().catch(() => ({}));
+  await sql`DELETE FROM process_pj WHERE id = ${Number(b.id)}`;
+  return c.json({ message: "Pièce jointe supprimée." });
 });

@@ -17,14 +17,16 @@ function vProcess(){
   var h="<div class='caisse'><h3>📘 Process et bonnes pratiques</h3>";
   if(PRC.ed){
     var e=PRC.ed;
-    h+="<div class='card'><div class='step'>"+(e.id?"Modifier la page":"Nouvelle page")+"</div><input id='pr-t' placeholder='Titre' value='"+esc(e.titre)+"'><input id='pr-c' list='pr-cats' placeholder='Catégorie (ex : Atelier, Caisse et ventes)' value='"+esc(e.categorie)+"'><datalist id='pr-cats'>"+prcCats().map(function(c){return"<option value='"+esc(c)+"'>"}).join("")+"</datalist>"
+    h+="<button class='sec' data-act='prcCancel' style='max-width:260px'>← Retour</button>";
+    h+="<div class='card' style='margin-top:8px'><div class='step'>"+(e.id?"Modifier la page":"Nouvelle page")+"</div><input id='pr-t' placeholder='Titre' value='"+esc(e.titre)+"'><input id='pr-c' list='pr-cats' placeholder='Catégorie (ex : Atelier, Caisse et ventes)' value='"+esc(e.categorie)+"'><datalist id='pr-cats'>"+prcCats().map(function(c){return"<option value='"+esc(c)+"'>"}).join("")+"</datalist>"
       +"<textarea id='pr-x' rows='16' placeholder='Écris la procédure...'>"+esc(e.contenu)+"</textarea>"
+      +"<div class='step' style='margin-top:10px'>📎 Pièces jointes</div>"+((e.pjs||[]).map(function(p){return"<div class='dl'><button class='link' data-act='prcPjVoir' data-id='"+p.id+"'>📎 "+esc(p.nom)+"</button><button class='sec' data-act='prcPjDel' data-id='"+p.id+"' style='color:#c0392b;max-width:120px'>Retirer</button></div>"}).join(""))+"<input id='pr-f' type='file' multiple accept='application/pdf,image/*'><div class='muted'>PDF ou photos, 4 Mo maximum chacune. Elles sont ajoutées quand tu cliques sur Enregistrer.</div>"
       +"<div class='muted'>Astuces : une ligne qui commence par « # » est un titre, « - » une puce, « - [ ] » une case à cocher, « 1. » une étape numérotée.</div>"
       +"<div class='actions'><button data-act='prcSave'>Enregistrer</button><button class='sec' data-act='prcCancel'>Annuler</button>"+(e.id?"<button class='sec' data-act='prcDel' data-id='"+e.id+"' style='color:#c0392b'>Supprimer</button>":"")+"</div><div class='muted'>"+esc(PRC.msg)+"</div></div>";
     return app.innerHTML=h+"</div>"}
   var sel=PRC.pages.filter(function(p){return p.id===PRC.sel})[0];
   if(sel){
-    h+="<button class='sec' data-act='prcBack' style='max-width:260px'>← Tous les process</button><div class='card' style='margin-top:8px'><div class='muted'>"+esc(sel.categorie)+"</div><h3 style='margin:2px 0 6px'>"+esc(sel.titre)+"</h3>"+prcTexte(sel.contenu)
+    h+="<button class='sec' data-act='prcBack' style='max-width:260px'>← Tous les process</button><div class='card' style='margin-top:8px'><div class='muted'>"+esc(sel.categorie)+"</div><h3 style='margin:2px 0 6px'>"+esc(sel.titre)+"</h3>"+prcTexte(sel.contenu)+((sel.pjs||[]).length?"<div class='step' style='margin:14px 0 4px'>📎 Pièces jointes</div>"+sel.pjs.map(function(p){return"<div><button class='link' data-act='prcPjVoir' data-id='"+p.id+"'>📎 "+esc(p.nom)+"</button></div>"}).join(""):"")
       +"<div class='muted' style='margin-top:12px'>Dernière mise à jour : "+esc(dateLongue(sel.majLe))+(sel.majPar&&sel.majPar!=="Départ"?" par "+esc(sel.majPar):"")+"</div>"
       +(prcPeut()?"<div class='actions'><button class='sec' data-act='prcEdit' data-id='"+sel.id+"'>✏️ Modifier</button></div>":"")+"</div>";
     return app.innerHTML=h+"</div>"}
@@ -68,8 +70,11 @@ document.addEventListener("input",function(e){if(e.target&&e.target.id==="prc-q"
 ACTS.prcOpen=function(b){PRC.sel=+b.dataset.id;PRC.msg="";render();window.scrollTo(0,0)};
 ACTS.prcBack=function(){PRC.sel=0;PRC.ed=null;render()};
 ACTS.prcNew=function(){PRC.ed={id:0,titre:"",categorie:"",contenu:""};PRC.msg="";render()};
-ACTS.prcEdit=function(b){var p=PRC.pages.filter(function(x){return x.id===+b.dataset.id})[0];if(p){PRC.ed={id:p.id,titre:p.titre,categorie:p.categorie,contenu:p.contenu};PRC.msg="";render()}};
+ACTS.prcEdit=function(b){var p=PRC.pages.filter(function(x){return x.id===+b.dataset.id})[0];if(p){PRC.ed={id:p.id,titre:p.titre,categorie:p.categorie,contenu:p.contenu,pjs:p.pjs||[]};PRC.msg="";render()}};
 ACTS.prcCancel=function(){PRC.ed=null;PRC.msg="";render()};
-ACTS.prcSave=function(){api("/process/enregistrer",{id:PRC.ed.id,titre:v("pr-t"),categorie:v("pr-c"),contenu:document.getElementById("pr-x").value}).then(function(d){PRC.ed=null;PRC.sel=d.id;PRC.pages=null;PRC.msg="";render()}).catch(function(e){PRC.msg=e.message;render()})};
+function prcUp(f,pid){return new Promise(function(ok,ko){if(f.size>4*1024*1024){ko(new Error("« "+f.name+" » trop lourd (4 Mo maximum)."));return}var r=new FileReader();r.onload=function(){var s=String(r.result);api("/process/pj",{pageId:pid,nom:f.name,mime:f.type,data:s.slice(s.indexOf(",")+1)}).then(ok).catch(ko)};r.onerror=function(){ko(new Error("Lecture du fichier impossible."))};r.readAsDataURL(f)})}
+ACTS.prcSave=async function(){try{var d=await api("/process/enregistrer",{id:PRC.ed.id,titre:v("pr-t"),categorie:v("pr-c"),contenu:document.getElementById("pr-x").value});var fi=document.getElementById("pr-f"),fs=fi&&fi.files?Array.prototype.slice.call(fi.files):[];var err="";for(var i=0;i<fs.length;i++){try{await prcUp(fs[i],d.id)}catch(e2){err=e2.message}}PRC.ed=null;PRC.sel=d.id;PRC.pages=null;PRC.msg=err;render()}catch(e){PRC.msg=e.message;render()}};
+ACTS.prcPjVoir=function(b){api("/process/pj/lire",{id:+b.dataset.id}).then(function(d){var bin=atob(d.data),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);window.open(URL.createObjectURL(new Blob([u],{type:d.mime})),"_blank")}).catch(function(e){alert(e.message)})};
+ACTS.prcPjDel=function(b){if(!confirm("Retirer cette pièce jointe ?"))return;api("/process/pj/supprimer",{id:+b.dataset.id}).then(function(){var id=+b.dataset.id;PRC.ed.pjs=(PRC.ed.pjs||[]).filter(function(p){return p.id!==id});PRC.pages=null;render()}).catch(function(e){PRC.msg=e.message;render()})};
 ACTS.prcDel=function(b){if(!confirm("Supprimer cette page ?"))return;api("/process/supprimer",{id:+b.dataset.id}).then(function(){PRC.ed=null;PRC.sel=0;PRC.pages=null;render()}).catch(function(e){PRC.msg=e.message;render()})};
 `;
