@@ -1,5 +1,5 @@
 export const RETOURSSITE = `// ---------- Retours : clients du site, SAV garantie, pièces renvoyées aux fournisseurs ----------
-var RS={d:null,msg:"",nouv:false,filtre:"tous",type:"retour",modele:false,rep:0,repSj:"",repTx:"",edRep:null};
+var RS={edit:0,d:null,msg:"",nouv:false,filtre:"tous",type:"retour",modele:false,rep:0,repSj:"",repTx:"",edRep:null};
 var RSTAT={demande:"Demande reçue",attente:"Colis attendu",recu:"Colis reçu",ok:"Testé OK",ko:"Testé : défaut",rembourse:"Remboursé",fournisseur:"Chez le fournisseur",refuse:"Refusé",clos:"Clôturé"};
 function rsLoad(){api("/sav/dossiers").then(function(x){SAV=x.dossiers}).catch(function(){});api("/retours-site").then(function(d){RS.d=d;if(TAB==="rsite")render()}).catch(function(e){RS.msg=e.message;RS.d=RS.d||{retours:[],modele:""};if(TAB==="rsite")render()})}
 function rsFerme(r){return r.statut==="rembourse"||r.statut==="refuse"||r.statut==="clos"}
@@ -36,8 +36,21 @@ function rsCarte(r){
   h+="<textarea id='rs-n"+r.id+"' rows='2' style='width:100%;margin-top:8px' placeholder='Notes (test, état du produit, échanges avec le client...)'>"+esc(r.note||"")+"</textarea><div class='actions'><button class='sec' data-act='rsNote' data-id='"+r.id+"'>Enregistrer la note</button></div></div>";
   return h}
 function rsVars(t,r){var pr=String(r.nom||"").split(" ")[0]||"";return String(t||"").split("{prenom}").join(pr).split("{commande}").join(r.commande||"—").split("{produit}").join(r.produit||"").split("{numero}").join("R"+r.id)}
+function rsEdit(r){
+  var fo=r.type==="fournisseur";
+  return"<div class='card' style='margin-top:8px;background:#f6faf7'><div class='step'>✏️ Modifier R"+r.id+"</div>"
+   +"<div class='dl'><input id='re-p' class='lb' placeholder='"+(fo?"Pièce":"Produit")+"' value='"+esc(r.produit)+"'><input id='re-c' class='lb' placeholder='"+(fo?"N° de commande fournisseur":"N° de commande")+"' value='"+esc(r.commande||"")+"'></div>"
+   +"<div class='dl'><input id='re-k' class='lb' placeholder='N° de colis retour (suivi)' value='"+esc(r.colis||"")+"'><input id='re-f' class='lb' placeholder='Fournisseur' value='"+esc(r.fournisseur||"")+"'></div>"
+   +"<div class='dl'><input id='re-pc' class='lb' placeholder='N° PC du client concerné (ex : 123)' value='"+(r.pc||"")+"'><input id='re-m' class='lb' placeholder='Montant (€)' value='"+(r.montantCents?(r.montantCents/100).toFixed(2).replace(".",","):"")+"'></div>"
+   +(fo?"":"<div class='dl'><input id='re-n' class='lb' placeholder='Nom du client' value='"+esc(r.nom||"")+"'><input id='re-e' class='lb' placeholder='Email' value='"+esc(r.email||"")+"'><input id='re-t' class='lb' placeholder='Téléphone' value='"+esc(r.telephone||"")+"'></div>")
+   +"<textarea id='re-x' rows='3' style='width:100%' placeholder='Motif'>"+esc(r.motif||"")+"</textarea>"
+   +"<div class='step' style='margin-top:8px'>📎 Pièces jointes</div>"+(r.pjs||[]).map(function(p){return"<div class='dl'><button class='link' data-act='rsPjVoir' data-id='"+p.id+"'>📎 "+esc(p.nom)+"</button><button class='sec' data-act='rsPjDel' data-id='"+p.id+"' style='color:#c0392b;max-width:110px'>Retirer</button></div>"}).join("")
+   +"<input id='re-f2' type='file' multiple accept='application/pdf,image/*'><div class='muted'>PDF ou photos (BL, étiquette du colis, preuve de dépôt…), 4 Mo max chacune. Ajoutées à l enregistrement.</div>"
+   +"<div class='actions'><button data-act='rsEditSave' data-id='"+r.id+"'>Enregistrer</button><button class='sec' data-act='rsEditFerme'>Annuler</button></div></div>"}
 function rsEchanges(r){
   var h="";
+  if(r.colis||r.rattache)h+="<div class='muted' style='margin-top:4px'>"+(r.colis?"📦 Colis retour : <b>"+esc(r.colis)+"</b>":"")+(r.colis&&r.rattache?" · ":"")+(r.rattache?"Client concerné : <b>"+esc(r.rattache)+"</b>":"")+"</div>";
+  h+="<div class='actions'><button class='sec' data-act='rsEdit' data-id='"+r.id+"'>✏️ Modifier</button></div>"+(RS.edit===r.id?rsEdit(r):"");
   if((r.pjs||[]).length)h+="<div style='margin-top:8px'>"+r.pjs.map(function(p){return"<button class='link' data-act='rsPjVoir' data-id='"+p.id+"'>📎 "+esc(p.nom)+"</button> "}).join("")+"</div>";
   (r.echanges||[]).forEach(function(e){h+="<div class='muted' style='margin-top:6px;border-left:3px solid #d3dbd5;padding-left:8px'>✉️ Envoyé le "+esc(dateLongue(e.le))+(e.par?" par "+esc(e.par):"")+" : <b>"+esc(e.sujet)+"</b><br>"+esc(e.texte).split(String.fromCharCode(10)).join("<br>")+"</div>"});
   if(r.email&&RS.d.emailOk){
@@ -88,4 +101,12 @@ ACTS.rsRepAdd=function(){RS.edRep.push({id:"r"+Date.now(),titre:"",sujet:"",text
 ACTS.rsRepDel=function(b){if(!confirm("Supprimer cette réponse type ?"))return;RS.edRep.splice(+b.dataset.i,1);render()};
 ACTS.rsRepSave=async function(){try{var d=await api("/retours-site/reponses",{reponses:RS.edRep});RS.msg=d.message;RS.edRep=null;RS.d=null;render()}catch(e){alert(e.message)}};
 document.addEventListener("input",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.rep!==undefined&&RS.edRep){RS.edRep[+t.dataset.rep][t.dataset.k]=t.value}});
+ACTS.rsEdit=function(b){RS.edit=+b.dataset.id;render()};
+ACTS.rsEditFerme=function(){RS.edit=0;render()};
+function rsUp(f,id){return new Promise(function(ok,ko){if(f.size>4*1024*1024){ko(new Error("« "+f.name+" » trop lourd (4 Mo maximum)."));return}var r=new FileReader();r.onload=function(){var s=String(r.result);api("/retours-site/pj",{id:id,nom:f.name,mime:f.type,data:s.slice(s.indexOf(",")+1)}).then(ok).catch(ko)};r.onerror=function(){ko(new Error("Lecture du fichier impossible."))};r.readAsDataURL(f)})}
+ACTS.rsEditSave=async function(b){var id=+b.dataset.id;try{var fo=((RS.d.retours||[]).filter(function(x){return x.id===id})[0]||{}).type==="fournisseur";
+  await api("/retours-site/modifier",{id:id,produit:v("re-p"),commande:v("re-c"),colis:v("re-k"),fournisseur:v("re-f"),pc:v("re-pc"),montant:v("re-m"),nom:fo?"":v("re-n"),email:fo?"":v("re-e"),telephone:fo?"":v("re-t"),motif:document.getElementById("re-x").value});
+  var fi=document.getElementById("re-f2"),fs=fi&&fi.files?Array.prototype.slice.call(fi.files):[],err="";for(var i=0;i<fs.length;i++){try{await rsUp(fs[i],id)}catch(e2){err=e2.message}}
+  RS.edit=0;RS.msg=err||"Retour modifié.";RS.d=null;render()}catch(e){alert(e.message)}};
+ACTS.rsPjDel=function(b){if(!confirm("Retirer cette pièce jointe ?"))return;api("/retours-site/pj/supprimer",{id:+b.dataset.id}).then(function(){RS.d=null;render()}).catch(function(e){alert(e.message)})};
 `;

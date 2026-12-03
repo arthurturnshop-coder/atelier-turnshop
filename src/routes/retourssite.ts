@@ -15,6 +15,7 @@ await sql`CREATE TABLE IF NOT EXISTS retours_site (
   livre_le DATE, mail_le TIMESTAMPTZ, recu_le TIMESTAMPTZ, teste_le TIMESTAMPTZ, clos_le TIMESTAMPTZ)`;
 
 await sql`ALTER TABLE retours_site ADD COLUMN IF NOT EXISTS livre_le DATE`;
+await sql`ALTER TABLE retours_site ADD COLUMN IF NOT EXISTS colis TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS reparation_id INT`;
 await sql`CREATE TABLE IF NOT EXISTS retours_pj (id SERIAL PRIMARY KEY, retour_id INT NOT NULL, nom TEXT NOT NULL, mime TEXT NOT NULL, data BYTEA NOT NULL, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 await sql`CREATE TABLE IF NOT EXISTS retours_echanges (id SERIAL PRIMARY KEY, retour_id INT NOT NULL, sujet TEXT NOT NULL DEFAULT '', texte TEXT NOT NULL, par TEXT NOT NULL DEFAULT '', cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 const PJ_OK = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
@@ -60,11 +61,11 @@ async function modele(): Promise<string> {
   return r?.valeur || MODELE_DEFAUT;
 }
 
-const vue = (r: any) => ({ id: r.id, type: r.type, statut: r.statut, nom: r.nom, email: r.email, telephone: r.telephone, commande: r.commande, produit: r.produit, motif: r.motif, note: r.note, fournisseur: r.fournisseur, montantCents: r.montant_cents, par: r.par, magasin: r.magasin, cree: r.cree_le, mail: r.mail_le, livre: r.livre ?? null, joursRestants: r.jours_restants ?? null, recu: r.recu_le, teste: r.teste_le, clos: r.clos_le });
+const vue = (r: any) => ({ id: r.id, type: r.type, statut: r.statut, nom: r.nom, email: r.email, telephone: r.telephone, commande: r.commande, produit: r.produit, motif: r.motif, note: r.note, fournisseur: r.fournisseur, montantCents: r.montant_cents, par: r.par, magasin: r.magasin, cree: r.cree_le, mail: r.mail_le, livre: r.livre ?? null, joursRestants: r.jours_restants ?? null, colis: r.colis ?? "", pc: r.reparation_id ?? null, rattache: r.rattache ?? "", recu: r.recu_le, teste: r.teste_le, clos: r.clos_le });
 
 app.get("/api/retours-site", async (c) => {
   const mag = magDe(c);
-  const rows = (await sql`SELECT *, to_char(livre_le, 'YYYY-MM-DD') AS livre, (livre_le + 14 - (now() AT TIME ZONE 'Europe/Paris')::date)::int AS jours_restants FROM retours_site WHERE (${mag}::text IS NULL OR magasin = ${mag}::text OR magasin = '') ORDER BY (statut IN ('rembourse','refuse','clos')), id DESC LIMIT 300`) as any[];
+  const rows = (await sql`SELECT retours_site.*, (SELECT 'PC-' || lpad(rp.id::text, 4, '0') || ' · ' || trim(COALESCE(cl.prenom, '') || ' ' || COALESCE(cl.nom, '')) FROM reparations rp LEFT JOIN clients cl ON cl.id = rp.client_id WHERE rp.id = retours_site.reparation_id) AS rattache, to_char(livre_le, 'YYYY-MM-DD') AS livre, (livre_le + 14 - (now() AT TIME ZONE 'Europe/Paris')::date)::int AS jours_restants FROM retours_site WHERE (${mag}::text IS NULL OR magasin = ${mag}::text OR magasin = '') ORDER BY (statut IN ('rembourse','refuse','clos')), id DESC LIMIT 300`) as any[];
   const ids = rows.map((r) => r.id);
   const pjs = ids.length ? ((await sql`SELECT id, retour_id, nom FROM retours_pj WHERE retour_id = ANY(${ids}) ORDER BY id`) as any[]) : [];
   const ech = ids.length ? ((await sql`SELECT retour_id, sujet, texte, par, cree_le FROM retours_echanges WHERE retour_id = ANY(${ids}) ORDER BY id`) as any[]) : [];
@@ -205,4 +206,43 @@ app.post("/api/retours-site/reponses", async (c) => {
   if (!l.length) throw new AppError(400, "Garde au moins une réponse type.");
   await sql`INSERT INTO reglages (cle, valeur) VALUES ('retours_site_reponses', ${JSON.stringify(l)}) ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur`;
   return c.json({ message: "Réponses types enregistrées." });
+});
+
+app.post("/api/retours-site/modifier", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.id);
+  const [r] = (await sql`SELECT * FROM retours_site WHERE id = ${id}`) as any[];
+  if (!r) throw new AppError(404, "Retour introuvable.");
+  const produit = clean(b.produit, 200);
+  if (!produit) throw new AppError(400, "Indique le produit ou la pièce.");
+  let rid: number | null = null, cid = r.client_id;
+  const pc = Number(String(b.pc ?? "").replace(/\D/g, ""));
+  if (pc > 0) {
+    const [rp] = (await sql`SELECT id, client_id FROM reparations WHERE id = ${pc} AND supprime_le IS NULL`) as any[];
+    if (!rp) throw new AppError(404, "Prise en charge PC-" + String(pc).padStart(4, "0") + " introuvable.");
+    rid = rp.id; cid = rp.client_id;
+  }
+  const montant = Math.max(0, Math.round(Number(String(b.montant ?? "").replace(",", ".")) * 100) || 0);
+  await sql`UPDATE retours_site SET produit = ${produit}, motif = ${clean(b.motif, 1000)}, commande = ${clean(b.commande, 60)}, colis = ${clean(b.colis, 80)}, fournisseur = ${clean(b.fournisseur, 120)}, nom = ${clean(b.nom, 120)}, email = ${clean(b.email, 120)}, telephone = ${clean(b.telephone, 40)}, montant_cents = ${montant}, reparation_id = ${rid}, client_id = ${cid} WHERE id = ${id}`;
+  return c.json({ message: "Retour modifié." });
+});
+
+app.post("/api/retours-site/pj", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [r] = (await sql`SELECT id FROM retours_site WHERE id = ${Number(b.id)}`) as any[];
+  if (!r) throw new AppError(404, "Retour introuvable.");
+  const mime = String(b.mime ?? "").toLowerCase();
+  if (!PJ_OK.includes(mime)) throw new AppError(400, "Format accepté : PDF ou photo (JPG, PNG, WEBP).");
+  const data = Buffer.from(String(b.data ?? ""), "base64");
+  if (!data.length) throw new AppError(400, "Fichier vide.");
+  if (data.length > 4 * 1024 * 1024) throw new AppError(400, "Fichier trop lourd (4 Mo maximum).");
+  const [n] = (await sql`SELECT count(*)::int AS n FROM retours_pj WHERE retour_id = ${r.id}`) as any[];
+  if (n.n >= 10) throw new AppError(400, "10 pièces jointes maximum par retour.");
+  await sql`INSERT INTO retours_pj (retour_id, nom, mime, data) VALUES (${r.id}, ${clean(b.nom, 120) || "pièce jointe"}, ${mime}, ${data})`;
+  return c.json({ ok: true });
+});
+app.post("/api/retours-site/pj/supprimer", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  await sql`DELETE FROM retours_pj WHERE id = ${Number(b.id)}`;
+  return c.json({ ok: true });
 });
