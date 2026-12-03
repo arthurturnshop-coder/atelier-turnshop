@@ -2,7 +2,7 @@ export const PROFIL = `var TRF=null;
 // ---------- Profil client ----------
 function blocAvisRep(r){
   if(r.statut!=="récupéré")return"";
-  if(r.avis_statut==="programme")return"<div class='avis'><b>Avis Google</b><div>Demande programmée pour le "+esc(dayHour(r.avis_envoi_le))+".</div><div class='muted'>L'envoi automatique n'est pas encore branché : rien ne part pour l'instant.</div></div>";
+  if(r.avis_statut==="programme")return"<div class='avis'><b>Avis Google</b><div>Demande programmée pour le "+esc(dayHour(r.avis_envoi_le))+".</div><div class='row'><button class='sec' data-act='avisNon' data-id='"+r.id+"'>Annuler la demande d avis</button></div></div>";
   if(r.avis_statut==="refuse")return"<div class='avis'><b>Avis Google</b><div class='muted'>Pas de demande d'avis pour cette réparation.</div></div>";
   return"<div class='avis'><b>Avis Google</b><div class='muted'>Le client est-il content ? Tu choisis.</div><div class='row'><button data-act='avisOui' data-id='"+r.id+"'>Demander un avis dans 24 h</button><button class='sec' data-act='avisNon' data-id='"+r.id+"'>Pas de demande d'avis</button></div></div>"}
 function repHtml(r){

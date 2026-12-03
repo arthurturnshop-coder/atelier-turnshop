@@ -257,6 +257,10 @@ app.post("/api/reparations/maj", async (c) => {
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'statut', ${`Statut : ${r.statut} → ${statut}${signature(c)}`})`;
     touche = true;
     if (statut === "prêt") void envoyerPret(id);
+    if (statut === "récupéré" && r.avis_statut === "aucun") {
+      await sql`UPDATE reparations SET avis_statut = 'programme', avis_envoi_le = now() + ${AVIS_DELAI_HEURES} * interval '1 hour' WHERE id = ${id}`;
+      await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'avis', ${`Demande d'avis Google programmée automatiquement dans ${AVIS_DELAI_HEURES} h`})`;
+    }
   }
   if (typeof b.commentaireInterne === "string" && b.commentaireInterne.trim() !== r.commentaire_interne) {
     await sql`UPDATE reparations SET commentaire_interne = ${clean(b.commentaireInterne, 2000)}, maj_le = now() WHERE id = ${id}`;
