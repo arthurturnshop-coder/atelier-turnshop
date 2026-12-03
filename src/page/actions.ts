@@ -60,7 +60,11 @@ var ACTS={
   editCli:function(){EDITCLI=true;render()},cancelCli:function(){EDITCLI=false;render()},
   saveCli:async function(){try{var d=await api("/clients/modifier",{id:CUR.id,prenom:v("ep"),nom:v("en"),telephone:v("et"),email:v("ee")});alert(d.message);EDITCLI=false;await refresh()}catch(e){alert(e.message)}},
   showAddT:function(){ADDT=true;render()},cancelAddT:function(){ADDT=false;render()},
-  addT:async function(){try{var d=await api("/trottinettes",{customerId:CUR.id,marque:v("m"),modele:v("mo"),serie:v("s")});alert(d.message);ADDT=false;await refresh()}catch(e){alert(e.message)}},
+  addT:async function(b){if(window.ADDTBUSY)return;var mq=v("m").trim(),mo=v("mo").trim();if(!mq||!mo){toastKo("Indique la marque et le modèle.");return}
+    var dej=(CUR.trottinettes||[]).filter(function(t){return String(t.marque).toLowerCase()===mq.toLowerCase()&&String(t.modele).toLowerCase()===mo.toLowerCase()});
+    if(dej.length&&!confirm("Ce client a déjà un "+mq+" "+mo+". En ajouter un second ?"))return;
+    window.ADDTBUSY=true;if(b)btnFlash(b);
+    try{var d=await api("/trottinettes",{customerId:CUR.id,marque:mq,modele:mo,serie:v("s")});ADDT=false;CUR=await api("/customer?id="+CUR.id);render();toastOk(d.message+" ("+mq+" "+mo+")");setTimeout(function(){var L=document.querySelectorAll("[data-act='openRecep']");if(L.length)L[L.length-1].scrollIntoView({block:"center"})},80)}catch(e){alert(e.message)}finally{window.ADDTBUSY=false}},
   openRecep:function(b){RECEP=Number(b.dataset.t);render()},cancelRecep:function(){RECEP=null;render()},
   affSet:function(b){var f=FICHE&&FICHE.id===+b.dataset.id?FICHE:null;var cur=(f&&f.affaires)||[];var a=b.dataset.a;var nv=cur.indexOf(a)>=0?cur.filter(function(x){return x!==a}):cur.concat([a]);api("/reparations/maj",{repairId:+b.dataset.id,affaires:nv}).then(function(){return recharger(+b.dataset.id)}).catch(function(e){alert(e.message)})},
   boiteSet:function(b){api("/reparations/maj",{repairId:+b.dataset.id,boite:b.dataset.b}).then(function(){BXOC=null;return recharger(+b.dataset.id)}).catch(function(e){alert(e.message)})},
