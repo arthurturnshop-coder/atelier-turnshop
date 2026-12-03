@@ -92,7 +92,7 @@ var ACTS={
   fermerFiche:function(){FICHE=null;render()},
   setStatut:async function(b){try{await api("/reparations/maj",{repairId:Number(b.dataset.id),statut:b.dataset.s});await recharger(Number(b.dataset.id))}catch(e){alert(e.message)}},
   setGarantie:async function(b){try{await api("/reparations/maj",{repairId:Number(b.dataset.id),sousGarantie:b.dataset.v?b.dataset.v==="1":b.checked});await recharger(Number(b.dataset.id))}catch(e){alert(e.message)}},
-  saveFiche:async function(b){try{await api("/reparations/maj",{repairId:Number(b.dataset.id),panne:v("fp"),commentaireInterne:v("fc")});await recharger(Number(b.dataset.id))}catch(e){alert(e.message)}},
+  saveFiche:async function(b){try{await api("/reparations/maj",{repairId:Number(b.dataset.id),panne:v("fp"),commentaireInterne:v("fc")});await recharger(Number(b.dataset.id));toastOk("Description et commentaire enregistrés");var nb=document.querySelector("[data-act='saveFiche']");if(nb)btnFlash(nb,"✓ Enregistré")}catch(e){alert(e.message)}},
   addNote:async function(b){var n=v("fn");if(!n)return;try{await api("/reparations/maj",{repairId:Number(b.dataset.id),note:n});await recharger(Number(b.dataset.id))}catch(e){alert(e.message)}},
   addLigne:async function(b){try{await api("/devis/ligne",{repairId:Number(b.dataset.id),type:v("lt"),libelle:v("ll"),quantite:v("lq"),prix:v("lp")});await recharger(Number(b.dataset.id))}catch(e){alert(e.message)}},
   lgQte:async function(b){if(+b.dataset.q<1)return;try{await api("/devis/ligne/quantite",{id:Number(b.dataset.id),quantite:b.dataset.q});await recharger(FICHE.id)}catch(e){alert(e.message)}},
