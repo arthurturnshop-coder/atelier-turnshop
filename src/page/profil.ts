@@ -122,6 +122,7 @@ function vProfil(){
       h+="</div>"}
     h+="<div><button class='link' data-act='voleProfil' data-t='"+t.id+"' data-v='"+(t.vole_le?0:1)+"' style='font-size:12px;color:#c0392b'>"+(t.vole_le?"Retirer la déclaration de vol":"🚨 Déclarer ce véhicule volé")+"</button></div>";
     if(!(typeof TRF!=="undefined"&&TRF&&TRF.t===t.id))h+="<div><button class='link' data-act='trfOpen' data-t='"+t.id+"' style='font-size:12px;opacity:.7'>↔ Changer de propriétaire</button></div>";
+    h+="<div><button class='link' data-act='trottSupp' data-t='"+t.id+"' style='font-size:12px;color:#c0392b'>🗑 Supprimer ce véhicule (doublon, erreur)</button></div>";
     if(RECEP===t.id)h+=recepForm(t);
     else h+="<button data-act='openRecep' data-t='"+t.id+"'>Réception</button>";
     if(!t.reparations.length)h+="<div class='muted' style='margin-top:8px'>Aucun passage à l'atelier.</div>";

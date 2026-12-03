@@ -277,6 +277,20 @@ app.post("/api/trottinettes/transferer", async (c) => {
 
 await sql`ALTER TABLE trottinettes ADD COLUMN IF NOT EXISTS code_acces TEXT`;
 // Code de déverrouillage / mot de passe de la trottinette (facultatif), pour ne pas rappeler le client à chaque fois.
+// Supprimer un véhicule créé par erreur (doublon...) : seulement s'il n'a jamais servi (aucun passage à l'atelier, aucun dépôt-vente).
+app.post("/api/trottinettes/supprimer", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.id);
+  const [t] = (await sql`SELECT id, marque, modele FROM trottinettes WHERE id = ${id}`) as any[];
+  if (!t) throw new AppError(404, "Véhicule introuvable.");
+  const [r] = (await sql`SELECT count(*)::int AS n FROM reparations WHERE trottinette_id = ${id}`) as any[];
+  const [d] = (await sql`SELECT count(*)::int AS n FROM depots_vente WHERE trottinette_id = ${id}`) as any[];
+  if (r.n > 0 || d.n > 0) throw new AppError(409, "Ce véhicule a déjà un historique (" + (r.n ? r.n + " passage(s) à l'atelier" : "dépôt-vente") + ") : il ne peut pas être supprimé. Utilise « Changer de propriétaire » si besoin.");
+  await sql`DELETE FROM trott_transferts WHERE trottinette_id = ${id}`;
+  await sql`DELETE FROM trottinettes WHERE id = ${id}`;
+  return c.json({ message: t.marque + " " + t.modele + " supprimé." });
+});
+
 app.post("/api/trottinettes/code", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const [t] = (await sql`UPDATE trottinettes SET code_acces = ${clean(b.code, 60) || null} WHERE id = ${Number(b.trottinetteId)} RETURNING id`) as any[];

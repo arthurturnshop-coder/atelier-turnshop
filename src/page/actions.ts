@@ -159,6 +159,7 @@ var ACTS={
   cAcoUse:function(b){var id=+b.dataset.id;CAUSE=CAUSE===id?0:id;lirePay();render()},
   cUse:function(b){CUSE=b.dataset.v==="1";lirePay();var sy=window.scrollY;render();window.scrollTo(0,sy)},
   cAdd:function(){var l=v("cl");if(!l){alert("Donne un libellé.");return}PAN.push({libelle:l,quantite:Math.max(1,Number(v("cq2"))||1),prix:v("cp")||"0"});lirePay();render()},
+  trottSupp:async function(b){if(!confirm("Supprimer ce véhicule ? (possible seulement s'il n'a jamais eu de passage à l'atelier)"))return;try{var d=await api("/trottinettes/supprimer",{id:+b.dataset.t});toastOk(d.message);if(CUR){CUR=await api("/customer?id="+CUR.id)}render()}catch(e){alert(e.message)}},
   trfOpen:function(b){TRF={t:+b.dataset.t,q:"",res:null};render()},
   trfNon:function(){TRF=null;render()},
   trfCherche:async function(){var q=v("trf-q");TRF.q=q;try{TRF.res=await api("/search?q="+encodeURIComponent(q))}catch(e){TRF.res=[]}render()},
