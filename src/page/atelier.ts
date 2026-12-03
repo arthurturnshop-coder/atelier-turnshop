@@ -77,7 +77,7 @@ function devisHtml(f){
   var ajout=prestaBox(f)+"<div class='step' style='margin-top:10px'>Ajouter une ligne</div><div class='muted'>Une pièce du catalogue turnshop.fr ? Cherche-la ici :</div>"+prodBox("devis")+"<div class='step' style='margin-top:10px'>📦 Commande séparée (le client repart avec, ex : gants)</div><div class='muted'>Cherche le produit : il est commandé tout de suite et arrive dans le bloc Client, sans toucher à la réparation.</div>"+prodBox("sep")+"<div class='dl'>"
     +"<select id='lt' class='t'><option value='main_oeuvre'>Main-d'œuvre</option><option value='piece'>Pièce détachée</option></select>"
     +"<input id='ll' class='lb' placeholder='Ex : changement de pneu / pneu 10x3 CST'>"
-    +"<input id='lq' class='q' type='number' min='1' value='1'><input id='lp' class='p' placeholder='Prix €'>"
+    +"<input id='lq' class='q' inputmode='decimal' value='1' title='Main-d œuvre : tu peux mettre des heures (1,5 ; 1,25…) = quantité x taux'><input id='lp' class='p' placeholder='Prix € (taux horaire)'>"
     +"<button data-act='addLigne' data-id='"+f.id+"'>Ajouter</button></div>";
   return"<div class='devis devis2'><div class='dv-g'>"+ajout+"</div><div class='dv-d card'><div class='step'>Devis en cours</div>"+table("Forfaits main-d'œuvre",mo)+table("Pièces détachées",pi)
     +(d.remiseMultiCents?"<div class='muted'>Remise totale : -"+eur(d.remiseMultiCents)+"</div>":"")
