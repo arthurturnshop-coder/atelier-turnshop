@@ -154,8 +154,8 @@ ACTS.dvPrint=async function(b){
   impImprimer(h,"recu",pecCss())};
 var TICKENT="";
 async function venteDeTicket(vid){
+  try{return await api("/caisse/vente-info?id="+vid)}catch(e0){}
   var vt=null;[VJ,CHIST&&CHIST.ventes].forEach(function(a){if(!vt&&a)vt=a.filter(function(x){return x.id===vid})[0]});
-  if(!vt||!vt.clientId){try{var rr=await api("/caisse/historique?jour=1");vt=rr.ventes.filter(function(x){return x.id===vid})[0]||vt}catch(e0){}}
   return vt}
 async function ticketCommanderLignes(vid,lignes,vt){
   vt=vt||await venteDeTicket(vid);

@@ -512,3 +512,12 @@ app.post("/api/caisse/avis", async (c) => {
   await sql`INSERT INTO messages_envoyes (type, canal, client_id, reparation_id, vente_id, destinataire, statut) VALUES ('avis', 'email', ${v.client_id}, ${v.reparation_id ?? null}, ${v.id}, ${a}, 'envoye')`;
   return c.json({ message: "Demande d'avis envoyée à " + a + "." });
 });
+
+// Infos d'un ticket (client et lignes), quel que soit son jour : sert aux commandes depuis un ticket ancien.
+app.get("/api/caisse/vente-info", async (c) => {
+  const id = Number(c.req.query("id"));
+  const [v] = (await sql`SELECT id, client_id FROM ventes WHERE id = ${id}`) as any[];
+  if (!v) return c.json({ error: "Ticket introuvable." }, 404);
+  const ls = (await sql`SELECT libelle, quantite, prix_unitaire_cents FROM vente_lignes WHERE vente_id = ${id} ORDER BY id`) as any[];
+  return c.json({ id: v.id, clientId: v.client_id ?? null, lignes: ls.map((l) => ({ libelle: l.libelle, quantite: l.quantite, prixCents: l.prix_unitaire_cents })) });
+});
