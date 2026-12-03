@@ -180,7 +180,10 @@ var ACTS={
     try{var d;
       if(f.mode==="cmd"){await ticketCommander(id);return}
       if(f.mode==="remb"){if(!mot.trim()){toastKo("Indique le motif du remboursement.");return}var cdR=await demandeCode("Qui fait ce remboursement ?");if(cdR===null)return;d=await api("/sav/rembourser",{venteId:id,montant:v("sv-m"),moyen:document.getElementById("sv-moy").value,motif:mot,mdpCaissier:cdR})}
-      else if(f.mode==="ech")d=await api("/sav/echange",{venteId:id,ligne:+l.value,motif:mot});
+      else if(f.mode==="ech"){var ec=document.getElementById("sv-ec"),ecl=v("sv-ecl"),vt0=null,lg0=null;
+        if(ec&&ec.checked){vt0=await venteDeTicket(id);lg0=vt0&&vt0.lignes?vt0.lignes[+l.value]:null;if(!vt0||!vt0.clientId){toastKo("Ticket sans client : impossible de commander la pièce. Décoche la commande ou rattache un client.");return}}
+        d=await api("/sav/echange",{venteId:id,ligne:+l.value,motif:mot});
+        if(vt0){await ticketCommanderLignes(id,[{libelle:ecl||(lg0?lg0.libelle:"Pièce échangée"),quantite:lg0?lg0.quantite:1,prix:lg0?lg0.prixCents/100:0}],vt0)}}
       else{d=await api("/sav/garantie",{venteId:id,ligne:+l.value,motif:mot,fournisseur:v("sv-f")});if(d.id){SAVF=null;PACH=null;CACLI=null;VJ=null;vjSync();ACTS.svOuvre({dataset:{id:d.id}});toastOk(d.message);return}}
       SAVF=null;toastOk(d.message);PACH=null;CACLI=null;if(VJ){try{VJ=(await api("/caisse/historique?jour=1")).ventes}catch(e2){}}vjSync();savReload()}catch(e){toastKo(e.message)}},
   savTicket:async function(b){try{var c=await api("/customer?id="+b.dataset.cid);CUR=c;TAB="accueil";FICHE=null;ADDT=false;RECEP=null;EDITCLI=false;FID=null;PTAB="ach";PACHOPEN=+b.dataset.vid;PACH=null;render();window.scrollTo(0,0)}catch(e){alert(e.message)}},

@@ -153,21 +153,26 @@ ACTS.dvPrint=async function(b){
     +"<hr><div class='rc rm'>Devis valable 30 jours. Document non contractuel tant qu'il n'est pas validé par le client.</div>"+devisQr(rv)+""+entBas(es,"Merci de votre confiance !");
   impImprimer(h,"recu",pecCss())};
 var TICKENT="";
-async function ticketCommander(vid){
-  var cb=[].slice.call(document.querySelectorAll(".sv-cmd")).filter(function(x){return x.checked});
-  if(!cb.length){toastKo("Coche au moins un article à commander.");return}
+async function venteDeTicket(vid){
   var vt=null;[VJ,CHIST&&CHIST.ventes].forEach(function(a){if(!vt&&a)vt=a.filter(function(x){return x.id===vid})[0]});
+  if(!vt||!vt.clientId){try{var rr=await api("/caisse/historique?jour=1");vt=rr.ventes.filter(function(x){return x.id===vid})[0]||vt}catch(e0){}}
+  return vt}
+async function ticketCommanderLignes(vid,lignes,vt){
+  vt=vt||await venteDeTicket(vid);
   var cid=vt&&vt.clientId;
-  if(!cid){try{var rr=await api("/caisse/historique?jour=1");vt=rr.ventes.filter(function(x){return x.id===vid})[0];cid=vt&&vt.clientId}catch(e0){}}
-  if(!cid){toastKo("Ticket sans client : impossible de lier la commande.");return}
+  if(!cid){toastKo("Ticket sans client : impossible de lier la commande.");return false}
   try{
     var cl=(await api("/caisse/client?id="+cid)).client;
-    var r=await api("/devis-simples",{clientId:cid,nom:cl.name,telephone:cl.phone||"",email:cl.email||"",lignes:cb.map(function(x){return{type:"piece",libelle:x.dataset.l,quantite:+x.dataset.q,prix:(+x.dataset.p)/100,variantId:"",sku:"",barcode:"",series:""}})});
+    var r=await api("/devis-simples",{clientId:cid,nom:cl.name,telephone:cl.phone||"",email:cl.email||"",lignes:lignes.map(function(x){return{type:"piece",libelle:x.libelle,quantite:x.quantite,prix:x.prix,variantId:"",sku:"",barcode:"",series:""}})});
     var p=await api("/devis-simples/rattacher",{id:r.id});
     await api("/devis-simples/commande-client",{repairId:p.reparationId});await api("/devis-lignes/remise-client",{repairId:p.reparationId,valeur:true});
     await api("/caisse/ticket-lie",{venteId:vid,repairId:p.reparationId});
     var f=await api("/reparation?id="+p.reparationId);
     var m=await cmdAuto(cmdLignesPieces(f));
-    SAVF=null;vjSync();toastOk("Commande client créée, liée au ticket (rien à repayer). "+m)}
-  catch(e){toastKo(e.message)}}
+    SAVF=null;vjSync();toastOk("Commande client créée, liée au ticket (rien à repayer). "+m);return true}
+  catch(e){toastKo(e.message);return false}}
+async function ticketCommander(vid){
+  var cb=[].slice.call(document.querySelectorAll(".sv-cmd")).filter(function(x){return x.checked});
+  if(!cb.length){toastKo("Coche au moins un article à commander.");return}
+  await ticketCommanderLignes(vid,cb.map(function(x){return{libelle:x.dataset.l,quantite:+x.dataset.q,prix:(+x.dataset.p)/100}}))}
 `;
