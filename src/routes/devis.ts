@@ -2,6 +2,7 @@ import { app } from "../app";
 import { sql } from "../db";
 import "./auth";
 import { AppError, clean } from "../util";
+import { brevoConfigure, envoiEmail } from "../brevo";
 
 // Devis simples : un devis seul (numéro DV-xxxx), sans prise en charge. Rattaché à une prise en charge seulement s'il se concrétise.
 await sql`CREATE TABLE IF NOT EXISTS devis_simples (id SERIAL PRIMARY KEY, client_id INT, nom TEXT NOT NULL DEFAULT '', telephone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', trottinette TEXT NOT NULL DEFAULT '', objet TEXT NOT NULL DEFAULT '', magasin TEXT NOT NULL DEFAULT 'Amiens', cree_par TEXT NOT NULL DEFAULT '', reparation_id INT, supprime_le TIMESTAMPTZ, cree_le TIMESTAMPTZ NOT NULL DEFAULT now(), maj_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
@@ -125,4 +126,26 @@ app.post("/api/devis-simples/rattacher", async (c) => {
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${r.id}, 'statut', ${"Prise en charge créée à partir du devis DV-" + String(d.id).padStart(4, "0") + ", trottinette pas encore en magasin"})`;
   await sql`UPDATE devis_simples SET reparation_id = ${r.id}, client_id = ${clientId}, maj_le = now() WHERE id = ${d.id}`;
   return c.json({ reparationId: r.id, message: "Prise en charge créée avec les lignes du devis." });
+});
+
+// Envoi du devis simple par e-mail (lignes + total, sans lien de validation en ligne).
+app.post("/api/devis-simples/envoyer", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.id) || 0;
+  const [d] = (await sql`SELECT * FROM devis_simples WHERE id = ${id} AND supprime_le IS NULL`) as any[];
+  if (!d) throw new AppError(404, "Enregistre d'abord le devis.");
+  const mail = clean(b.email, 120) || String(d.email ?? "").trim();
+  if (!mail || !mail.includes("@")) throw new AppError(400, "Renseigne l'e-mail du client (champ Email du devis).");
+  if (!brevoConfigure()) throw new AppError(400, "Envoi d'e-mails pas encore configuré (clé Brevo à mettre dans Railway). Imprime le devis en attendant.");
+  const ls = (await sql`SELECT * FROM devis_simples_lignes WHERE devis_id = ${id} ORDER BY id`) as any[];
+  const eur = (n: number) => (n / 100).toFixed(2).replace(".", ",") + " €";
+  const total = ls.reduce((t, l) => t + l.quantite * l.prix_unitaire_cents, 0);
+  const prenom = String(d.nom ?? "").split(" ").filter(Boolean)[0] ?? "";
+  const num = "DV-" + String(id).padStart(4, "0");
+  const detail = ls.map((l) => `- ${l.quantite} × ${l.libelle} : ${eur(l.quantite * l.prix_unitaire_cents)}`).join("\n");
+  const texte = `Bonjour${prenom ? " " + prenom : ""},\n\nVoici votre devis TURN Shop ${num}${d.trottinette ? " pour votre " + d.trottinette : ""}${d.objet ? " (" + d.objet + ")" : ""} :\n\n${detail}\n\nTotal TTC : ${eur(total)}\n\nPour l'accepter, répondez simplement à ce message ou passez nous voir en boutique.\n\nL'équipe TURN Shop`;
+  try { await envoiEmail(mail, `Votre devis TURN Shop ${num}`, texte); }
+  catch (e: any) { throw new AppError(502, "E-mail non parti : " + String(e?.message ?? e).slice(0, 150)); }
+  if (!d.email) await sql`UPDATE devis_simples SET email = ${mail} WHERE id = ${id}`;
+  return c.json({ message: "Devis envoyé à " + mail + "." });
 });
