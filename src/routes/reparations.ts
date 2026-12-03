@@ -24,7 +24,7 @@ export function telBidon(tel: string | null | undefined): boolean {
 }
 
 export async function devisDe(repId: number) {
-  const lignes = (await sql`SELECT d.id, d.type, d.libelle, d.quantite, d.prix_unitaire_cents, d.shopify_variant_id, d.sku, d.barcode, d.marque, d.remise_client, d.prix_manuel, d.prix_origine_cents, d.retire, d.series, (SELECT statut FROM commande_lignes cl WHERE cl.devis_ligne_id = d.id ORDER BY cl.id DESC LIMIT 1) AS cmd FROM devis_lignes d WHERE d.reparation_id = ${repId} ORDER BY d.type DESC, d.id`) as any[];
+  const lignes = (await sql`SELECT d.id, d.type, d.libelle, d.quantite, d.prix_unitaire_cents, d.shopify_variant_id, d.sku, d.barcode, d.marque, d.remise_client, d.prix_manuel, d.prix_origine_cents, d.retire, d.series, (SELECT statut FROM commande_lignes cl WHERE cl.devis_ligne_id = d.id ORDER BY cl.id DESC LIMIT 1) AS cmd, (SELECT boite FROM commande_lignes cl WHERE cl.devis_ligne_id = d.id AND cl.remise_le IS NULL ORDER BY cl.id DESC LIMIT 1) AS cmd_boite FROM devis_lignes d WHERE d.reparation_id = ${repId} ORDER BY d.type DESC, d.id`) as any[];
   const total = lignes.reduce((s, l) => s + l.quantite * l.prix_unitaire_cents, 0);
   const remiseAuto = await remiseMulti(lignes.map((l) => ({ type: l.type, quantite: l.quantite, libelle: l.libelle })), total);
   const [rp] = (await sql`SELECT remise_devis_txt FROM reparations WHERE id = ${repId}`) as any[];
@@ -33,7 +33,7 @@ export async function devisDe(repId: number) {
   let remiseManuelleCents = 0;
   if (rt && rn > 0) remiseManuelleCents = Math.min(total - remiseAuto, rt.includes("%") ? Math.round(((total - remiseAuto) * Math.min(rn, 100)) / 100) : Math.round(rn * 100));
   const remiseMultiCents = remiseAuto + remiseManuelleCents;
-  return { remiseMultiCents, remiseManuelleCents, remiseTxt: rt, netCents: total - remiseMultiCents, lignes: lignes.map((l) => ({ id: l.id, type: l.type, libelle: l.libelle, quantite: l.quantite, prixCents: l.prix_unitaire_cents, variantId: l.shopify_variant_id ?? "", sku: l.sku ?? "", barcode: l.barcode ?? "", series: l.series ?? "", commande: l.cmd ?? "", remiseClient: !!l.remise_client, prixManuel: !!l.prix_manuel, origineCents: l.prix_origine_cents ?? null, retire: !!l.retire })), totalCents: total };
+  return { remiseMultiCents, remiseManuelleCents, remiseTxt: rt, netCents: total - remiseMultiCents, lignes: lignes.map((l) => ({ id: l.id, type: l.type, libelle: l.libelle, quantite: l.quantite, prixCents: l.prix_unitaire_cents, variantId: l.shopify_variant_id ?? "", sku: l.sku ?? "", barcode: l.barcode ?? "", series: l.series ?? "", commande: l.cmd ?? "", boite: l.cmd_boite ?? "", remiseClient: !!l.remise_client, prixManuel: !!l.prix_manuel, origineCents: l.prix_origine_cents ?? null, retire: !!l.retire })), totalCents: total };
 }
 
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS boite TEXT`;
@@ -515,4 +515,34 @@ app.post("/api/casiers/deplacer", async (c) => {
   const ids = [...new Set([...pcs.map((x) => x.id), ...pcsL.map((x) => x.reparation_id)])];
   for (const id of ids) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${(vers ? `Casier ${de} déplacé vers ${vers}` : `Casier ${de} libéré`) + signature(c)})`;
   return c.json({ message: vers ? `${de} déplacé vers ${vers}.` : `${de} libéré.` });
+});
+
+// Renommer une ligne du devis (faute de frappe) ; la commande fournisseur liée garde le même libellé.
+app.post("/api/devis/ligne/libelle", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.id), lib = clean(b.libelle, 200);
+  if (!lib) throw new AppError(400, "Le titre ne peut pas être vide.");
+  const [l] = (await sql`SELECT reparation_id FROM devis_lignes WHERE id = ${id}`) as any[];
+  if (!l) throw new AppError(404, "Ligne introuvable.");
+  await sql`UPDATE devis_lignes SET libelle = ${lib} WHERE id = ${id}`;
+  await sql`UPDATE commande_lignes SET libelle = ${lib} WHERE devis_ligne_id = ${id} AND remise_le IS NULL`;
+  await sql`UPDATE reparations SET maj_le = now() WHERE id = ${l.reparation_id}`;
+  return c.json({ devis: await devisDe(l.reparation_id) });
+});
+
+// Ranger la pièce reçue d'une ligne du devis dans un casier (vide = sortir du casier).
+app.post("/api/devis/ligne/case", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.id), nv = clean(b.boite, 10).toUpperCase();
+  const [l] = (await sql`SELECT cl.id, cl.reparation_id, cl.libelle FROM commande_lignes cl WHERE cl.devis_ligne_id = ${id} AND cl.statut = 'recue' AND cl.remise_le IS NULL ORDER BY cl.id DESC LIMIT 1`) as any[];
+  if (!l) throw new AppError(400, "Cette pièce n'est pas encore marquée « Reçue » : marque-la reçue dans Commandes d'abord.");
+  const mag = magDe(c);
+  if (nv) {
+    const [p1] = (await sql`SELECT id FROM reparations WHERE boite = ${nv} AND supprime_le IS NULL AND statut <> 'récupéré' AND id <> ${l.reparation_id} AND (${mag}::text IS NULL OR magasin IS NULL OR magasin = ${mag}) LIMIT 1`) as any[];
+    const [p2] = (await sql`SELECT l2.reparation_id FROM commande_lignes l2 JOIN reparations rr ON rr.id = l2.reparation_id WHERE l2.boite = ${nv} AND l2.remise_le IS NULL AND l2.reparation_id <> ${l.reparation_id} AND (${mag}::text IS NULL OR rr.magasin IS NULL OR rr.magasin = ${mag}) LIMIT 1`) as any[];
+    if (p1 || p2) throw new AppError(400, `Le casier ${nv} est déjà occupé par PC-${String(p1?.id ?? p2.reparation_id).padStart(4, "0")}.`);
+  }
+  await sql`UPDATE commande_lignes SET boite = ${nv || null} WHERE id = ${l.id}`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${l.reparation_id}, 'note', ${`Pièce « ${l.libelle} » ${nv ? "rangée dans le casier " + nv : "sortie de son casier"}${signature(c)}`})`;
+  return c.json({ devis: await devisDe(l.reparation_id), message: nv ? "Rangée dans " + nv + "." : "Sortie du casier." });
 });
