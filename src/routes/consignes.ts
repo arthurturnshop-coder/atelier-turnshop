@@ -88,3 +88,20 @@ app.get("/api/fidelite", async (c) => {
     return c.json({ trouve: false });
   }
 });
+
+// Rattrapage : demande d'avis pour les clients récupérés récemment qui n'en ont jamais reçu (un seul envoi par client). Part au prochain passage de l'automatisation (20 envois toutes les 10 min).
+const SQL_RATTRAPAGE = (jours: number) => sql`SELECT DISTINCT ON (r.client_id) r.id FROM reparations r JOIN clients c ON c.id = r.client_id WHERE r.statut = 'récupéré' AND r.avis_statut = 'aucun' AND r.supprime_le IS NULL AND r.maj_le > now() - ${jours} * interval '1 day' AND (COALESCE(c.email, '') <> '' OR COALESCE(c.telephone, '') <> '') AND NOT EXISTS (SELECT 1 FROM reparations x WHERE x.client_id = r.client_id AND x.avis_statut IN ('envoye', 'programme')) ORDER BY r.client_id, r.maj_le DESC`;
+app.get("/api/avis/rattrapage", async (c) => {
+  exigeAdmin(c);
+  const jours = Math.min(90, Math.max(1, Number(c.req.query("jours")) || 30));
+  return c.json({ jours, nombre: ((await SQL_RATTRAPAGE(jours)) as any[]).length });
+});
+app.post("/api/avis/rattrapage", async (c) => {
+  exigeAdmin(c);
+  const b = await c.req.json().catch(() => ({}));
+  const jours = Math.min(90, Math.max(1, Number(b.jours) || 30));
+  const ids = ((await SQL_RATTRAPAGE(jours)) as any[]).map((r) => r.id);
+  if (!ids.length) return c.json({ message: "Personne à relancer.", nombre: 0 });
+  await sql`UPDATE reparations SET avis_statut = 'programme', avis_envoi_le = now() WHERE id = ANY(${ids})`;
+  return c.json({ message: ids.length + " demande(s) d'avis programmée(s) : elles partent par paquets de 20 toutes les 10 minutes.", nombre: ids.length });
+});
