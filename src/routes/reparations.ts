@@ -497,3 +497,22 @@ app.post("/api/casiers/piece", async (c) => {
   await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, quantite, reparation_id, statut, commandee_le, recue_le, boite) VALUES (${f.id}, ${libelle}, ${qte}, ${repId}, 'recue', now(), now(), ${boite})`;
   return c.json({ message: `Pièce rangée dans ${boite} pour PC-${String(repId).padStart(4, "0")}.` });
 });
+
+// Déplacer ou libérer un casier entier (matériel + pièces rangées dedans).
+app.post("/api/casiers/deplacer", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const de = clean(b.de, 10).toUpperCase(), vers = clean(b.vers, 10).toUpperCase();
+  if (!de) throw new AppError(400, "Casier de départ manquant.");
+  const mag = magDe(c);
+  if (vers) {
+    const [p1] = (await sql`SELECT id FROM reparations WHERE boite = ${vers} AND supprime_le IS NULL AND statut <> 'récupéré' AND (${mag}::text IS NULL OR magasin IS NULL OR magasin = ${mag}) LIMIT 1`) as any[];
+    const [p2] = (await sql`SELECT l.reparation_id FROM commande_lignes l JOIN reparations rr ON rr.id = l.reparation_id WHERE l.boite = ${vers} AND l.remise_le IS NULL AND (${mag}::text IS NULL OR rr.magasin IS NULL OR rr.magasin = ${mag}) LIMIT 1`) as any[];
+    if (p1 || p2) throw new AppError(400, `Le casier ${vers} est déjà occupé par PC-${String(p1?.id ?? p2.reparation_id).padStart(4, "0")}.`);
+  }
+  const nv = vers || null;
+  const pcs = (await sql`UPDATE reparations SET boite = ${nv}, maj_le = now() WHERE boite = ${de} AND supprime_le IS NULL AND statut <> 'récupéré' AND (${mag}::text IS NULL OR magasin IS NULL OR magasin = ${mag}) RETURNING id`) as any[];
+  const pcsL = (await sql`UPDATE commande_lignes l SET boite = ${nv} FROM reparations rr WHERE rr.id = l.reparation_id AND l.boite = ${de} AND l.remise_le IS NULL AND (${mag}::text IS NULL OR rr.magasin IS NULL OR rr.magasin = ${mag}) RETURNING l.reparation_id`) as any[];
+  const ids = [...new Set([...pcs.map((x) => x.id), ...pcsL.map((x) => x.reparation_id)])];
+  for (const id of ids) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${(vers ? `Casier ${de} déplacé vers ${vers}` : `Casier ${de} libéré`) + signature(c)})`;
+  return c.json({ message: vers ? `${de} déplacé vers ${vers}.` : `${de} libéré.` });
+});

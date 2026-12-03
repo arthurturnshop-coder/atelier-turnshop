@@ -213,7 +213,7 @@ function vCasiers(){
       if(x.materiel)b+="<div class='muted'>Matériel rangé"+(x.statut?" · "+esc(x.statut):"")+(x.magasin?" · "+esc(x.magasin):"")+"</div>"+(x.panne?"<div class='muted'>"+esc(x.panne).slice(0,90)+"</div>":"");
       if(x.pieces.length)b+="<div style='margin-top:6px'><div class='muted'>Pièces rattachées :</div>"+x.pieces.map(function(p){return"<div>• "+esc(p.libelle)+(p.quantite>1?" x"+p.quantite:"")+"</div>"}).join("")+"</div>";
     }
-    b+="<div style='margin-top:8px'><button class='sec' data-act='casiPiece' data-nom='"+esc(x.nom)+"' data-id='"+(x.repairId||"")+"'>+ Pièce</button></div>";
+    b+="<div style='margin-top:8px'><button class='sec' data-act='casiPiece' data-nom='"+esc(x.nom)+"' data-id='"+(x.repairId||"")+"'>+ Pièce</button></div>".replace("</button></div>","</button>"+(x.libre?"":"<button class='sec' data-act='casiMove' data-nom='"+esc(x.nom)+"'>↔ Déplacer</button><button class='sec' data-act='casiLib' data-nom='"+esc(x.nom)+"'>Libérer</button>")+"</div>");
     h+=b+"</div>"});
   return h+"</div>"}
 ACTS.casiPiece=async function(b){var id=Number(b.dataset.id)||0,nom=b.dataset.nom;
@@ -221,6 +221,8 @@ ACTS.casiPiece=async function(b){var id=Number(b.dataset.id)||0,nom=b.dataset.no
   var lib=prompt("Quelle pièce ranger dans "+nom+" ?");if(!lib||!lib.trim())return;
   var q=prompt("Quantité ?","1");if(q===null)return;
   try{var d=await api("/casiers/piece",{repairId:id,boite:nom,libelle:lib,quantite:Number(q)||1});CASI=null;PCR=null;STMSG=d.message;render()}catch(e){alert(e.message)}};
+ACTS.casiMove=async function(b){var nom=b.dataset.nom,to=prompt("Déplacer le casier "+nom+" vers quel casier libre ? (ex : C5)");if(!to||!to.trim())return;try{var d=await api("/casiers/deplacer",{de:nom,vers:to.trim()});CASI=null;BXOC=null;PCR=null;STMSG=d.message;render()}catch(e){alert(e.message)}};
+ACTS.casiLib=async function(b){var nom=b.dataset.nom;if(!confirm("Libérer le casier "+nom+" ? Le matériel et les pièces ne seront plus rattachés à ce casier."))return;try{var d=await api("/casiers/deplacer",{de:nom,vers:""});CASI=null;BXOC=null;PCR=null;STMSG=d.message;render()}catch(e){alert(e.message)}};
 ACTS.casiEtq=function(b){var a=b&&b.dataset&&b.dataset.o==="a4";var L=(CASI||[]).map(function(x){return{big:String(x.nom),style:a?"papier":"simple"}});if(!L.length){alert("Aucun casier.");return}ETQSKIP=0;etqImprimer(L,a?"papier":"62x29")};
 ACTS.casiRef=function(){CASI=null;render()};
 ACTS.casiOpen=function(b){ouvrirFiche(Number(b.dataset.id))};
