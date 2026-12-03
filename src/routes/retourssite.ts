@@ -3,6 +3,7 @@ import { sql } from "../db";
 import "./auth";
 import { AppError, clean, exigeResponsable, magDe } from "../util";
 import { envoiEmail, brevoConfigure } from "../brevo";
+import { cors } from "hono/cors";
 
 // Retours et SAV garantie des commandes du site (turnshop.fr) : demande -> mail d'instructions -> colis reçu -> test -> remboursement (fait dans Shopify) ou envoi fournisseur.
 await sql`ALTER TABLE IF EXISTS retours_site ADD COLUMN IF NOT EXISTS livre_le DATE`.catch(() => {});
@@ -14,6 +15,31 @@ await sql`CREATE TABLE IF NOT EXISTS retours_site (
   livre_le DATE, mail_le TIMESTAMPTZ, recu_le TIMESTAMPTZ, teste_le TIMESTAMPTZ, clos_le TIMESTAMPTZ)`;
 
 await sql`ALTER TABLE retours_site ADD COLUMN IF NOT EXISTS livre_le DATE`;
+await sql`CREATE TABLE IF NOT EXISTS retours_pj (id SERIAL PRIMARY KEY, retour_id INT NOT NULL, nom TEXT NOT NULL, mime TEXT NOT NULL, data BYTEA NOT NULL, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
+await sql`CREATE TABLE IF NOT EXISTS retours_echanges (id SERIAL PRIMARY KEY, retour_id INT NOT NULL, sujet TEXT NOT NULL DEFAULT '', texte TEXT NOT NULL, par TEXT NOT NULL DEFAULT '', cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
+const PJ_OK = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+async function ajoutePj(retourId: number, pj: any) {
+  if (!pj || !pj.data) return;
+  const mime = String(pj.mime ?? "").toLowerCase();
+  if (!PJ_OK.includes(mime)) return;
+  const data = Buffer.from(String(pj.data), "base64");
+  if (!data.length || data.length > 4 * 1024 * 1024) return;
+  const [n] = (await sql`SELECT count(*)::int AS n FROM retours_pj WHERE retour_id = ${retourId}`) as any[];
+  if (n.n >= 5) return;
+  await sql`INSERT INTO retours_pj (retour_id, nom, mime, data) VALUES (${retourId}, ${clean(pj.nom, 120) || "facture"}, ${mime}, ${data})`;
+}
+const REPONSES_DEFAUT = [
+  { id: "changement", titre: "Pièce : le client change d'avis", sujet: "Votre retour TURN Shop ({numero})", texte: "Bonjour {prenom},\n\nNous avons bien reçu votre demande de retour (commande {commande}, {produit}).\n\nMerci d'emballer le produit d'origine, non utilisé, et de l'envoyer à l'adresse suivante en indiquant votre numéro de retour {numero} :\nTURN SOCIETY - 6 rue de la 2e DB - 80000 Amiens\n\nVous serez remboursé après réception et contrôle du produit.\n\nCordialement,\nL'équipe TURN Shop" },
+  { id: "defaut", titre: "Produit défectueux", sujet: "Votre retour TURN Shop ({numero})", texte: "Bonjour {prenom},\n\nNous sommes désolés pour ce désagrément concernant {produit} (commande {commande}).\n\nMerci de nous renvoyer le produit, bien protégé, à l'adresse suivante en indiquant votre numéro de retour {numero} :\nTURN SOCIETY - 6 rue de la 2e DB - 80000 Amiens\n\nNous testons l'article dès réception puis nous vous proposons un remplacement ou un remboursement.\n\nCordialement,\nL'équipe TURN Shop" },
+  { id: "infos", titre: "Il manque des informations", sujet: "Votre demande de retour ({numero})", texte: "Bonjour {prenom},\n\nPour traiter votre demande de retour ({produit}), pouvez-vous nous répondre avec votre facture ou numéro de commande ainsi que des photos du produit ?\n\nMerci d'avance,\nL'équipe TURN Shop" },
+  { id: "refus", titre: "Retour refusé", sujet: "Votre demande de retour ({numero})", texte: "Bonjour {prenom},\n\nAprès étude de votre demande (commande {commande}, {produit}), nous ne pouvons malheureusement pas l'accepter : le délai de rétractation de 14 jours est dépassé ou le produit ne remplit pas les conditions de retour.\n\nNous restons disponibles pour toute question.\n\nCordialement,\nL'équipe TURN Shop" },
+  { id: "rembourse", titre: "Remboursement effectué", sujet: "Votre remboursement TURN Shop ({numero})", texte: "Bonjour {prenom},\n\nNous avons bien reçu et contrôlé votre colis. Votre remboursement vient d'être effectué (commande {commande}) ; il apparaîtra sur votre moyen de paiement sous quelques jours.\n\nMerci de votre confiance,\nL'équipe TURN Shop" },
+];
+async function reponses(): Promise<any[]> {
+  const [r] = (await sql`SELECT valeur FROM reglages WHERE cle = 'retours_site_reponses'`) as any[];
+  try { const l = JSON.parse(r?.valeur ?? ""); if (Array.isArray(l) && l.length) return l; } catch {}
+  return REPONSES_DEFAUT;
+}
 const STATUTS = ["demande", "attente", "recu", "ok", "ko", "rembourse", "fournisseur", "refuse", "clos"];
 const FERMES = ["rembourse", "refuse", "clos"];
 
@@ -39,7 +65,10 @@ const vue = (r: any) => ({ id: r.id, type: r.type, statut: r.statut, nom: r.nom,
 app.get("/api/retours-site", async (c) => {
   const mag = magDe(c);
   const rows = (await sql`SELECT *, to_char(livre_le, 'YYYY-MM-DD') AS livre, (livre_le + 14 - (now() AT TIME ZONE 'Europe/Paris')::date)::int AS jours_restants FROM retours_site WHERE (${mag}::text IS NULL OR magasin = ${mag}::text OR magasin = '') ORDER BY (statut IN ('rembourse','refuse','clos')), id DESC LIMIT 300`) as any[];
-  return c.json({ retours: rows.map(vue), modele: await modele(), emailOk: brevoConfigure() });
+  const ids = rows.map((r) => r.id);
+  const pjs = ids.length ? ((await sql`SELECT id, retour_id, nom FROM retours_pj WHERE retour_id = ANY(${ids}) ORDER BY id`) as any[]) : [];
+  const ech = ids.length ? ((await sql`SELECT retour_id, sujet, texte, par, cree_le FROM retours_echanges WHERE retour_id = ANY(${ids}) ORDER BY id`) as any[]) : [];
+  return c.json({ retours: rows.map((r) => ({ ...vue(r), pjs: pjs.filter((p) => p.retour_id === r.id).map((p) => ({ id: p.id, nom: p.nom })), echanges: ech.filter((e) => e.retour_id === r.id).map((e) => ({ sujet: e.sujet, texte: e.texte, par: e.par, le: e.cree_le })) })), modele: await modele(), reponses: await reponses(), emailOk: brevoConfigure() });
 });
 
 app.post("/api/retours-site", async (c) => {
@@ -122,5 +151,58 @@ app.post("/pub/retour-formulaire", async (c) => {
   }
   const [cl] = email ? ((await sql`SELECT id FROM clients WHERE lower(email) = lower(${email}) LIMIT 1`) as any[]) : [];
   const [r] = await sql`INSERT INTO retours_site (type, nom, email, telephone, commande, produit, motif, client_id, par, note) VALUES ('retour', ${nom}, ${email}, ${clean(b.telephone, 40)}, ${commande}, ${clean(b.produit, 200) || "À préciser (formulaire du site)"}, ${motif}, ${cl?.id ?? null}, 'Formulaire du site', ${ref ? "[ref:" + ref + "]" : ""}) RETURNING id`;
+  await ajoutePj(r.id, b.pj);
   return c.json({ id: r.id, message: "Retour créé." });
+});
+
+// Formulaire RMA du site (turnshop.fr) : envoi direct, sans Make. Limité à 5 demandes par heure et par adresse IP, champ piège anti-robot.
+const RMA_IP = new Map<string, number[]>();
+app.use("/pub/rma", cors({ origin: ["https://turnshop.fr", "https://www.turnshop.fr"], allowMethods: ["POST", "OPTIONS"], allowHeaders: ["content-type"], maxAge: 600 }));
+app.post("/pub/rma", async (c) => {
+  const ip = (c.req.header("x-forwarded-for") ?? "").split(",")[0].trim() || "?";
+  const maintenant = Date.now(), recents = (RMA_IP.get(ip) ?? []).filter((t) => maintenant - t < 3600_000);
+  if (recents.length >= 5) throw new AppError(429, "Trop de demandes, réessaie plus tard.");
+  const b = await c.req.json().catch(() => ({}));
+  if (clean(b.website, 50)) return c.json({ message: "Demande reçue." });
+  const email = clean(b.email, 120), nom = clean(b.nom, 120), commande = clean(b.commande, 40), motif = clean(b.motif, 1000);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new AppError(400, "Indique une adresse email valide.");
+  if (!nom) throw new AppError(400, "Indique ton nom.");
+  if (!commande) throw new AppError(400, "Indique ton numéro de commande.");
+  if (!motif) throw new AppError(400, "Indique le motif du retour.");
+  recents.push(maintenant); RMA_IP.set(ip, recents);
+  const [cl] = (await sql`SELECT id FROM clients WHERE lower(email) = lower(${email}) LIMIT 1`) as any[];
+  const [r] = await sql`INSERT INTO retours_site (type, nom, email, telephone, commande, produit, motif, client_id, par) VALUES ('retour', ${nom}, ${email}, ${clean(b.telephone, 40)}, ${commande}, ${clean(b.produit, 200) || "À préciser (formulaire du site)"}, ${motif}, ${cl?.id ?? null}, 'Formulaire du site') RETURNING id`;
+  await ajoutePj(r.id, b.facture);
+  return c.json({ message: "Demande reçue. Tu recevras une réponse par email.", numero: "R" + r.id });
+});
+
+app.post("/api/retours-site/pj/lire", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [p] = (await sql`SELECT nom, mime, data FROM retours_pj WHERE id = ${Number(b.id)}`) as any[];
+  if (!p) throw new AppError(404, "Pièce jointe introuvable.");
+  return c.json({ nom: p.nom, mime: p.mime, data: Buffer.from(p.data).toString("base64") });
+});
+
+app.post("/api/retours-site/repondre", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const u = c.get("user") as any;
+  const [r] = (await sql`SELECT * FROM retours_site WHERE id = ${Number(b.id)}`) as any[];
+  if (!r) throw new AppError(404, "Retour introuvable.");
+  if (!r.email) throw new AppError(400, "Pas d'email sur ce retour.");
+  if (!brevoConfigure()) throw new AppError(503, "Brevo n'est pas branché : rien n'a été envoyé.");
+  const texte = clean(b.texte, 4000), sujet = clean(b.sujet, 150) || "Votre retour TURN Shop (R" + r.id + ")";
+  if (texte.length < 5) throw new AppError(400, "Écris le message.");
+  try { await envoiEmail(r.email, sujet, texte); } catch (e: any) { throw new AppError(502, String(e?.message ?? e)); }
+  await sql`INSERT INTO retours_echanges (retour_id, sujet, texte, par) VALUES (${r.id}, ${sujet}, ${texte}, ${u?.prenom ?? ""})`;
+  await sql`UPDATE retours_site SET mail_le = now(), statut = CASE WHEN statut = 'demande' THEN 'attente' ELSE statut END WHERE id = ${r.id}`;
+  return c.json({ message: "Réponse envoyée à " + r.email + "." });
+});
+
+app.post("/api/retours-site/reponses", async (c) => {
+  exigeResponsable(c);
+  const b = await c.req.json().catch(() => ({}));
+  const l = (Array.isArray(b.reponses) ? b.reponses : []).map((x: any, i: number) => ({ id: clean(x.id, 30) || "r" + i, titre: clean(x.titre, 80), sujet: clean(x.sujet, 150), texte: clean(x.texte, 4000) })).filter((x: any) => x.titre && x.texte);
+  if (!l.length) throw new AppError(400, "Garde au moins une réponse type.");
+  await sql`INSERT INTO reglages (cle, valeur) VALUES ('retours_site_reponses', ${JSON.stringify(l)}) ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur`;
+  return c.json({ message: "Réponses types enregistrées." });
 });

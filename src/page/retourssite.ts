@@ -1,5 +1,5 @@
 export const RETOURSSITE = `// ---------- Retours : clients du site, SAV garantie, pièces renvoyées aux fournisseurs ----------
-var RS={d:null,msg:"",nouv:false,filtre:"tous",type:"retour",modele:false};
+var RS={d:null,msg:"",nouv:false,filtre:"tous",type:"retour",modele:false,rep:0,repSj:"",repTx:"",edRep:null};
 var RSTAT={demande:"Demande reçue",attente:"Colis attendu",recu:"Colis reçu",ok:"Testé OK",ko:"Testé : défaut",rembourse:"Remboursé",fournisseur:"Chez le fournisseur",refuse:"Refusé",clos:"Clôturé"};
 function rsLoad(){api("/sav/dossiers").then(function(x){SAV=x.dossiers}).catch(function(){});api("/retours-site").then(function(d){RS.d=d;if(TAB==="rsite")render()}).catch(function(e){RS.msg=e.message;RS.d=RS.d||{retours:[],modele:""};if(TAB==="rsite")render()})}
 function rsFerme(r){return r.statut==="rembourse"||r.statut==="refuse"||r.statut==="clos"}
@@ -32,15 +32,27 @@ function rsCarte(r){
     else if(r.statut==="fournisseur")a+=rsBtn(r.id,"clos","Dossier terminé")+"<input id='rs-m"+r.id+"' class='lb' placeholder='Remboursement client (€)' style='max-width:180px'>"+rsBtn(r.id,"rembourse","Remboursé dans Shopify","sec");
     h+="<div class='actions' style='margin-top:8px'>"+a+"</div>";
   }
+  h+=rsEchanges(r);
   h+="<textarea id='rs-n"+r.id+"' rows='2' style='width:100%;margin-top:8px' placeholder='Notes (test, état du produit, échanges avec le client...)'>"+esc(r.note||"")+"</textarea><div class='actions'><button class='sec' data-act='rsNote' data-id='"+r.id+"'>Enregistrer la note</button></div></div>";
+  return h}
+function rsVars(t,r){var pr=String(r.nom||"").split(" ")[0]||"";return String(t||"").split("{prenom}").join(pr).split("{commande}").join(r.commande||"—").split("{produit}").join(r.produit||"").split("{numero}").join("R"+r.id)}
+function rsEchanges(r){
+  var h="";
+  if((r.pjs||[]).length)h+="<div style='margin-top:8px'>"+r.pjs.map(function(p){return"<button class='link' data-act='rsPjVoir' data-id='"+p.id+"'>📎 "+esc(p.nom)+"</button> "}).join("")+"</div>";
+  (r.echanges||[]).forEach(function(e){h+="<div class='muted' style='margin-top:6px;border-left:3px solid #d3dbd5;padding-left:8px'>✉️ Envoyé le "+esc(dateLongue(e.le))+(e.par?" par "+esc(e.par):"")+" : <b>"+esc(e.sujet)+"</b><br>"+esc(e.texte).split(String.fromCharCode(10)).join("<br>")+"</div>"});
+  if(r.email&&RS.d.emailOk){
+    if(RS.rep===r.id){
+      h+="<div class='card' style='margin-top:8px;background:#f6faf7'><div class='step'>✉️ Répondre à "+esc(r.email)+"</div><div class='dl'><select id='rs-tp'>"+(RS.d.reponses||[]).map(function(x,i){return"<option value='"+i+"'>"+esc(x.titre)+"</option>"}).join("")+"</select></div><input id='rs-sj' value='"+esc(RS.repSj)+"'><textarea id='rs-tx' rows='10' style='width:100%'>"+esc(RS.repTx)+"</textarea><div class='actions'><button data-act='rsEnvoi' data-id='"+r.id+"'>Envoyer</button><button class='sec' data-act='rsRepFerme'>Annuler</button></div></div>"}
+    else h+="<div class='actions'><button class='sec' data-act='rsRep' data-id='"+r.id+"'>✉️ Répondre au client</button></div>"}
   return h}
 function vRsite(){
   if(!RS.d){rsLoad();app.innerHTML="<div class='caisse'><div class='card'>Chargement…</div></div>";return}
   var L=(RS.d.retours||[]).filter(function(r){return RS.filtre==='tous'||(RS.filtre==='fournisseur'?r.type==='fournisseur':r.type!=='fournisseur')}),ouv=L.filter(function(r){return !rsFerme(r)}),fer=L.filter(rsFerme);
   var h="<div class='caisse'><h3>Retours</h3>"
-    +"<div class='actions'><button data-act='rsNouv'>"+(RS.nouv?"Fermer":"+ Nouveau retour")+"</button><button class='sec' data-act='rsModele'>"+(RS.modele?"Masquer":"Modifier le mail type")+"</button></div>"
+    +"<div class='actions'><button data-act='rsNouv'>"+(RS.nouv?"Fermer":"+ Nouveau retour")+"</button><button class='sec' data-act='rsModele'>"+(RS.modele?"Masquer":"Modifier le mail type")+"</button><button class='sec' data-act='rsRepEd'>"+(RS.edRep?"Fermer les réponses types":"✉️ Réponses types")+"</button></div>"
     +"<div class='actions'><button class='"+(RS.filtre==="tous"?"":"sec")+"' data-act='rsFiltre' data-f='tous'>Tous</button><button class='"+(RS.filtre==="client"?"":"sec")+"' data-act='rsFiltre' data-f='client'>Clients</button><button class='"+(RS.filtre==="fournisseur"?"":"sec")+"' data-act='rsFiltre' data-f='fournisseur'>Fournisseurs</button></div>"
     +(RS.msg?"<div class='muted'>"+esc(RS.msg)+"</div>":"");
+  if(RS.edRep){h+="<div class='card'><div class='step'>Réponses types (variables : {prenom} {commande} {produit} {numero})</div>"+RS.edRep.map(function(x,i){return"<div style='border-top:1px solid #d3dbd5;padding:8px 0'><input data-rep='"+i+"' data-k='titre' placeholder='Titre (ex : Pièce, changement d avis)' value='"+esc(x.titre)+"'><input data-rep='"+i+"' data-k='sujet' placeholder='Objet du mail' value='"+esc(x.sujet||"")+"'><textarea data-rep='"+i+"' data-k='texte' rows='6' style='width:100%'>"+esc(x.texte)+"</textarea><button class='sec' data-act='rsRepDel' data-i='"+i+"' style='color:#c0392b'>Supprimer</button></div>"}).join("")+"<div class='actions'><button class='sec' data-act='rsRepAdd'>+ Ajouter une réponse type</button><button data-act='rsRepSave'>Enregistrer</button></div></div>"}
   if(RS.modele)h+="<div class='card'><div class='step'>Mail envoyé au client</div><div class='muted'>Variables : {prenom} {commande} {produit} {numero}</div><textarea id='rs-modele' rows='12' style='width:100%'>"+esc(RS.d.modele||"")+"</textarea><div class='actions'><button data-act='rsModeleSave'>Enregistrer le mail</button></div></div>";
   if(RS.nouv){var fo=RS.type==="fournisseur";h+="<div class='card'><div class='step'>Nouveau retour</div><div class='muted'>Achat en boutique avec ticket : la garantie et le retour se font depuis le ticket du client, pas ici.</div>"
     +"<div class='actions'><button data-act='rsType' data-t='retour' class='"+(RS.type==="retour"?"":"sec")+"'>Client (site)</button><button data-act='rsType' data-t='fournisseur' class='"+(fo?"":"sec")+"'>Pièce au fournisseur</button></div>"
@@ -65,4 +77,15 @@ ACTS.rsEtat=async function(b){var id=Number(b.dataset.id),o={id:id,statut:b.data
   var m=document.getElementById("rs-m"+id);if(m&&m.value)o.montantCents=Math.round(parseFloat(m.value.replace(",","."))*100)||0;
   var f=document.getElementById("rs-f"+id);if(f)o.fournisseur=f.value;
   try{await api("/retours-site/maj",o);RS.d=null;render()}catch(e){alert(e.message)}};
+ACTS.rsPjVoir=function(b){api("/retours-site/pj/lire",{id:+b.dataset.id}).then(function(d){var bin=atob(d.data),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);window.open(URL.createObjectURL(new Blob([u],{type:d.mime})),"_blank")}).catch(function(e){alert(e.message)})};
+function rsRepRemplit(id,i){var r=(RS.d.retours||[]).filter(function(x){return x.id===id})[0],m=(RS.d.reponses||[])[i];if(!r||!m)return;RS.repSj=rsVars(m.sujet||"Votre retour TURN Shop ({numero})",r);RS.repTx=rsVars(m.texte,r)}
+ACTS.rsRep=function(b){var id=+b.dataset.id;RS.rep=id;rsRepRemplit(id,0);render()};
+ACTS.rsRepFerme=function(){RS.rep=0;render()};
+ACTS.rsEnvoi=async function(b){try{var d=await api("/retours-site/repondre",{id:+b.dataset.id,sujet:v("rs-sj"),texte:document.getElementById("rs-tx").value});RS.rep=0;RS.msg=d.message;RS.d=null;render()}catch(e){alert(e.message)}};
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.id==="rs-tp"&&RS.rep){rsRepRemplit(RS.rep,+t.value);render();var n=document.getElementById("rs-tp");if(n)n.value=t.value}});
+ACTS.rsRepEd=function(){RS.edRep=RS.edRep?null:JSON.parse(JSON.stringify(RS.d.reponses||[]));render()};
+ACTS.rsRepAdd=function(){RS.edRep.push({id:"r"+Date.now(),titre:"",sujet:"",texte:""});render()};
+ACTS.rsRepDel=function(b){if(!confirm("Supprimer cette réponse type ?"))return;RS.edRep.splice(+b.dataset.i,1);render()};
+ACTS.rsRepSave=async function(){try{var d=await api("/retours-site/reponses",{reponses:RS.edRep});RS.msg=d.message;RS.edRep=null;RS.d=null;render()}catch(e){alert(e.message)}};
+document.addEventListener("input",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.rep!==undefined&&RS.edRep){RS.edRep[+t.dataset.rep][t.dataset.k]=t.value}});
 `;
