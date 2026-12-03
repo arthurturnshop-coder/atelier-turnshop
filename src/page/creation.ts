@@ -90,6 +90,9 @@ async function creRun(payer){
   var m=CRE.mode,pn=v("cr-p");
   if(!pn){alert(m==="devis"?"Indique l objet du devis.":"La panne est obligatoire.");return}
   var nbp=pecNb("cr"),abs=document.getElementById("cr-abs"),gar=document.getElementById("cr-gar"),pec=document.getElementById("cr-pec"),sel=document.getElementById("ct-sel");
+  if(!CRE.cli&&!v("cn-nm")){alert("Choisis un client ou renseigne au moins le nom du nouveau client.");return}
+  var sv0=document.getElementById("cr-sv"),needT=!(sv0&&sv0.checked)&&!(sel&&sel.value!=="new")&&!(CRE.tid&&CRE.cli&&CRE.tcid===CRE.cli.id);
+  if(needT&&(!v("ct-m")||!v("ct-mo"))){alert("Indique la marque et le modèle de la trottinette.");return}
   var pays=[],codeP=null;
   if(payer){pays=ACS.map(function(x){return{moyen:x.moyen,montant:x.montant}});if(pxCents(v("cr-am"))>0)pays.push({moyen:ACM,montant:v("cr-am")});if(!pays.length){alert("Indique le montant de l acompte.");return}codeP=await demandeCode("Qui encaisse ?");if(codeP===null)return}
   var lns=(CRE.lns||[]).slice();
@@ -116,7 +119,7 @@ async function creRun(payer){
     CRE.busy=false;CRE.tid=0;CREF={};ATSUB="liste";
     await ouvrirFiche(d.id);
     if(m==="prise"&&pec&&pec.checked&&!(abs&&abs.checked)){if(payer)await imprimerPEC(d.id,nbp);else PECPEND={id:d.id,nb:nbp}}
-  }catch(e){CRE.busy=false;CRE.msg=e.message;render()}}
+  }catch(e){CRE.busy=false;CRE.msg=e.message;render();alert(e.message)}}
 ACTS.creOk=function(){return creRun(false)};ACTS.crePay=function(){return creRun(true)};
 var MARQ_BASE=["Xiaomi","Ninebot","Segway","Dualtron","Minimotors","Kaabo","Inokim","Zero","Vsett","Kuickwheel","Joyor","Cecotec","Navee","Hiboy","Apollo","Emove","Urbanglide","Wattiz","Teverun","Speedway","Aprilia","Pure","Decathlon","Oxelo","Nami","Yadea","Mercane","Ewheel","Eskuta","Bird","Lime","Dott","Autre"];
 var MARQ=null,MARQBUSY=false;
