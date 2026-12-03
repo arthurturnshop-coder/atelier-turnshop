@@ -152,11 +152,11 @@ function repdayCard(f){return(f.volee?"<div class='card' style='background:#fde8
 function affairesCard(f){var A=f.affaires||[];return"<div class='card'><div class='step'>🎒 Affaires laissées par le client</div><div class='actions' style='flex-wrap:wrap'>"+AFFL.map(function(a){var on=A.indexOf(a)>=0;return"<button class='"+(on?"":"sec")+"' data-act='affSet' data-id='"+f.id+"' data-a='"+a+"'>"+(on?"✓ ":"")+a+"</button>"}).join("")+"</div>"+(A.indexOf("Autre")>=0?"<div class='dl' style='margin-top:6px'><input id='aff-autre' value='"+esc(f.affairesAutre||"")+"' placeholder='Quoi ? (ex : antivol, sac, béquille…)' data-fid='"+f.id+"'></div>":"")+(A.length?"":"<div class='muted'>Rien de laissé.</div>")+"</div>"}
 function boiteSelect(id){
   boitesCharge();var L=BXOC&&BXOC.length?BXOC:["C1","C2","C3","C4","C5","C6","C7","C8"].map(function(n){return{nom:n,repairId:null}});
-  return"<select id='"+id+"'><option value=''>📦 Boîte de rangement (aucune)</option>"+L.map(function(b){return"<option value='"+esc(b.nom)+"'"+(b.repairId?" disabled":"")+">"+esc(b.nom)+(b.repairId?" (prise : "+pcn(b.repairId)+")":"")+"</option>"}).join("")+"</select>"}
+  return"<select id='"+id+"'><option value=''>📦 Boîte de rangement (aucune)</option>"+L.map(function(b){return"<option value='"+esc(b.nom)+"'"+(b.repairId&&!(CUR&&b.clientId===CUR.id)?" disabled":"")+">"+esc(b.nom)+(b.repairId?" (prise : "+pcn(b.repairId)+")":"")+"</option>"}).join("")+"</select>"}
 function boiteCard(f){
   boitesCharge();var L=BXOC&&BXOC.length?BXOC:["C1","C2","C3","C4","C5","C6","C7","C8"].map(function(n){return{nom:n,repairId:null}});
   return"<div class='card'><div class='step'>📦 Matériel rangé dans la boîte</div><div class='actions' style='flex-wrap:wrap'>"+L.map(function(b){
-    var moi=f.boite===b.nom,pris=b.repairId&&b.repairId!==f.id;
+    var moi=f.boite===b.nom,pris=b.repairId&&b.repairId!==f.id&&b.clientId!==f.customerId;
     return"<button class='"+(moi?"":"sec")+(pris?" dis":"")+"' "+(pris?"disabled title='"+esc(b.client||"")+"' ":"")+"data-act='boiteSet' data-id='"+f.id+"' data-b='"+esc(b.nom)+"'>"+esc(b.nom)+(pris?"<br><span style='font-size:11px'>"+pcn(b.repairId)+"</span>":"")+"</button>"}).join("")
     +(f.boite?"<button class='sec' data-act='boiteSet' data-id='"+f.id+"' data-b=''>Retirer</button>":"")+"</div>"+(f.boite?"":"<div class='muted'>Pas encore rangé.</div>")+"</div>"}
 function gardeHtml(f){

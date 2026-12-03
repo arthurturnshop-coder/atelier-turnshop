@@ -392,14 +392,14 @@ app.get("/api/pieces-a-remettre", async (c) => {
     const ac = await acomptesDe(l.reparation_id);
     const [dv] = (await sql`SELECT COALESCE(sum(quantite * prix_unitaire_cents), 0)::int AS t FROM devis_lignes WHERE reparation_id = ${l.reparation_id}`) as any[];
     const autres = (await sql`SELECT id, panne, statut FROM reparations WHERE client_id = ${l.client_id} AND id <> ${l.reparation_id} AND supprime_le IS NULL AND statut <> 'récupéré' ORDER BY id DESC LIMIT 8`) as any[];
-    out.push({ id: l.id, libelle: l.libelle, quantite: l.quantite, repairId: l.reparation_id, numero: pcnP(l.reparation_id), client: `${l.prenom} ${l.nom}`.trim(), telephone: l.telephone ?? "", boite: l.boite ?? "", boitePc: l.boite_pc ?? "", recueLe: l.recue_le,
+    out.push({ id: l.id, libelle: l.libelle, quantite: l.quantite, repairId: l.reparation_id, clientId: l.client_id, numero: pcnP(l.reparation_id), client: `${l.prenom} ${l.nom}`.trim(), telephone: l.telephone ?? "", boite: l.boite ?? "", boitePc: l.boite_pc ?? "", recueLe: l.recue_le,
       versetCents: ac.verseCents - ac.rembourseCents, totalCents: dv.t, facture: !!ac.facture,
       autres: autres.map((a) => ({ id: a.id, numero: pcnP(a.id), panne: a.panne, statut: a.statut })) });
   }
-  const occ = (await sql`SELECT boite, id AS rid FROM reparations r WHERE boite IS NOT NULL AND boite <> '' AND supprime_le IS NULL AND statut <> 'récupéré' AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)})`) as any[];
-  const occL = (await sql`SELECT l.boite, l.reparation_id AS rid FROM commande_lignes l JOIN reparations r ON r.id = l.reparation_id WHERE l.boite IS NOT NULL AND l.boite <> '' AND l.remise_le IS NULL AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)})`) as any[];
+  const occ = (await sql`SELECT boite, id AS rid, client_id AS cid FROM reparations r WHERE boite IS NOT NULL AND boite <> '' AND supprime_le IS NULL AND statut <> 'récupéré' AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)})`) as any[];
+  const occL = (await sql`SELECT l.boite, l.reparation_id AS rid, r.client_id AS cid FROM commande_lignes l JOIN reparations r ON r.id = l.reparation_id WHERE l.boite IS NOT NULL AND l.boite <> '' AND l.remise_le IS NULL AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)})`) as any[];
   const enCours = (await sql`SELECT l.id, l.libelle, l.statut, l.commandee_le, l.reparation_id, cl.prenom, cl.nom FROM commande_lignes l JOIN devis_lignes dl ON dl.id = l.devis_ligne_id AND dl.remise_client JOIN reparations r ON r.id = l.reparation_id JOIN clients cl ON cl.id = r.client_id WHERE l.statut IN ('panier','commandee') AND r.supprime_le IS NULL AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) ORDER BY l.id DESC`) as any[];
-  return c.json({ enCours: enCours.map((l) => ({ id: l.id, libelle: l.libelle, statut: l.statut, commandeeLe: l.commandee_le, numero: pcnP(l.reparation_id), client: `${l.prenom} ${l.nom}`.trim() })), pieces: out, cases: BOITES_P.map((n) => ({ nom: n, rid: (occ.find((o) => o.boite === n) ?? occL.find((o) => o.boite === n))?.rid ?? null })) });
+  return c.json({ enCours: enCours.map((l) => ({ id: l.id, libelle: l.libelle, statut: l.statut, commandeeLe: l.commandee_le, numero: pcnP(l.reparation_id), client: `${l.prenom} ${l.nom}`.trim() })), pieces: out, cases: BOITES_P.map((n) => ({ nom: n, rid: (occ.find((o) => o.boite === n) ?? occL.find((o) => o.boite === n))?.rid ?? null, cid: (occ.find((o) => o.boite === n) ?? occL.find((o) => o.boite === n))?.cid ?? null })) });
 });
 
 app.post("/api/pieces/boite", async (c) => {
@@ -408,8 +408,8 @@ app.post("/api/pieces/boite", async (c) => {
   const [l] = (await sql`SELECT id, reparation_id, libelle FROM commande_lignes WHERE id = ${id} AND statut = 'recue' AND remise_le IS NULL`) as any[];
   if (!l) throw new AppError(404, "Pièce introuvable.");
   if (nv) {
-    const [p1] = (await sql`SELECT id FROM reparations r WHERE boite = ${nv} AND supprime_le IS NULL AND statut <> 'récupéré' AND id <> ${l.reparation_id} AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)})`) as any[];
-    const [p2] = (await sql`SELECT l2.reparation_id FROM commande_lignes l2 JOIN reparations r ON r.id = l2.reparation_id WHERE l2.boite = ${nv} AND l2.remise_le IS NULL AND l2.reparation_id <> ${l.reparation_id} AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) LIMIT 1`) as any[];
+    const [p1] = (await sql`SELECT id FROM reparations r WHERE boite = ${nv} AND supprime_le IS NULL AND statut <> 'récupéré' AND id <> ${l.reparation_id} AND client_id IS DISTINCT FROM (SELECT client_id FROM reparations WHERE id = ${l.reparation_id}) AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)})`) as any[];
+    const [p2] = (await sql`SELECT l2.reparation_id FROM commande_lignes l2 JOIN reparations r ON r.id = l2.reparation_id WHERE l2.boite = ${nv} AND l2.remise_le IS NULL AND l2.reparation_id <> ${l.reparation_id} AND r.client_id IS DISTINCT FROM (SELECT client_id FROM reparations WHERE id = ${l.reparation_id}) AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) LIMIT 1`) as any[];
     if (p1 || p2) throw new AppError(400, `La case ${nv} est déjà utilisée par ${pcnP(p1?.id ?? p2.reparation_id)}.`);
   }
   await sql`UPDATE commande_lignes SET boite = ${nv || null} WHERE id = ${id}`;
