@@ -116,6 +116,7 @@ async function creRun(payer){
     await affairesAutreSave(d.id,"cr",affairesLire("cr").indexOf("Autre")>=0?affairesAutreLire("cr"):"");
     for(var li=0;li<lns.length;li++)await api("/devis/ligne",{repairId:d.id,type:lns[li].type,libelle:lns[li].libelle,quantite:lns[li].quantite,prix:lns[li].prix,variantId:lns[li].variantId||"",sku:lns[li].sku||"",barcode:lns[li].barcode||"",marque:lns[li].marque||""});
     if(payer){try{await api("/reparations/acompte",{mdpCaissier:codeP,repairId:d.id,paiements:pays});ACS=[];bigOk("Acompte encaissé","")}catch(e2){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e2.message+" (tu peux l encaisser sur la fiche).");payer=false}}
+    if(CRE.dm){try{await api("/demandes-site/statut",{id:CRE.dm,statut:"devis"});DMS=null}catch(e3){}}
     CRE.busy=false;CRE.tid=0;CREF={};ATSUB="liste";
     await ouvrirFiche(d.id);
     if(m==="prise"&&pec&&pec.checked&&!(abs&&abs.checked)){if(payer)await imprimerPEC(d.id,nbp);else PECPEND={id:d.id,nb:nbp}}

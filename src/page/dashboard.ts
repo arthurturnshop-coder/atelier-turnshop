@@ -91,6 +91,13 @@ function blocGaranties(tous){
     else h+="<div class='actions'><button class='sec' data-act='savAct' data-a='relance' data-id='"+d.id+"'>Relancé</button><button data-act='savAct' data-a='piece_recue' data-id='"+d.id+"'>✓ Pièce reçue</button><button data-act='savAct' data-a='rembourse_fournisseur' data-id='"+d.id+"'>✓ Remboursé</button><button class='sec' data-act='savAct' data-a='refus' data-id='"+d.id+"'>Refusé</button></div>";
     h+="</div>"});
   return h+"</div>"}
+var DMS=null;
+function dmCharge(){if(DMS===null){DMS=undefined;api("/demandes-site").then(function(d){DMS=d;if(TAB==="accueil")render()}).catch(function(){DMS=[];if(TAB==="accueil")render()})}}
+function blocDemandes(){
+  dmCharge();
+  var L=(DMS||[]).filter(function(x){return x.statut==="nouvelle"});
+  if(!L.length)return"";
+  return"<div class='card' style='border-left-color:#1f6feb'><b>📨 Demandes du site ("+L.length+")</b>"+L.map(function(x){return"<div style='border-top:1px solid #d3dbd5;margin-top:8px;padding-top:8px'><b>"+esc(x.nom||x.email||"Sans nom")+"</b> <span class='muted'>"+esc(x.telephone||"")+" "+esc(x.email||"")+(x.boutique?" · "+esc(x.boutique):"")+" · "+esc(dateLongue(x.cree))+"</span><div style='margin:4px 0;white-space:pre-wrap'>"+esc(x.message)+"</div><div class='actions'><button data-act='dmDevis' data-id='"+x.id+"'>📝 Faire le devis</button><button class='sec' data-act='dmClos' data-id='"+x.id+"'>Clôturer</button></div></div>"}).join("")+"</div>"}
 function blocChiffres(){
   if(!CHIF)return"<div class='card'><b>Chiffres du jour</b><div class='muted'>Chargement…</div></div>";
   var items=[["receptionsAujourdhui","Réceptions aujourd'hui"],["reparees","Trottinettes réparées aujourd'hui"],["enCours","Réparations en cours"],["pretesARendre","Prêtes à rendre"],["recuperees","Récupérées aujourd'hui"],["nouveauxClients","Nouveaux clients"],["avisProgrammes","Avis Google programmés"]];
@@ -118,7 +125,7 @@ function vAccueil(){
     h+="<div class='card'><button class='sec' data-act='cliCaisse' data-i='"+i+"' title='Mettre en caisse' style='float:right;width:56px;height:56px;padding:0;font-size:26px;margin:0'>🛒</button><b>"+esc(c.name||"Sans nom")+"</b>"+(enCours?" <span class='tag'>"+enCours+" en cours</span>":"")
       +"<div class='muted'>"+esc(c.phone||"")+(c.phone&&c.email?" · ":"")+esc(c.email||"")+"</div>"
       +"<div class='actions'><button class='sec' data-act='open' data-i='"+i+"'>Voir le profil</button><button data-act='priseEnCharge' data-i='"+i+"'>Créer une prise en charge</button></div></div>"});
-  h+="</div>"+blocConsignes()+"</div>"+blocTaches()+blocPieces()+blocGaranties()+blocChiffres()+blocDefi()+"</div><div class='dright'>"+(CPOP?"":caisseHtml())+"</div></div>";
+  h+="</div>"+blocConsignes()+"</div>"+blocTaches()+blocDemandes()+blocPieces()+blocGaranties()+blocChiffres()+blocDefi()+"</div><div class='dright'>"+(CPOP?"":caisseHtml())+"</div></div>";
   app.innerHTML=h;caisseBind();
   var q=document.getElementById("q");if(q)q.addEventListener("keydown",function(e){if(e.key==="Enter")ACTS.search()});
   if(!CONS||!CHIF)loadAccueil()}

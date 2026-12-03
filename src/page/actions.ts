@@ -73,6 +73,15 @@ var ACTS={
   arrivee:async function(b){try{var d=await api("/reparations/arrivee",{repairId:Number(b.dataset.id)});if(b.dataset.fiche)await recharger(Number(b.dataset.id));else if(TAB==="enc")loadEnc();else await refresh();alert(d.message+((typeof FICHE!=="undefined"&&FICHE&&/à préciser/i.test(FICHE.trottinette||""))?"\\nPense à préciser la marque et le modèle de la trottinette sur la fiche.":""))}catch(e){alert(e.message)}},
   avisOui:async function(b){try{var d=await api("/reparations/avis",{repairId:Number(b.dataset.id),choix:"programme"});alert(d.message);await refresh()}catch(e){alert(e.message)}},
   avisRatt:async function(){try{var n=await api("/avis/rattrapage?jours=30");if(!n.nombre){alert("Aucun client récupéré ces 30 derniers jours sans demande d avis.");return}if(!confirm(n.nombre+" client(s) récupéré(s) ces 30 derniers jours n ont jamais reçu de demande d avis. Leur envoyer la demande maintenant (un seul message par client) ?"))return;var d=await api("/avis/rattrapage",{jours:30});alert(d.message);if(typeof loadAccueil==="function")loadAccueil()}catch(e){alert(e.message)}},
+  dmClos:async function(b){try{await api("/demandes-site/statut",{id:+b.dataset.id,statut:"clos"});DMS=null;render()}catch(e){alert(e.message)}},
+  dmDevis:async function(b){try{var x=(DMS||[]).filter(function(y){return y.id===+b.dataset.id})[0];if(!x)return;
+    CREF={};ACS=[];CRE={mode:"devis",q:"",res:null,cli:null,msg:"",busy:false,lns:[],dm:x.id};FICHE=null;TAB="enc";ATSUB="creer";
+    var found=null,qs=[x.email,x.telephone].filter(function(z){return z});
+    for(var i=0;i<qs.length&&!found;i++){var r=await api("/search?q="+encodeURIComponent(qs[i]));if(r&&r.length)found=r[0]}
+    if(found){CRE.cli=found;try{var c0=await api("/customer?id="+found.id);CRE.cli.trottinettes=c0.trottinettes||[]}catch(e2){}}
+    else{var pts=String(x.nom||"").trim().split(" ");CREF["cn-pn"]=pts.length>1?pts[0]:"";CREF["cn-nm"]=pts.length>1?pts.slice(1).join(" "):(pts[0]||"");CREF["cn-tel"]=x.telephone||"";CREF["cn-em"]=x.email||""}
+    CREF["cr-p"]=String(x.message||"").slice(0,300);CREF["cr-r"]="Demande du site";
+    render()}catch(e){alert(e.message)}},
   avisNon:async function(b){try{var d=await api("/reparations/avis",{repairId:Number(b.dataset.id),choix:"refuse"});alert(d.message);await refresh()}catch(e){alert(e.message)}},
   vue:function(b){SVF=null;VUE=b.dataset.vue;viewSave();loadEnc()},
   ouvrirFiche:function(b){ouvrirFiche(Number(b.dataset.id))},
