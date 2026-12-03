@@ -168,6 +168,20 @@ function cloTotaux(t){
   h+="</table><div class='muted'>"+t.nbVentes+" vente(s) · "+t.nbAcomptes+" acompte(s)</div><div class='muted'>Acomptes encaissés "+eur(t.acomptesCents||0)+" · Factures (règlements de ventes) "+eur(t.caCents)+" · <b>CA encaissé "+eur((t.acomptesCents||0)+t.caCents)+"</b></div>";
   if((t.trottinettes||[]).length){h+="<div class='step' style='margin-top:8px'>🛴 Trottinettes vendues (n° de série)</div>"+t.trottinettes.map(function(x){return"<div class='muted'>"+esc(x.serie)+" · "+esc(x.libelle)+(x.client?" · "+esc(x.client):"")+(x.facture?" · "+esc(x.facture):"")+"</div>"}).join("")}
   return h}
+// Contrôle carte / virement avant fermeture : les coches restent sur ce poste, par session de caisse.
+function ptgLire(id){try{return JSON.parse(localStorage.getItem("ptg-"+id)||"{}")}catch(e){return{}}}
+function ptgDe(t,m){return(t&&t.pointage||[]).filter(function(x){return x.moyen===m})}
+function ptgResume(t,m){var L=ptgDe(t,m),p=L.filter(function(x){return!x.remb}),r=L.length-p.length;return p.length+" paiement(s)"+(r?" + "+r+" remboursement(s)":"")}
+function ptgReste(){var d=CLO.d;if(!d||!d.ouverte)return 0;var k=ptgLire(d.ouverte.id);return(d.live.pointage||[]).filter(function(x){return!k[x.cle]}).length}
+function ptgBloc(d){
+  var k=ptgLire(d.ouverte.id),h="";
+  [["carte","💳 Cartes à contrôler (une par ticket TPE)"],["virement","🏦 Virements à contrôler"]].forEach(function(g){
+    var L=ptgDe(d.live,g[0]),tot=L.reduce(function(a,x){return a+(x.remb?-x.cents:x.cents)},0);
+    h+="<div class='step' style='margin-top:10px'>"+g[1]+"</div><div><b>"+ptgResume(d.live,g[0])+"</b> · total "+eur(tot)+"</div>";
+    L.forEach(function(x,i){h+="<div class='dl'><button class='"+(k[x.cle]?"":"sec")+"' data-act='ptg' data-k='"+x.cle+"'>"+(k[x.cle]?"✅ Vérifié":"☐ À vérifier")+"</button> <span>"+(i+1)+". <b>"+eur(x.remb?-x.cents:x.cents)+"</b> · "+esc(new Date(x.le).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}))+" · "+esc(x.ref)+(x.client?" · "+esc(x.client):"")+"</span></div>"})});
+  return h+"<div class='muted'>Reste à vérifier : <b id='ptg-reste'>"+ptgReste()+"</b></div>"}
+ACTS.ptg=function(b){var id=CLO.d.ouverte.id,k=ptgLire(id),c=b.dataset.k;if(k[c])delete k[c];else k[c]=1;try{localStorage.setItem("ptg-"+id,JSON.stringify(k))}catch(e){}
+  b.className=k[c]?"":"sec";b.textContent=k[c]?"✅ Vérifié":"☐ À vérifier";var r=document.getElementById("ptg-reste");if(r)r.textContent=ptgReste()};
 var CNT=[[50000,"Billet 500 €"],[20000,"Billet 200 €"],[10000,"Billet 100 €"],[5000,"Billet 50 €"],[2000,"Billet 20 €"],[1000,"Billet 10 €"],[500,"Billet 5 €"],[200,"Pièce 2 €"],[100,"Pièce 1 €"],[50,"Pièce 50 c"],[20,"Pièce 20 c"],[10,"Pièce 10 c"],[5,"Pièce 5 c"],[2,"Pièce 2 c"],[1,"Pièce 1 c"]];
 function cntHtml(cible){
   return"<details open class='card' style='margin:8px 0'><summary style='cursor:pointer;font-weight:700'>🧮 Compter par billets et pièces</summary><div class='muted'>Tape le nombre de chaque billet ou pièce : le total se met tout seul dans le montant.</div>"
@@ -212,7 +226,7 @@ function cloHtml(){
   if(d.ouverte){
     var o=d.ouverte,att=o.fondCents+d.live.especesNettes;
     if(o.perimee)h+="<div class='card' style='border:2px solid #b00'><b style='color:#b00'>La caisse du "+esc(o.jour.split("-").reverse().join("/"))+" n est pas fermée.</b><div class='muted'>Compte le tiroir et ferme-la : impossible d ouvrir la caisse du jour ou d encaisser tant que ce n est pas fait.</div></div>";
-    h+="<div><span class='tag ok'>Caisse ouverte</span> depuis "+esc(cloHeure(o.ouverteLe))+" par "+esc(o.ouvertPar)+" · tiroir à l ouverture "+eur(o.fondCents)+"</div>"+cloTotaux(d.live)
+    h+="<div><span class='tag ok'>Caisse ouverte</span> depuis "+esc(cloHeure(o.ouverteLe))+" par "+esc(o.ouvertPar)+" · tiroir à l ouverture "+eur(o.fondCents)+"</div>"+cloTotaux(d.live)+ptgBloc(d)
       +mvForm()
       +"<div class='muted'>Espèces attendues dans le tiroir : <b id='clo-att'>"+eur(att)+"</b></div>"
       +"<div class='dl'><label class='muted'>Espèces comptées (€)</label><input id='clo-compte' placeholder='Compte le tiroir'></div>"+cntHtml("clo-compte")
@@ -261,13 +275,15 @@ ACTS.cloOuvrir=function(){
 ACTS.cloFermer=function(){
   var cp=document.getElementById("clo-compte");if(!cp||!cp.value.trim()){CLO.msg="Saisis les espèces comptées.";render();return}
   var att=CLO.d.ouverte.fondCents+CLO.d.live.especesNettes,cpt=Math.round((Number(cp.value.split(",").join("."))||0)*100);
-  if(!confirm("Fermer la caisse ? Attendu "+eur(att)+", compté "+eur(cpt)+", écart "+eur(cpt-att)+"."))return;
+  var reste=ptgReste();
+  if(!confirm("Fermer la caisse ? Attendu "+eur(att)+", compté "+eur(cpt)+", écart "+eur(cpt-att)+". Cartes : "+ptgResume(CLO.d.live,"carte")+" · Virements : "+ptgResume(CLO.d.live,"virement")+(reste?". ⚠ "+reste+" ligne(s) pas encore vérifiée(s).":"")))return;
   var n=document.getElementById("clo-note");
   api("/caisse/fermer",{compte:cp.value,note:n?n.value:""}).then(function(){CLO.msg="Caisse fermée. Ticket Z enregistré.";return cloCharge()}).then(function(){cloHistCharge();var z=CLO.d&&CLO.d.dernier;if(z)cloImprimeZ(z)}).catch(function(e){CLO.msg=e.message;render()})};
 function cloImprimeZ(z){
   var t=z.totaux||{encaisse:{carte:0,especes:0,virement:0,en_ligne:0},rembourse:{},nbVentes:0,caCents:0},e=t.encaisse;
   var h="<div class='rc'><b>TICKET Z - CLÔTURE DE CAISSE</b><br>TURN SOCIETY · "+esc(z.magasin)+"<br>Ouverte "+esc(cloHeure(z.ouverteLe))+"<br>Fermée "+esc(cloHeure(z.fermeeLe))+"</div><hr>"
     +"<div class='rl'><span>Carte</span><span>"+eur(e.carte)+"</span></div><div class='rl'><span>Espèces</span><span>"+eur(e.especes)+"</span></div><div class='rl'><span>Virement</span><span>"+eur(e.virement)+"</span></div>"+(e.bon_achat?"<div class='rl'><span>Bon d achat</span><span>"+eur(e.bon_achat)+"</span></div>":"")+"<div class='rl'><span>En ligne</span><span>"+eur(e.en_ligne)+"</span></div>";
+  if(t.pointage)h+="<div class='rl'><span>Nb cartes</span><span>"+ptgResume(t,"carte")+"</span></div><div class='rl'><span>Nb virements</span><span>"+ptgResume(t,"virement")+"</span></div>";
   Object.keys(t.rembourse||{}).forEach(function(k){h+="<div class='rl'><span>Remboursé "+esc(k)+"</span><span>-"+eur(t.rembourse[k])+"</span></div>"});
   h+="<hr><div class='rl'><span>Ventes</span><span>"+t.nbVentes+"</span></div><div class='rl'><span>Acomptes</span><span>"+eur(t.acomptesCents||0)+"</span></div><div class='rl'><span>Factures</span><span>"+eur(t.caCents)+"</span></div><div class='rl'><span><b>CA encaissé</b></span><span><b>"+eur((t.acomptesCents||0)+t.caCents)+"</b></span></div><hr>"
   if((t.trottinettes||[]).length){h+="<div class='rc'><b>TROTTINETTES VENDUES</b></div>"+t.trottinettes.map(function(x){return"<div style='font-size:12px'>"+esc(x.serie)+" - "+esc(x.libelle)+(x.client?" - "+esc(x.client):"")+(x.facture?" - "+esc(x.facture):"")+"</div>"}).join("")+"<hr>"}

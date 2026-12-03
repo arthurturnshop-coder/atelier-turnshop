@@ -42,7 +42,17 @@ async function calcul(m: string, de: Date | string, a: Date | string | null) {
   const tr = (await sql`SELECT v.numero_facture, vl.libelle, vl.series, trim(cl.prenom || ' ' || cl.nom) AS client FROM vente_lignes vl JOIN ventes v ON v.id = vl.vente_id LEFT JOIN clients cl ON cl.id = v.client_id
     WHERE v.magasin = ${m} AND v.cree_le >= ${de} AND v.cree_le <= ${fin} AND jsonb_array_length(vl.series) > 0 ORDER BY v.id`) as any[];
   const trottinettes = tr.flatMap((r: any) => (r.series as string[]).map((serie) => ({ facture: r.numero_facture ?? "", libelle: r.libelle, serie, client: r.client ?? "" })));
-  return { trottinettes, encaisse: par, rembourse: rem, nbVentes: nb.n, nbAcomptes: ac.n, acomptesCents: ac.total, caCents: nb.total, especesNettes: par.especes - (rem.especes ?? 0) + entrees - sorties, entreesCash: entrees, sortiesCash: sorties, mouvements };
+  // Contrôle de clôture : chaque paiement et remboursement carte / virement, un par un, à rapprocher des tickets.
+  const pointage = (await sql`SELECT * FROM (
+      SELECT p.moyen, p.montant_cents AS cents, v.cree_le AS le, COALESCE(v.numero_facture, 'Ticket n° ' || v.id) AS ref, COALESCE(trim(cl.prenom || ' ' || cl.nom), '') AS client, COALESCE(v.vendeur, '') AS par, false AS remb, 'p' || p.id AS cle
+      FROM vente_paiements p JOIN ventes v ON v.id = p.vente_id LEFT JOIN clients cl ON cl.id = v.client_id
+      WHERE p.moyen IN ('carte', 'virement') AND v.magasin = ${m} AND v.cree_le >= ${de} AND v.cree_le <= ${fin}
+      UNION ALL
+      SELECT rb.moyen, rb.montant_cents, rb.cree_le, 'Remboursement', COALESCE(trim(cl.prenom || ' ' || cl.nom), ''), '', true, 'r' || rb.id
+      FROM remboursements rb LEFT JOIN reparations r ON r.id = rb.reparation_id LEFT JOIN clients cl ON cl.id = COALESCE(rb.client_id, r.client_id)
+      WHERE rb.moyen IN ('carte', 'virement') AND COALESCE(rb.magasin, r.magasin) = ${m} AND rb.cree_le >= ${de} AND rb.cree_le <= ${fin}
+    ) x ORDER BY le`) as any[];
+  return { pointage, trottinettes, encaisse: par, rembourse: rem, nbVentes: nb.n, nbAcomptes: ac.n, acomptesCents: ac.total, caCents: nb.total, especesNettes: par.especes - (rem.especes ?? 0) + entrees - sorties, entreesCash: entrees, sortiesCash: sorties, mouvements };
 }
 
 const vue = (s: any) => s && ({
@@ -179,6 +189,11 @@ app.post("/api/caisse/ajouter-vente", async (c) => {
   for (const p of pay) { t.encaisse[p.moyen] = (t.encaisse[p.moyen] ?? 0) + p.n; if (p.moyen === "especes") esp += p.n; }
   if (v.type === "acompte") { t.nbAcomptes = (t.nbAcomptes ?? 0) + 1; t.acomptesCents = (t.acomptesCents ?? 0) + v.total_cents; } else { t.nbVentes += 1; t.caCents += v.total_cents; }
   t.especesNettes = (t.especesNettes ?? 0) + esp;
+  if (t.pointage) {
+    const lignes = (await sql`SELECT id, moyen, montant_cents FROM vente_paiements WHERE vente_id = ${v.id} AND moyen IN ('carte', 'virement') ORDER BY id`) as any[];
+    const [{ cree_le }] = (await sql`SELECT cree_le FROM ventes WHERE id = ${v.id}`) as any[];
+    for (const l of lignes) t.pointage.push({ moyen: l.moyen, cents: l.montant_cents, le: cree_le, ref: v.numero_facture ?? `Ticket n° ${v.id}`, client: "", par: "", remb: false, cle: "p" + l.id });
+  }
   const attendu = (s.especes_attendues_cents ?? 0) + esp;
   const [{ le }] = (await sql`SELECT now() AS le`) as any[];
   ajouts.push({ venteId: v.id, numero: v.numero_facture ?? `Ticket n° ${v.id}`, totalCents: v.total_cents, especesCents: esp, ajouteLe: le });
