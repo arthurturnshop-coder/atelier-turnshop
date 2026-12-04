@@ -120,7 +120,7 @@ app.post("/api/reparations/rembourser", async (c) => {
       if (pris > 0) { await sql`UPDATE ventes SET utilise_cents = utilise_cents + ${pris} WHERE id = ${l.id}`; aRetirer -= pris; }
     }
   }
-  await sql`INSERT INTO remboursements (reparation_id, client_id, montant_cents, moyen, motif, par, gift_card_id, gift_card_fin, magasin) VALUES (${repId}, ${r.client_id}, ${cents}, ${moyen}, ${"Acompte " + pcn(repId)}, ${u.prenom}, ${gc?.id ?? null}, ${gc?.fin ?? null}, ${u.magasin ?? r.magasin ?? "Amiens"})`;
+  await sql`INSERT INTO remboursements (reparation_id, client_id, montant_cents, moyen, motif, par, gift_card_id, gift_card_fin, magasin) VALUES (${repId}, ${r.client_id}, ${cents}, ${moyen}, ${"Acompte " + pcn(repId)}, ${u.prenom}, ${gc?.id ?? null}, ${gc?.fin ?? null}, ${(u as any).magasin ?? (r as any).magasin ?? "Amiens"})`;
   if (moyen === "bon") await sql`INSERT INTO bons_achat (client_id, montant_cents, motif) VALUES (${r.client_id}, ${cents}, ${"Remboursement acompte " + pcn(repId)})`;
   const nom: Record<string, string> = { carte: "par carte", especes: "en espèces", virement: "par virement", bon: "en bon d'achat", carte_cadeau: "en carte cadeau Shopify" + (gc ? " (…" + gc.fin + ")" : "") };
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${repId}, 'caisse', ${`Acompte remboursé ${nom[moyen]} : ${(cents / 100).toFixed(2)} €${signature(c)}`})`;
