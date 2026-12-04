@@ -25,12 +25,12 @@ await sql`CREATE TABLE IF NOT EXISTS mouvements_cash (id SERIAL PRIMARY KEY, mag
 async function calcul(m: string, de: Date | string, a: Date | string | null) {
   const fin = a ?? new Date();
   const pay = (await sql`SELECT p.moyen, sum(p.montant_cents)::int AS n FROM vente_paiements p JOIN ventes v ON v.id = p.vente_id
-    WHERE v.magasin = ${m} AND v.cree_le >= ${de} AND v.cree_le <= ${fin} GROUP BY p.moyen`) as any[];
+    WHERE COALESCE(v.magasin, 'Amiens') = ${m} AND v.cree_le >= ${de} AND v.cree_le <= ${fin} GROUP BY p.moyen`) as any[];
   const [nb] = (await sql`SELECT count(*)::int AS n, COALESCE(sum(total_cents), 0)::int AS total FROM ventes
-    WHERE magasin = ${m} AND COALESCE(type, '') <> 'acompte' AND cree_le >= ${de} AND cree_le <= ${fin}`) as any[];
-  const [ac] = (await sql`SELECT count(*)::int AS n, COALESCE(sum(total_cents), 0)::int AS total FROM ventes WHERE magasin = ${m} AND type = 'acompte' AND cree_le >= ${de} AND cree_le <= ${fin}`) as any[];
+    WHERE COALESCE(magasin, 'Amiens') = ${m} AND COALESCE(type, '') <> 'acompte' AND cree_le >= ${de} AND cree_le <= ${fin}`) as any[];
+  const [ac] = (await sql`SELECT count(*)::int AS n, COALESCE(sum(total_cents), 0)::int AS total FROM ventes WHERE COALESCE(magasin, 'Amiens') = ${m} AND type = 'acompte' AND cree_le >= ${de} AND cree_le <= ${fin}`) as any[];
   const remb = (await sql`SELECT rb.moyen, sum(rb.montant_cents)::int AS n FROM remboursements rb LEFT JOIN reparations r ON r.id = rb.reparation_id
-    WHERE COALESCE(rb.magasin, r.magasin) = ${m} AND rb.cree_le >= ${de} AND rb.cree_le <= ${fin} GROUP BY rb.moyen`) as any[];
+    WHERE COALESCE(rb.magasin, r.magasin, 'Amiens') = ${m} AND rb.cree_le >= ${de} AND rb.cree_le <= ${fin} GROUP BY rb.moyen`) as any[];
   const mv = (await sql`SELECT sens, montant_cents, motif, par, cree_le FROM mouvements_cash WHERE magasin = ${m} AND cree_le >= ${de} AND cree_le <= ${fin} ORDER BY id`) as any[];
   const entrees = mv.filter((x) => x.sens === "entree").reduce((a, x) => a + x.montant_cents, 0);
   const sorties = mv.filter((x) => x.sens === "sortie").reduce((a, x) => a + x.montant_cents, 0);
@@ -40,17 +40,17 @@ async function calcul(m: string, de: Date | string, a: Date | string | null) {
   const rem: Record<string, number> = {};
   for (const r of remb) rem[r.moyen] = r.n;
   const tr = (await sql`SELECT v.numero_facture, vl.libelle, vl.series, trim(cl.prenom || ' ' || cl.nom) AS client FROM vente_lignes vl JOIN ventes v ON v.id = vl.vente_id LEFT JOIN clients cl ON cl.id = v.client_id
-    WHERE v.magasin = ${m} AND v.cree_le >= ${de} AND v.cree_le <= ${fin} AND jsonb_array_length(vl.series) > 0 ORDER BY v.id`) as any[];
+    WHERE COALESCE(v.magasin, 'Amiens') = ${m} AND v.cree_le >= ${de} AND v.cree_le <= ${fin} AND jsonb_array_length(vl.series) > 0 ORDER BY v.id`) as any[];
   const trottinettes = tr.flatMap((r: any) => (r.series as string[]).map((serie) => ({ facture: r.numero_facture ?? "", libelle: r.libelle, serie, client: r.client ?? "" })));
   // Contrôle de clôture : chaque paiement et remboursement carte / virement, un par un, à rapprocher des tickets.
   const pointage = (await sql`SELECT * FROM (
       SELECT p.moyen, p.montant_cents AS cents, v.cree_le AS le, COALESCE(v.numero_facture, 'Ticket n° ' || v.id) AS ref, COALESCE(trim(cl.prenom || ' ' || cl.nom), '') AS client, COALESCE(v.vendeur, '') AS par, false AS remb, 'p' || p.id AS cle
       FROM vente_paiements p JOIN ventes v ON v.id = p.vente_id LEFT JOIN clients cl ON cl.id = v.client_id
-      WHERE p.moyen IN ('carte', 'virement') AND v.magasin = ${m} AND v.cree_le >= ${de} AND v.cree_le <= ${fin}
+      WHERE p.moyen IN ('carte', 'virement') AND COALESCE(v.magasin, 'Amiens') = ${m} AND v.cree_le >= ${de} AND v.cree_le <= ${fin}
       UNION ALL
       SELECT rb.moyen, rb.montant_cents, rb.cree_le, 'Remboursement', COALESCE(trim(cl.prenom || ' ' || cl.nom), ''), '', true, 'r' || rb.id
       FROM remboursements rb LEFT JOIN reparations r ON r.id = rb.reparation_id LEFT JOIN clients cl ON cl.id = COALESCE(rb.client_id, r.client_id)
-      WHERE rb.moyen IN ('carte', 'virement') AND COALESCE(rb.magasin, r.magasin) = ${m} AND rb.cree_le >= ${de} AND rb.cree_le <= ${fin}
+      WHERE rb.moyen IN ('carte', 'virement') AND COALESCE(rb.magasin, r.magasin, 'Amiens') = ${m} AND rb.cree_le >= ${de} AND rb.cree_le <= ${fin}
     ) x ORDER BY le`) as any[];
   return { pointage, trottinettes, encaisse: par, rembourse: rem, nbVentes: nb.n, nbAcomptes: ac.n, acomptesCents: ac.total, caCents: nb.total, especesNettes: par.especes - (rem.especes ?? 0) + entrees - sorties, entreesCash: entrees, sortiesCash: sorties, mouvements };
 }
@@ -135,9 +135,9 @@ app.get("/api/caisse/cloture-historique", async (c) => {
   else if (q === "mois-1") { [{ du, au }] = (await sql`SELECT (date_trunc('month', ${auj}::date) - interval '1 month')::date::text AS du, (date_trunc('month', ${auj}::date) - interval '1 day')::date::text AS au`) as any[]; }
   else { [{ du, au }] = (await sql`SELECT (${auj}::date - 30)::text AS du, ${auj}::date::text AS au`) as any[]; }
   const pay = (await sql`SELECT (v.cree_le AT TIME ZONE 'Europe/Paris')::date::text AS j, p.moyen, sum(p.montant_cents)::int AS n FROM vente_paiements p JOIN ventes v ON v.id = p.vente_id
-    WHERE v.magasin = ${m} AND (v.cree_le AT TIME ZONE 'Europe/Paris')::date BETWEEN ${du}::date AND ${au}::date GROUP BY 1, 2`) as any[];
+    WHERE COALESCE(v.magasin, 'Amiens') = ${m} AND (v.cree_le AT TIME ZONE 'Europe/Paris')::date BETWEEN ${du}::date AND ${au}::date GROUP BY 1, 2`) as any[];
   const remb = (await sql`SELECT (rb.cree_le AT TIME ZONE 'Europe/Paris')::date::text AS j, sum(rb.montant_cents)::int AS n FROM remboursements rb LEFT JOIN reparations r ON r.id = rb.reparation_id
-    WHERE COALESCE(rb.magasin, r.magasin) = ${m} AND (rb.cree_le AT TIME ZONE 'Europe/Paris')::date BETWEEN ${du}::date AND ${au}::date GROUP BY 1`) as any[];
+    WHERE COALESCE(rb.magasin, r.magasin, 'Amiens') = ${m} AND (rb.cree_le AT TIME ZONE 'Europe/Paris')::date BETWEEN ${du}::date AND ${au}::date GROUP BY 1`) as any[];
   const sess = (await sql`SELECT * FROM caisse_sessions WHERE magasin = ${m} AND jour BETWEEN ${du}::date AND ${au}::date ORDER BY id DESC`) as any[];
   const jours: Record<string, any> = {};
   const J = (j: string) => (jours[j] ??= { jour: j, carte: 0, especes: 0, virement: 0, en_ligne: 0, rembourse: 0 });
