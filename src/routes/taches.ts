@@ -13,6 +13,8 @@ await sql`ALTER TABLE taches ADD COLUMN IF NOT EXISTS retour_site_id INT`;
 // Tâches privées : visibles uniquement par la personne dont c'est le prénom (NULL = tâche partagée).
 await sql`ALTER TABLE taches ADD COLUMN IF NOT EXISTS prive_pour TEXT`;
 await sql`ALTER TABLE taches_rec ADD COLUMN IF NOT EXISTS prive_pour TEXT`;
+// Tâche privée demandée par Arthur le 04/12/2026 (ajoutée une seule fois).
+await sql`INSERT INTO taches (texte, priorite, cree_par, prive_pour) SELECT 'Changer la clé API Ewheel', true, 'Arthur', 'Arthur' WHERE NOT EXISTS (SELECT 1 FROM taches WHERE texte = 'Changer la clé API Ewheel' AND prive_pour = 'Arthur')`;
 const moi = (c: any) => String(c.get("user")?.prenom ?? "");
 async function exigeProprio(table: "taches" | "taches_rec", id: number, c: any) {
   const [r] = (table === "taches" ? await sql`SELECT prive_pour FROM taches WHERE id = ${id}` : await sql`SELECT prive_pour FROM taches_rec WHERE id = ${id}`) as any[];
