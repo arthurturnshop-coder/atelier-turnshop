@@ -131,11 +131,40 @@ function vParam(){
   S.corb="<div class='card'><div class='step'>Prises en charge supprimées (60 derniers jours)</div>"+(CORB?(CORB.length?CORB.map(function(r){return"<div class='dl' style='align-items:center;margin-top:6px'><div class='lb'><b>"+esc(r.numero)+"</b> · "+esc(r.client)+" · "+esc(r.trottinette)+"<div class='muted'>"+esc(r.panne||"")+" · supprimée le "+esc(dateLongue(r.supprimeLe))+"</div></div><button data-act='corbRest' data-id='"+r.id+"'>Restaurer</button></div>"}).join(""):"<div class='muted'>Aucune prise en charge supprimée.</div>"):"<div class='muted'>Chargement…</div>")+"</div>";
   S.defi=defiParam();
   S.mdp=mdpParam();
-  var SEC=[['sauv','Sauvegarde','Télécharger la base, sauvegarde automatique chaque nuit par email'],['corb','Corbeille','Récupérer une prise en charge supprimée'],['defi','Défi du mois','Meilleur réparateur et meilleur vendeur, cadeau'],['mdp','Mot de passe','Changer mon mot de passe, réinitialiser un membre'],['fourn','Fournisseurs','Ajouter un fournisseur de commandes (eWheel...)'],['maitres','Produit maître','Un nom pour plusieurs produits, affiché sur le devis'],['listes','Pannes et états','Boutons de pannes et liste des états à la création'],['garantie','Garanties fournisseur','Délai de relance dans la to-do'],['fid','Carte de fidélité et cadeaux','Règle des points, cadeaux et offres'],['brevo','Emails et rappels automatiques','Avis Google, rappel de RDV, pièce arrivée (Brevo)'],['todo','To-do récurrente','Tâches qui reviennent toutes seules'],['modeles','Modèles de trottinettes et pièces','Pneus et pièces compatibles par modèle'],['presta','Prestations et remises','Tarifs du devis et remise plusieurs prestations'],['shopify','Connexion Shopify','Test de connexion, commandes Shopify à la facturation'],['ticket','Ticket de caisse','En-tête et liens des avis Google'],['compta','Comptabilité et export','Comptes, analytique, journal des ventes (CSV)']];
+  S.ups=upsParam();
+  var SEC=[['sauv','Sauvegarde','Télécharger la base, sauvegarde automatique chaque nuit par email'],['corb','Corbeille','Récupérer une prise en charge supprimée'],['defi','Défi du mois','Meilleur réparateur et meilleur vendeur, cadeau'],['mdp','Mot de passe','Changer mon mot de passe, réinitialiser un membre'],['fourn','Fournisseurs','Ajouter un fournisseur de commandes (eWheel...)'],['maitres','Produit maître','Un nom pour plusieurs produits, affiché sur le devis'],['listes','Pannes et états','Boutons de pannes et liste des états à la création'],['garantie','Garanties fournisseur','Délai de relance dans la to-do'],['fid','Carte de fidélité et cadeaux','Règle des points, cadeaux et offres'],['brevo','Emails et rappels automatiques','Avis Google, rappel de RDV, pièce arrivée (Brevo)'],['todo','To-do récurrente','Tâches qui reviennent toutes seules'],['modeles','Modèles de trottinettes et pièces','Pneus et pièces compatibles par modèle'],['presta','Prestations et remises','Tarifs du devis et remise plusieurs prestations'],['ups','Upsells','Proposer un complément quand une prestation ou un produit est sur le devis'],['shopify','Connexion Shopify','Test de connexion, commandes Shopify à la facturation'],['ticket','Ticket de caisse','En-tête et liens des avis Google'],['compta','Comptabilité et export','Comptes, analytique, journal des ventes (CSV)']];
   if(!PSEC){
-    var POLES=[["Sécurité",["sauv","corb"]],["Atelier",["presta","modeles","listes","garantie"]],["Caisse et clients",["ticket","fid","compta"]],["Stock et catalogue",["fourn","maitres","shopify"]],["Automatisations",["brevo","todo"]],["Équipe",["defi","mdp"]]],hp="";
+    var POLES=[["Sécurité",["sauv","corb"]],["Atelier",["presta","ups","modeles","listes","garantie"]],["Caisse et clients",["ticket","fid","compta"]],["Stock et catalogue",["fourn","maitres","shopify"]],["Automatisations",["brevo","todo"]],["Équipe",["defi","mdp"]]],hp="";
     POLES.forEach(function(P){hp+="<div class='card'><div class='step'>"+P[0]+"</div>"+P[1].map(function(k){var x=SEC.filter(function(y){return y[0]===k})[0];return x?"<button class='sec hrow' data-act='parSec' data-s='"+x[0]+"'><b>"+x[1]+"</b><br><span class='muted'>"+x[2]+"</span></button>":""}).join("")+"</div>"});
     app.innerHTML=hp;return}
   var cur=SEC.filter(function(x){return x[0]===PSEC})[0];
   app.innerHTML="<button class='sec' data-act='parBack' style='max-width:260px'>← Paramètres</button><div class='step' style='margin:10px 0'>"+(cur?cur[1]:"")+"</div>"+(S[PSEC]||"<div class='card'>Chargement…</div>")}
+
+var UPS=null,UPSBUSY=false,UPSNO={},UPSMSG="";
+function upsLoad(){if(UPS===null&&!UPSBUSY){UPSBUSY=true;api("/upsells").then(function(d){UPS=d.upsells;UPSBUSY=false;render()}).catch(function(){UPS=[];UPSBUSY=false;render()})}}
+function upsMatch(f){
+  if(!UPS||!f||!f.devis)return[];
+  var L=f.devis.lignes||[],noms=L.map(function(l){return(l.libelle||"").toLowerCase()});
+  return UPS.filter(function(u){
+    if(!u.actif||UPSNO[f.id+"-"+u.id])return false;
+    if(noms.indexOf((u.nom||"").toLowerCase())>=0)return false;
+    if(u.sourceType==="prestation"){var sn=(u.sourceNom||"").toLowerCase();return !!sn&&L.some(function(l){return l.type==="main_oeuvre"&&(l.libelle||"").toLowerCase()===sn})}
+    var k=(u.motcle||"").toLowerCase();
+    return !!k&&L.some(function(l){return((l.libelle||"")+" "+(l.sku||"")).toLowerCase().indexOf(k)>=0})})}
+function upsFicheHtml(f){
+  upsLoad();
+  var m=upsMatch(f);if(!m.length)return"";
+  return"<div class='card' style='background:#e8f5ec;border:1px solid #1f8f4e;margin:10px 0'><div class='step'>💡 À proposer au client</div>"+m.map(function(u){return"<div class='avrow'><div><b>"+esc(u.nom)+"</b> · "+eur(u.prixCents)+(u.message?"<div class='muted'>"+esc(u.message)+"</div>":"")+"</div><div class='actions'><button data-act='upsAdd' data-id='"+u.id+"'>+ Ajouter au devis</button><button class='sec' data-act='upsNon' data-id='"+u.id+"'>Non merci</button></div></div>"}).join("")+"</div>"}
+function upsParam(){
+  upsLoad();prestaLoad();
+  var h="<div class='card'><div class='step'>Upsells</div><div class='muted'>Quand la prestation (ou le produit) est sur un devis, l'atelier voit « À proposer au client » avec un bouton pour l'ajouter. Exemple : pneu plein sur le devis, proposer « Valve tubeless » à 3,90 €.</div>";
+  if(!UPS)return h+"<div class='muted'>Chargement…</div></div>";
+  if(!UPS.length)h+="<div class='muted' style='margin:8px 0'>Aucun upsell.</div>";
+  UPS.forEach(function(u){h+="<div class='avrow'><div><b>"+esc(u.sourceType==="prestation"?"Prestation : "+u.sourceNom:"Produit contenant : "+u.motcle)+"</b> → "+esc(u.nom)+" · "+eur(u.prixCents)+" <span class='tag'>"+(u.type==="piece"?"pièce":"main-d'œuvre")+"</span>"+(u.actif?"":" <span class='tag'>désactivé</span>")+(u.message?"<div class='muted'>"+esc(u.message)+"</div>":"")+"</div><div class='actions'><button class='sec' data-act='upsEtat' data-id='"+u.id+"' data-v='"+(u.actif?"0":"1")+"'>"+(u.actif?"Désactiver":"Activer")+"</button><button class='danger' data-act='upsSuppr' data-id='"+u.id+"'>Supprimer</button></div></div>"});
+  var pr=(PRESTA&&PRESTA.prestations)||[];
+  h+="<div class='step' style='margin-top:10px'>Nouvel upsell</div><div class='muted'>1. Déclencheur : une prestation du devis</div><select id='ups-pid'><option value=''>— aucune (j'utilise un produit ci-dessous) —</option>"+pr.filter(function(x){return x.actif}).map(function(x){return"<option value='"+x.id+"'>"+esc(x.nom)+"</option>"}).join("")+"</select>"
+    +"<div class='muted'>ou un produit : mot du nom ou SKU (ex : pneu plein, EWM716)</div><input id='ups-kw' placeholder='Mot du produit ou SKU'>"
+    +"<div class='muted'>2. Ce qu'on propose</div><input id='ups-nom' placeholder='Ex : Valve tubeless'><input id='ups-prix' placeholder='Prix TTC € (ex : 3,90)'><select id='ups-type'><option value='piece'>Pièce</option><option value='main_oeuvre'>Main-d&#39;œuvre</option></select>"
+    +"<input id='ups-msg' placeholder='Argument pour le client (facultatif)'><button data-act='upsSave'>Ajouter</button><div class='muted'>"+esc(UPSMSG)+"</div></div>";
+  return h}
 `;

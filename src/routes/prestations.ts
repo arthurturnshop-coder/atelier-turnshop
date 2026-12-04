@@ -231,3 +231,42 @@ app.post("/api/reglages/multi", async (c) => {
   }
   return c.json({ message: "Remise enregistrée." });
 });
+
+// Upsells : quand une prestation (ou un produit contenant un mot / un SKU) est sur le devis, l'atelier propose un complément.
+await sql`CREATE TABLE IF NOT EXISTS upsells (id SERIAL PRIMARY KEY, prestation_id INT REFERENCES prestations(id) ON DELETE CASCADE, motcle TEXT NOT NULL DEFAULT '', nom TEXT NOT NULL, prix_cents INT NOT NULL DEFAULT 0, type TEXT NOT NULL DEFAULT 'piece', message TEXT NOT NULL DEFAULT '', actif BOOLEAN NOT NULL DEFAULT true, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
+
+app.get("/api/upsells", async (c) => {
+  const rows = (await sql`SELECT u.id, u.prestation_id, p.nom AS prestation_nom, u.motcle, u.nom, u.prix_cents, u.type, u.message, u.actif FROM upsells u LEFT JOIN prestations p ON p.id = u.prestation_id ORDER BY u.id`) as any[];
+  return c.json({ upsells: rows.map((r) => ({ id: r.id, sourceType: r.prestation_id ? "prestation" : "produit", sourceNom: r.prestation_nom ?? "", motcle: r.motcle, nom: r.nom, prixCents: r.prix_cents, type: r.type, message: r.message, actif: r.actif })) });
+});
+
+app.post("/api/upsells", async (c) => {
+  exigeAdmin(c);
+  const b = await c.req.json().catch(() => ({}));
+  const nom = clean(b.nom, 120), motcle = clean(b.motcle, 80), message = clean(b.message, 200);
+  const pid = Number(b.prestationId) || 0;
+  if (!nom) throw new AppError(400, "Donne un nom à l'upsell (ce qui sera proposé au client).");
+  if (!pid && !motcle) throw new AppError(400, "Choisis une prestation, ou écris un mot du produit (ou son SKU).");
+  if (pid && motcle) throw new AppError(400, "Une seule source : une prestation OU un mot de produit.");
+  if (pid) {
+    const [p] = (await sql`SELECT id FROM prestations WHERE id = ${pid}`) as any[];
+    if (!p) throw new AppError(404, "Prestation introuvable.");
+  }
+  const prix = Math.max(0, Math.round((Number(String(b.prix ?? "0").replace(",", ".")) || 0) * 100));
+  await sql`INSERT INTO upsells (prestation_id, motcle, nom, prix_cents, type, message) VALUES (${pid || null}, ${motcle}, ${nom}, ${prix}, ${b.type === "main_oeuvre" ? "main_oeuvre" : "piece"}, ${message})`;
+  return c.json({ message: "Upsell ajouté." });
+});
+
+app.post("/api/upsells/etat", async (c) => {
+  exigeAdmin(c);
+  const b = await c.req.json().catch(() => ({}));
+  await sql`UPDATE upsells SET actif = ${b.actif === true} WHERE id = ${Number(b.id)}`;
+  return c.json({ message: "OK" });
+});
+
+app.post("/api/upsells/supprimer", async (c) => {
+  exigeAdmin(c);
+  const b = await c.req.json().catch(() => ({}));
+  await sql`DELETE FROM upsells WHERE id = ${Number(b.id)}`;
+  return c.json({ message: "Supprimé." });
+});
