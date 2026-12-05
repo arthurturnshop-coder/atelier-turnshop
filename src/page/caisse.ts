@@ -27,7 +27,7 @@ function multiRem(brut){
     var q=mo.filter(function(l){return l.libelle.trim().toLowerCase()===p.nom.trim().toLowerCase()}).reduce(function(s,l){return s+l.quantite},0);
     if(q>=p.qteSeuil&&p.qteRemiseCents>best)best=p.qteRemiseCents});
   return Math.min(best,brut)}
-var MOY={carte:"Carte",especes:"Espèces",virement:"Virement",bon_achat:"Bon d achat",en_ligne:"En ligne"};
+var MOY={carte:"Carte",especes:"Espèces",virement:"Virement",bon_achat:"Bon d'achat",en_ligne:"En ligne"};
 function pxCents(s){return Math.round(Number(String(s).replace(",","."))*100)||0}
 function panierTotal(){return PAN.reduce(function(s,l){return s+l.quantite*pxCents(l.prix)},0)}
 function basePieces(){return PAN.filter(function(l){return l.type==="piece"&&!l.trott&&!/^Livraison à domicile/i.test(l.libelle)}).reduce(function(s,l){return s+l.quantite*pxCents(l.prix)},0)}
@@ -93,8 +93,14 @@ function recuHtml(r){
   var acd=r.acompteDeduitCents||0;ttc=r.totalCents+acd;ht=Math.round(ttc/1.2);tva=ttc-ht;
   h+="<div class='rl rt'><span>TOTAL TTC</span><span>"+eur(ttc)+"</span></div>"
     +"<div class='rl rm'><span>Total HT</span><span>"+eur(ht)+"</span></div><div class='rl rm'><span>TVA 20 %</span><span>"+eur(tva)+"</span></div><hr>";
-  if(acd)h+="<div class='rl'><span>Acompte déjà versé</span><span>-"+eur(acd)+"</span></div><div class='rl'><span>Reste payé aujourd'hui</span><span>"+eur(r.totalCents)+"</span></div>";
+  var jr=function(x){return x?new Date(x).toLocaleDateString("fr-FR"):""};
+  h+="<div class='rl rm'><b>DÉTAIL DU PAIEMENT</b><span></span></div>";
+  if(acd){var ap=r.acomptesPaiements||[];
+    if(ap.length)ap.forEach(function(p){h+="<div class='rl'><span>Acompte "+esc(p.ref||"")+" "+jr(p.le)+" · "+esc((MOY[p.moyen]||p.moyen).toLowerCase())+"</span><span>"+eur(p.cents)+"</span></div>"});
+    else h+="<div class='rl'><span>Acompte déjà versé</span><span>"+eur(acd)+"</span></div>";
+    h+="<div class='rl'><span>Total des acomptes</span><span>-"+eur(acd)+"</span></div><div class='rl'><span>Reste payé aujourd'hui</span><span>"+eur(r.totalCents)+"</span></div>"}
   r.paiements.forEach(function(p){h+="<div class='rl'><span>Payé en "+esc((MOY[p.moyen]||p.moyen).toLowerCase())+"</span><span>"+eur(p.cents)+"</span></div>"});
+  if(r.paiements.length>1)h+="<div class='rl rm'><span>"+r.paiements.length+" moyens de paiement</span><span>"+eur(r.paiements.reduce(function(s,p){return s+p.cents},0))+"</span></div>";
   if(ri.siteQrSvg||ri.avisQrAmiens||ri.avisQrRouen)h+=factureQr(ri);
   else if(t.qrSvg)h+="<hr><div class='rc'><b>Laissez-nous un avis</b><br>et recevez une récompense !</div><div class='qr'>"+t.qrSvg+"</div>";
   return h+entBas(es,"Merci de votre visite !")+"</div>"}

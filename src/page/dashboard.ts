@@ -98,12 +98,22 @@ function blocDemandes(){
   var L=(DMS||[]).filter(function(x){return x.statut==="nouvelle"});
   if(!L.length)return"";
   return"<div class='card' style='border-left-color:#1f6feb'><b>📨 Demandes du site ("+L.length+")</b>"+L.map(function(x){return"<div style='border-top:1px solid #d3dbd5;margin-top:8px;padding-top:8px'><b>"+esc(x.nom||x.email||"Sans nom")+"</b> <span class='muted'>"+esc(x.telephone||"")+" "+esc(x.email||"")+(x.boutique?" · "+esc(x.boutique):"")+" · "+esc(dateLongue(x.cree))+"</span><div style='margin:4px 0;white-space:pre-wrap'>"+esc(x.message)+"</div><div class='actions'><button data-act='dmDevis' data-id='"+x.id+"'>📝 Faire le devis</button><button class='sec' data-act='dmClos' data-id='"+x.id+"'>Clôturer</button></div></div>"}).join("")+"</div>"}
+function jourDetail(j){
+  var pm=j.parMoyen||{},rm=j.rembParMoyen||{};
+  var L=[["carte","💳 Carte"],["especes","💶 Espèces"],["virement","🏦 Virement"],["en_ligne","🌐 En ligne"]];
+  var h="<div class='chiffre'><b>"+eur(j.encaisseNetCents||0)+"</b><span>Encaissé aujourd'hui (net)</span></div>";
+  h+="<div class='card' style='flex-basis:100%;margin:6px 0'><b>Détail de l'encaissé du jour</b><table class='payh' style='margin-top:6px'>";
+  L.forEach(function(m){if(pm[m[0]]||rm[m[0]])h+="<tr><td>"+m[1]+"</td><td class='n'>"+eur(pm[m[0]]||0)+"</td>"+(rm[m[0]]?"<td class='n' style='color:#b00020'>-"+eur(rm[m[0]])+" remboursé</td>":"<td></td>")+"</tr>"});
+  h+="<tr><td><b>Total encaissé</b></td><td class='n'><b>"+eur(j.encaisseBrutCents||0)+"</b></td><td class='n'>"+(j.rembourseCents?"<b>-"+eur(j.rembourseCents)+"</b>":"")+"</td></tr></table>";
+  h+="<div class='muted' style='margin-top:6px'>dont acomptes : "+eur(j.dontAcomptesCents||0)+" ("+(j.nbAcomptes||0)+")"+(pm.bon_achat?" · payé en bon d'achat : "+eur(pm.bon_achat)+" (pas de l'argent encaissé)":"")+"</div>";
+  h+="<div class='muted'>"+(j.nbVentes||0)+" vente(s)/facture(s) · CA facturé : <b>"+eur(j.caFactureCents||0)+"</b> (acomptes déjà versés réintégrés)</div></div>";
+  return h}
 function blocChiffres(){
   if(!CHIF)return"<div class='card'><b>Chiffres du jour</b><div class='muted'>Chargement…</div></div>";
   var items=[["receptionsAujourdhui","Réceptions aujourd'hui"],["reparees","Trottinettes réparées aujourd'hui"],["enCours","Réparations en cours"],["pretesARendre","Prêtes à rendre"],["recuperees","Récupérées aujourd'hui"],["nouveauxClients","Nouveaux clients"],["avisProgrammes","Avis Google programmés"]];
   return"<div class='card'><b>Chiffres du jour</b><div class='chiffres' style='margin-top:8px'>"+items.map(function(i){
     return"<div class='chiffre'><b>"+esc(CHIF[i[0]]==null?0:CHIF[i[0]])+"</b><span>"+esc(i[1])+"</span></div>"}).join("")
-    +"<div class='chiffre'><b>"+eur(CHIF.caCaisseCents||0)+"</b><span>Encaissé en caisse aujourd'hui</span></div><div class='chiffre'><b>"+eur(CHIF.caMoisCents||0)+"</b><span>CA de "+new Date().toLocaleDateString("fr-FR",{month:"long"})+" (mois en cours)</span></div></div>"+(ROLE==="admin"?"<div class='actions' style='margin-top:8px'><button class='sec' data-act='avisRatt'>📣 Demander un avis aux clients récents qui n en ont pas reçu</button></div>":"")+"</div>"}
+    +(CHIF.jour?jourDetail(CHIF.jour):"<div class='chiffre'><b>"+eur(CHIF.caCaisseCents||0)+"</b><span>Encaissé en caisse aujourd'hui</span></div>")+"<div class='chiffre'><b>"+eur(CHIF.caMoisCents||0)+"</b><span>CA de "+new Date().toLocaleDateString("fr-FR",{month:"long"})+" (mois en cours)</span></div></div>"+(ROLE==="admin"?"<div class='actions' style='margin-top:8px'><button class='sec' data-act='avisRatt'>📣 Demander un avis aux clients récents qui n en ont pas reçu</button></div>":"")+"</div>"}
 async function loadAccueil(){
   try{CONS=await api("/consignes")}catch(e){CONS=CONS||{}}
   try{CHIF=await api("/chiffres")}catch(e){CHIF=CHIF||null}

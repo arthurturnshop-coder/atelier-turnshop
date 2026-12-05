@@ -35,6 +35,20 @@ app.get("/api/chiffres", async (c) => {
   const [avis] = await sql`SELECT count(*)::int AS n FROM reparations WHERE avis_statut = 'programme' AND supprime_le IS NULL AND (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)})`;
   const [ca] = await sql`SELECT COALESCE(sum(total_cents), 0)::int AS n FROM ventes WHERE cree_le::date = CURRENT_DATE AND (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)})`;
   const [mois] = await sql`SELECT COALESCE(sum(total_cents + acompte_deduit_cents), 0)::int AS n FROM ventes WHERE type = 'vente' AND date_trunc('month', cree_le AT TIME ZONE 'Europe/Paris') = date_trunc('month', now() AT TIME ZONE 'Europe/Paris') AND (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)})`;
+  const payJ = (await sql`SELECT p.moyen, COALESCE(v.type, 'vente') AS type, sum(p.montant_cents)::int AS n FROM vente_paiements p JOIN ventes v ON v.id = p.vente_id
+    WHERE (v.cree_le AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date AND (${magDe(c)}::text IS NULL OR v.magasin IS NULL OR v.magasin = ${magDe(c)}) GROUP BY p.moyen, COALESCE(v.type, 'vente')`) as any[];
+  const rembJ = (await sql`SELECT rb.moyen, sum(rb.montant_cents)::int AS n FROM remboursements rb LEFT JOIN reparations r ON r.id = rb.reparation_id
+    WHERE (rb.cree_le AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date AND (${magDe(c)}::text IS NULL OR COALESCE(rb.magasin, r.magasin) IS NULL OR COALESCE(rb.magasin, r.magasin) = ${magDe(c)}) GROUP BY rb.moyen`) as any[];
+  const [nbJ] = (await sql`SELECT count(*) FILTER (WHERE COALESCE(type, 'vente') = 'vente')::int AS nb, count(*) FILTER (WHERE type = 'acompte')::int AS nba,
+      COALESCE(sum(total_cents + acompte_deduit_cents) FILTER (WHERE COALESCE(type, 'vente') = 'vente'), 0)::int AS ca
+    FROM ventes WHERE (cree_le AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date AND (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)})`) as any[];
+  const parMoyen: Record<string, number> = { carte: 0, especes: 0, virement: 0, en_ligne: 0, bon_achat: 0 };
+  let dontAcomptes = 0;
+  for (const p of payJ) { parMoyen[p.moyen] = (parMoyen[p.moyen] ?? 0) + p.n; if (p.type === "acompte" && p.moyen !== "bon_achat") dontAcomptes += p.n; }
+  const rembParMoyen: Record<string, number> = {};
+  for (const r of rembJ) rembParMoyen[r.moyen] = (rembParMoyen[r.moyen] ?? 0) + r.n;
+  const encaisseBrut = parMoyen.carte + parMoyen.especes + parMoyen.virement + parMoyen.en_ligne;
+  const rembourse = (rembParMoyen.carte ?? 0) + (rembParMoyen.especes ?? 0) + (rembParMoyen.virement ?? 0);
   return c.json({
     caMoisCents: mois.n,
     receptionsAujourdhui: recues.n,
@@ -45,6 +59,7 @@ app.get("/api/chiffres", async (c) => {
     nouveauxClients: clients.n,
     avisProgrammes: avis.n,
     caCaisseCents: ca.n,
+    jour: { parMoyen, rembParMoyen, encaisseBrutCents: encaisseBrut, rembourseCents: rembourse, encaisseNetCents: encaisseBrut - rembourse, dontAcomptesCents: dontAcomptes, nbVentes: nbJ.nb, nbAcomptes: nbJ.nba, caFactureCents: nbJ.ca },
   });
 });
 

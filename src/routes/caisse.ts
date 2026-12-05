@@ -218,6 +218,7 @@ async function detailVente0(v: any) {
   const [co] = v.client_id ? ((await sql`SELECT prenom, telephone, email FROM clients WHERE id = ${v.client_id}`) as any[]) : [];
   return {
     contact: { prenom: co?.prenom ?? "", tel: co?.telephone ?? "", email: co?.email ?? "" },
+    acomptesPaiements: ((await sql`SELECT a.numero_facture, a.cree_le, p.moyen, p.montant_cents FROM vente_acomptes va JOIN ventes a ON a.id = va.acompte_id JOIN vente_paiements p ON p.vente_id = a.id WHERE va.vente_id = ${v.id} ORDER BY a.id, p.id`) as any[]).map((x) => ({ ref: x.numero_facture ?? "", le: x.cree_le, moyen: x.moyen, cents: x.montant_cents })),
     acomptesRefs: ((await sql`SELECT DISTINCT a.numero_facture, a.id FROM vente_acomptes va JOIN ventes a ON a.id = va.acompte_id WHERE va.vente_id = ${v.id} AND a.numero_facture IS NOT NULL ORDER BY a.id`) as any[]).map((x) => x.numero_facture),
     type: v.type ?? "vente", acompteDeduitCents: v.acompte_deduit_cents ?? 0, ...(await acompteInfos(v)),
     numero: v.numero_facture ?? null, clientId: v.client_id ?? null,
