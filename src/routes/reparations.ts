@@ -55,6 +55,7 @@ export function ligneListe(r: any, journal: any[]) {
     aCommander: r.a_commander === true,
     pieceArrivee: r.piece_arrivee === true,
     pieceAValider: r.piece_a_valider === true,
+    devisAccepte: r.devis_accepte === true && r.statut === "devis envoyé",
     trottinette: `${r.marque} ${r.modele} (N° ${r.serie})`,
     statut: r.statut,
     panne: r.panne,
@@ -88,19 +89,19 @@ export function ligneListe(r: any, journal: any[]) {
 const garantieCol = (r: any) => r.sous_garantie === true && r.en_magasin !== false && r.statut !== "en attente de pièce" && r.statut !== "en commande" && r.statut !== "prêt";
 app.get("/api/reparations", async (c) => {
   const vue = clean(c.req.query("vue"), 20) || "tout";
-  const rows = (await sql`SELECT r.*, c.prenom, c.nom, c.telephone, c.email, t.marque, t.modele, t.serie, EXISTS (SELECT 1 FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie)))) AS volee, (SELECT tv.vole_note FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie))) LIMIT 1) AS vole_note FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.supprime_le IS NULL AND r.commande_client = false AND r.statut <> 'récupéré' AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) ORDER BY r.maj_le DESC, r.id DESC LIMIT 300`) as any[];
+  const rows = (await sql`SELECT r.*, EXISTS (SELECT 1 FROM devis_envois dacc WHERE dacc.reparation_id = r.id AND dacc.statut = 'accepte') AS devis_accepte, c.prenom, c.nom, c.telephone, c.email, t.marque, t.modele, t.serie, EXISTS (SELECT 1 FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie)))) AS volee, (SELECT tv.vole_note FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie))) LIMIT 1) AS vole_note FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.supprime_le IS NULL AND r.commande_client = false AND r.statut <> 'récupéré' AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) ORDER BY r.maj_le DESC, r.id DESC LIMIT 300`) as any[];
   const cmdIds = new Set(((await sql`SELECT DISTINCT reparation_id FROM commande_lignes WHERE reparation_id IS NOT NULL AND statut IN ('commandee','recue')`) as any[]).map((x) => x.reparation_id));
   const expIds = new Set(((await sql`SELECT DISTINCT reparation_id FROM devis_lignes WHERE libelle ILIKE 'express%'`) as any[]).map((x) => x.reparation_id));
   for (const r of rows) r.express = expIds.has(r.id);
   const valIds = new Set(((await sql`SELECT reparation_id FROM journal WHERE texte LIKE 'Statut : devis envoyé → à faire%' AND date > now() - interval '14 days' UNION SELECT reparation_id FROM devis_envois WHERE statut = 'accepte' AND repondu_le > now() - interval '14 days'`) as any[]).map((x) => x.reparation_id));
-  const estValide = (r: any) => valIds.has(r.id) && r.en_magasin !== false && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut);
+  const estValide = (r: any) => r.en_magasin !== false && ((valIds.has(r.id) && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut)) || (r.statut === "devis envoyé" && r.devis_accepte === true));
   for (const r of rows) r.a_commander = r.statut === "en attente de pièce" && !cmdIds.has(r.id);
   const compteurs = {
     rdv: rows.filter((r) => r.en_magasin === false).length,
     afaire: rows.filter((r) => r.en_magasin !== false && r.repday !== true && ["reçu", "à faire", "en réparation"].includes(r.statut)).length,
     repday: rows.filter((r) => r.en_magasin !== false && r.repday === true && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut)).length,
     diag: rows.filter((r) => r.en_magasin !== false && r.repday !== true && r.statut === "diagnostic").length,
-    attente: rows.filter((r) => r.en_magasin !== false && r.statut === "devis envoyé").length,
+    attente: rows.filter((r) => r.en_magasin !== false && r.statut === "devis envoyé" && r.devis_accepte !== true).length,
     valide: rows.filter(estValide).length,
     commande: rows.filter((r) => (r.statut === "en commande" || r.statut === "en attente de pièce") && !r.a_commander).length,
     acommander: rows.filter((r) => r.a_commander).length,
@@ -113,7 +114,7 @@ app.get("/api/reparations", async (c) => {
     if (vue === "repday") return r.en_magasin !== false && r.repday === true && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut);
     if (vue === "diag") return r.en_magasin !== false && r.repday !== true && r.statut === "diagnostic";
     if (vue === "afaire") return r.en_magasin !== false && r.repday !== true && ["reçu", "à faire", "en réparation"].includes(r.statut);
-    if (vue === "attente") return r.en_magasin !== false && r.statut === "devis envoyé";
+    if (vue === "attente") return r.en_magasin !== false && r.statut === "devis envoyé" && r.devis_accepte !== true;
     if (vue === "valide") return estValide(r);
     if (vue === "commande") return (r.statut === "en commande" || r.statut === "en attente de pièce") && !r.a_commander;
     if (vue === "acommander") return r.a_commander === true;
@@ -187,7 +188,7 @@ app.post("/api/reparations/express", async (c) => {
 // Fiche détaillée d'une réparation (ouverte au clic sur le ticket).
 app.get("/api/reparation", async (c) => {
   const id = Number(c.req.query("id"));
-  const [r] = (await sql`SELECT r.*, c.prenom, c.nom, c.telephone, c.email, t.marque, t.modele, t.serie, EXISTS (SELECT 1 FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie)))) AS volee, (SELECT tv.vole_note FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie))) LIMIT 1) AS vole_note FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.id = ${id} AND r.supprime_le IS NULL`) as any[];
+  const [r] = (await sql`SELECT r.*, EXISTS (SELECT 1 FROM devis_envois dacc WHERE dacc.reparation_id = r.id AND dacc.statut = 'accepte') AS devis_accepte, c.prenom, c.nom, c.telephone, c.email, t.marque, t.modele, t.serie, EXISTS (SELECT 1 FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie)))) AS volee, (SELECT tv.vole_note FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie))) LIMIT 1) AS vole_note FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.id = ${id} AND r.supprime_le IS NULL`) as any[];
   if (!r) throw new AppError(404, "Réparation introuvable.");
   const journal = (await sql`SELECT reparation_id, date, type, texte FROM journal WHERE reparation_id = ${id} ORDER BY id`) as any[];
   const cmds = (await sql`SELECT l.id, l.libelle, l.statut, COALESCE(l.suivi, co.suivi) AS suivi, f.nom AS fournisseur, l.commandee_le, l.recue_le FROM commande_lignes l JOIN fournisseurs f ON f.id = l.fournisseur_id LEFT JOIN commandes co ON co.id = l.commande_id WHERE l.reparation_id = ${id} AND l.statut <> 'panier' ORDER BY l.id`) as any[];
