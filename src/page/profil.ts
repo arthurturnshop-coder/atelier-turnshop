@@ -49,6 +49,11 @@ function fusionHtml(){
   if(FUS.res){var ex=FUS.res.filter(function(r){return !(FUS.sug||[]).some(function(s){return s.id===r.id})});h+=ex.length?ex.map(function(x){return fusLigne(x,FUS.liste.indexOf(x))}).join(""):"<div class='muted'>Rien d'autre trouvé.</div>"}
   return h+"</div>"}
 var PTAB="rep";
+var PDEV=null,PDEVLOAD=0;
+function devisCliHtml(c){
+  if(!PDEV||PDEV.id!==c.id)return"<div class='card muted'>Chargement des devis…</div>";
+  if(!PDEV.list.length)return"<div class='card muted'>Aucun devis pour ce client. Depuis l'Atelier > Devis, ou « Mettre en devis » en caisse.</div>";
+  return"<div class='card'><div class='step'>📝 Devis de "+esc(c.name||"ce client")+"</div>"+PDEV.list.map(function(d,i){return"<button class='sec hrow' data-act='pDevOuvre' data-i='"+i+"'><b>"+esc(d.numero)+"</b> · "+esc(day(d.date))+" · <b>"+eur(d.totalCents)+"</b> · "+esc(d.etat)+(d.objet?" · <span class='muted'>"+esc(d.objet)+"</span>":"")+"</button>"}).join("")+"</div>"}
 var CACLI=null,CALOAD=null,PACH=null,PACHLOAD=0,PACHOPEN=0;
 function achatsHtml(){
   var c=CUR;if(!c)return"";
@@ -104,7 +109,8 @@ function vProfil(){
   if(ADDT)h+="<div class='card'><b>Ajouter une trottinette</b><input id='m' placeholder='Marque' list='dl-marques' autocomplete='off'>"+marqDL()+"<input id='mo' placeholder='Modèle'><input id='s' placeholder='Numéro de série'><button data-act='addT'>Associer</button><button class='sec' data-act='cancelAddT'>Annuler</button></div>";
   else h+="<button class='sec' data-act='showAddT'>+ Ajouter une trottinette</button> <button data-act='profCaisse'>🛒 Faire un achat</button>";
   var nbR=0;c.trottinettes.forEach(function(t){nbR+=t.reparations.length});
-  h+="<div class='dl' style='margin-top:14px'><button class='"+(PTAB==="rep"?"":"sec")+"' data-act='pTab' data-t='rep'>🔧 Réparations ("+nbR+")</button><button class='"+(PTAB==="ach"?"":"sec")+"' data-act='pTab' data-t='ach'>🛒 Achats"+(PACH&&PACH.id===c.id?" ("+PACH.list.length+")":"")+"</button></div>";
+  h+="<div class='dl' style='margin-top:14px'><button class='"+(PTAB==="rep"?"":"sec")+"' data-act='pTab' data-t='rep'>🔧 Réparations ("+nbR+")</button><button class='"+(PTAB==="ach"?"":"sec")+"' data-act='pTab' data-t='ach'>🛒 Achats"+(PACH&&PACH.id===c.id?" ("+PACH.list.length+")":"")+"</button><button class='"+(PTAB==="dev"?"":"sec")+"' data-act='pTab' data-t='dev'>📝 Devis"+(PDEV&&PDEV.id===c.id?" ("+PDEV.list.length+")":"")+"</button></div>";
+  if(PTAB==="dev"){h+=devisCliHtml(c);app.innerHTML=h;if((!PDEV||PDEV.id!==c.id)&&PDEVLOAD!==c.id){PDEVLOAD=c.id;api("/clients/devis?id="+c.id).then(function(d){PDEV={id:c.id,list:d.devis};render()}).catch(function(){PDEV={id:c.id,list:[]};render()})}return}
   if(PTAB==="ach"){h+=achatsHtml();app.innerHTML=h;if((!PACH||PACH.id!==c.id)&&PACHLOAD!==c.id)loadAch();if(FID===null&&FIDLOAD!==c.id)loadFid();if((CACLI===null||CACLI.id!==c.id)&&CALOAD!==c.id)loadCa();return}
   h+="<div class='step' style='margin-top:14px'>🛠 Prise en charge d'aujourd'hui et réparations en cours</div>";
   var encours=[];c.trottinettes.forEach(function(t){t.reparations.forEach(function(r){if(r.statut!=="récupéré")encours.push({t:t,r:r})})});

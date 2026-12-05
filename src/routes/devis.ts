@@ -98,6 +98,20 @@ app.post("/api/devis-simples/series", async (c) => {
   return c.json({ message: "Numéros de série enregistrés." });
 });
 
+// Compte client : tous les devis créés pour lui (devis simples + devis envoyés pour ses prises en charge).
+app.get("/api/clients/devis", async (c) => {
+  const id = Number(c.req.query("id"));
+  if (!(id > 0)) return c.json({ devis: [] });
+  const simples = (await sql`SELECT d.id, d.objet, d.trottinette, d.reparation_id, d.cree_le, COALESCE((SELECT sum(quantite * prix_unitaire_cents) FROM devis_simples_lignes WHERE devis_id = d.id), 0)::int AS total
+    FROM devis_simples d WHERE d.client_id = ${id} AND d.supprime_le IS NULL ORDER BY d.id DESC LIMIT 100`) as any[];
+  const envois = (await sql`SELECT e.id, e.reparation_id, e.total_cents, e.statut, e.envoye_le AS cree_le, r.panne FROM devis_envois e JOIN reparations r ON r.id = e.reparation_id WHERE r.client_id = ${id} AND r.supprime_le IS NULL ORDER BY e.id DESC LIMIT 100`) as any[];
+  const pc = (n: number) => "PC-" + String(n).padStart(4, "0");
+  return c.json({ devis: [
+    ...simples.map((d) => ({ type: "simple", id: d.id, numero: "DV-" + String(d.id).padStart(4, "0"), objet: d.objet || d.trottinette || "", totalCents: d.total, date: d.cree_le, reparationId: d.reparation_id ?? null, etat: d.reparation_id ? "rattaché à " + pc(d.reparation_id) : "brouillon" })),
+    ...envois.map((e) => ({ type: "pec", id: e.id, numero: "Devis " + pc(e.reparation_id), objet: e.panne ?? "", totalCents: e.total_cents, date: e.cree_le, reparationId: e.reparation_id, etat: e.statut === "accepte" ? "✅ accepté par le client" : e.statut === "refuse" ? "refusé par le client" : "envoyé, en attente" })),
+  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()) });
+});
+
 app.post("/api/devis-simples/commande-client", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   await sql`UPDATE reparations SET commande_client = ${b.valeur !== false} WHERE id = ${Number(b.repairId)}`;

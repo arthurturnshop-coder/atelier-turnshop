@@ -212,6 +212,7 @@ var ACTS={
   cVjFerme:function(){VJ=null;VJOPEN=0;vjSync()},
   cVjRecu:function(b){var id=+b.dataset.id;VJOPEN=VJOPEN===id?0:id;vjSync()},
   pFact:function(b){PTAB="ach";PACHOPEN=+b.dataset.id;render()},
+  pDevOuvre:async function(b){var d=PDEV.list[+b.dataset.i];if(!d)return;if(d.type==="pec"||d.reparationId){ouvrirFiche(d.reparationId);return}try{TAB="enc";ATSUB="devis";var ls=await api("/devis-simples");DV.list=ls.devis;var x=ls.devis.filter(function(y){return y.id===d.id})[0];DV.ed=x?JSON.parse(JSON.stringify(x)):null;if(DV.ed&&!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes;DV.res=null;DV.msg="";FICHE=null;CUR=null;render()}catch(e){alert(e.message)}},
   pTab:function(b){PTAB=b.dataset.t;render()},
   pAchOpen:function(b){var id=+b.dataset.id;PACHOPEN=PACHOPEN===id?0:id;render()},
   cRecu:function(b){var id=+b.dataset.id;CHOPEN=CHOPEN===id?0:id;lirePay();render()},
