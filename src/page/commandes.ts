@@ -43,15 +43,18 @@ function ligneCmd(l,mode){
   else if(mode==="commandee"||mode==="commandee-g")h+="<td class='n'>"+l.quantite+"</td><td class='n'></td>";
   else h+="<td class='n'>"+l.quantite+"</td><td class='n'><span class='tag ok'>Reçu</span></td>";
   return h+"</tr>"}
-var CCL=null;
+var CCL=null,CCARCH=false;
 var CCST={panier:["🛒 À commander (panier fournisseur)","warn"],commandee:["Commandée","warn"],recue:["Arrivée : à remettre","ok"],remise:["Remise au client",""]};
 function cclHtml(){
-  var h="<div class='card'><div class='step'>Commandes clients"+(CCL&&CCL.length?" ("+CCL.length+")":"")+"</div>";
+  var enc=(CCL||[]).filter(function(l){return l.statut!=="remise"}),arch=(CCL||[]).filter(function(l){return l.statut==="remise"});
+  var h="<div class='card'><div class='step'>Commandes clients"+(CCL&&enc.length?" ("+enc.length+")":"")+"</div>";
   if(!CCL)return h+"<div class='muted'>Chargement…</div></div>";
-  if(!CCL.length)return h+"<div class='muted'>Aucune commande client en cours. Depuis la caisse : « 📦 Commander pour le client ».</div></div>";
-  CCL.forEach(function(l){var st=CCST[l.statut]||[l.statut,""];
+  if(!enc.length)h+="<div class='muted'>Aucune commande client en cours. Depuis la caisse : « 📦 Commander pour le client ».</div>";
+  (CCARCH?enc.concat(arch):enc).forEach(function(l){var st=CCST[l.statut]||[l.statut,""];
     h+="<div class='hrow' style='padding:6px 0;border-bottom:1px solid #eee'><b>"+esc(l.libelle)+"</b> × "+l.quantite+" <span class='tag "+st[1]+"'>"+st[0]+"</span><div class='muted'>"+esc(l.client)+" · "+esc(l.numero)+(l.fournisseur?" · "+esc(l.fournisseur):"")+(l.commandeeLe&&l.statut==="commandee"?" · commandée le "+esc(dateLongue(l.commandeeLe)):"")+(l.recueLe&&l.statut==="recue"?" · arrivée le "+esc(dateLongue(l.recueLe)):"")+(l.boite?" · 📦 case "+esc(l.boite):"")+(l.remiseLe?" · remise le "+esc(dateLongue(l.remiseLe)):"")+"</div></div>"});
+  if(arch.length)h+="<div style='margin-top:8px'><button class='link' data-act='cclArch'>"+(CCARCH?"Masquer":"📁 Voir")+" les commandes remises au client ("+arch.length+", 30 derniers jours)</button></div>";
   return h+"</div>"}
+ACTS.cclArch=function(){CCARCH=!CCARCH;render()};
 var CMDF=null;
 function francoHtml(f){
   var d=CMDF&&CMDF.filter(function(x){return x.id===f.id})[0];
