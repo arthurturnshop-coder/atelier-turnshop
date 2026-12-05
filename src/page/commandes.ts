@@ -37,6 +37,7 @@ function ligneCmd(l,mode){
   else if(mode==="commandee-g")h+="<span class='muted'>il y a "+joursCmd(l)+" j</span>";
   if(mode!=="recue"){if(l.reparationId)h+="<button class='link' data-act='cmdDetach' data-id='"+l.id+"'>Détacher fiche "+l.reparationId+"</button>";
     else h+="<select id='rt-"+l.id+"' style='max-width:210px'><option value=''>Rattacher à une prise en charge…</option>"+(REPS||[]).map(function(r){return"<option value='"+r.id+"'>#"+r.id+" "+esc(r.client)+"</option>"}).join("")+"</select><button class='sec' data-act='cmdRatt' data-id='"+l.id+"'>Rattacher</button>"}
+  if(mode==="panier"&&CMD&&CMD.fournisseurs&&CMD.fournisseurs.length>1)h+="<select id='mv-"+l.id+"' style='max-width:170px'><option value=''>Changer de panier…</option>"+CMD.fournisseurs.map(function(f){return"<option value='"+f.id+"'>"+esc(f.nom)+"</option>"}).join("")+"</select><button class='sec' data-act='cmdPanier' data-id='"+l.id+"'>⇄ Changer de panier</button>";
   h+="</div></td>";
   if(mode==="panier")h+="<td class='n'><input type='number' min='1' value='"+l.quantite+"' data-act='cmdQte' data-id='"+l.id+"'></td><td class='n'><button class='link' data-act='cmdDel' data-id='"+l.id+"'>Retirer</button></td>";
   else if(mode==="commandee"||mode==="commandee-g")h+="<td class='n'>"+l.quantite+"</td><td class='n'></td>";
@@ -126,6 +127,7 @@ ACTS.cmdReappro=function(b){var id=+b.dataset.id,f=document.getElementById("rf-"
 ACTS.fAdd=function(){FOURNP=null;cmdRun(api("/achats/fournisseur",{nom:v("fn"),email:v("fe")}))};
 ACTS.fMail=function(b){cmdRun(api("/achats/fournisseur/modifier",{id:+b.dataset.id,email:v("fe-"+b.dataset.id)}))};
 ACTS.cmdLigne=function(b){var id=+b.dataset.id;cmdRun(api("/achats/ligne",{fournisseurId:id,libelle:v("cl-"+id),quantite:v("cq-"+id)}))};
+ACTS.cmdPanier=function(b){var f=v("mv-"+b.dataset.id);if(!f){alert("Choisis d'abord le panier de destination.");return}cmdRun(api("/achats/ligne/panier",{id:+b.dataset.id,fournisseurId:+f}))};
 ACTS.cmdDel=function(b){cmdRun(api("/achats/ligne/supprimer",{id:+b.dataset.id}))};
 ACTS.cmdPasser=function(b){if(!confirm("Marquer ce panier comme commandé ? (pense à l'avoir envoyé au fournisseur)"))return;var ni=document.getElementById("cmd-num-"+b.dataset.id);cmdRun(api("/achats/commander",{fournisseurId:+b.dataset.id,numero:ni?ni.value:""}))};
 ACTS.cmdNumero=function(b){var i=document.getElementById("cn-"+b.dataset.cid);api("/achats/commande/numero",{commandeId:+b.dataset.cid,numero:i?i.value:""}).then(function(){btnFlash(b,"✓");CMD=null;render()}).catch(function(e){alert(e.message)})};

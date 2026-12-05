@@ -207,6 +207,16 @@ app.post("/api/achats/ligne/maj", async (c) => {
   await sql`UPDATE commande_lignes SET quantite = ${nettoyerQte(b.quantite)} WHERE id = ${Number(b.id)} AND statut = 'panier'`;
   return c.json({ ok: true });
 });
+// Changer une pièce de panier (de fournisseur) tant qu'elle n'est pas commandée.
+app.post("/api/achats/ligne/panier", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [f] = (await sql`SELECT id, nom FROM fournisseurs WHERE id = ${Number(b.fournisseurId)} AND actif = true`) as any[];
+  if (!f) throw new AppError(400, "Choisis le panier (fournisseur) de destination.");
+  const [l] = (await sql`UPDATE commande_lignes SET fournisseur_id = ${f.id} WHERE id = ${Number(b.id)} AND statut = 'panier' RETURNING libelle, reparation_id`) as any[];
+  if (!l) throw new AppError(404, "Cette pièce n'est plus dans un panier (déjà commandée ?).");
+  if (l.reparation_id) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${l.reparation_id}, 'note', ${`Pièce « ${l.libelle} » changée de panier : ${f.nom}${signature(c)}`})`;
+  return c.json({ message: `« ${l.libelle} » déplacée dans le panier ${f.nom}.` });
+});
 // N° de commande côté fournisseur (celui que le fournisseur nous a donné), modifiable après coup.
 app.post("/api/achats/commande/numero", async (c) => {
   const b = await c.req.json().catch(() => ({}));
