@@ -101,6 +101,8 @@ async function cmdAuto(ids){
   CMDFID=0;CMDNOM="";return ok?ok+" pièce(s) ajoutée(s) au panier fournisseur.":"Aucune pièce à commander dans le panier (les lignes doivent être des pièces)."}
 function cmdLignesPieces(d){return((d.devis&&d.devis.lignes)||d.lignes||[]).filter(function(l){return l.type==="piece"&&!l.commande&&!/^Livraison à domicile/i.test(l.libelle)}).map(function(l){return l.id})}
 ACTS.cCmdClient=async function(){
+  if(window.CCBUSY)return;window.CCBUSY=true;try{await cCmdClient0()}finally{window.CCBUSY=false}};
+async function cCmdClient0(){
   if(!PAN.length){alert("Le panier est vide.");return}
   if(!CCLI){alert("Choisis d'abord le client (recherche ou scan de carte).");return}
   lirePay();
@@ -133,7 +135,7 @@ ACTS.cCmdClient=async function(){
     CPOP=false;CCMD=false;cartVide();CMD=null;CCL=null;FICHE=null;CUR=null;TAB="enc";ATSUB="devis";DV.list=null;DV.ed=null;DV.res=null;DV.hint="";
     DV.msg="Commande client créée ("+(dom?"livraison à domicile":"retrait en boutique")+") : "+m+" Acompte de "+eur(sum)+" encaissé"+(du>0?", reste à payer "+eur(du):", soldé")+".";
     try{var ls=await api("/devis-simples");DV.list=ls.devis;var d=ls.devis.filter(function(x){return x.id===r.id})[0];if(d){DV.ed=JSON.parse(JSON.stringify(d));if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes}}catch(e2){}
-    render()}catch(e){alert(e.message)}};
+    render()}catch(e){alert(e.message)}}
 ACTS.cSepOk=function(){};
 ACTS.cEnPec=async function(){
   if(!PAN.length){alert("Le panier est vide.");return}
@@ -160,6 +162,9 @@ async function venteDeTicket(vid){
   var vt=null;[VJ,CHIST&&CHIST.ventes].forEach(function(a){if(!vt&&a)vt=a.filter(function(x){return x.id===vid})[0]});
   return vt}
 async function ticketCommanderLignes(vid,lignes,vt){
+  if(window.TCBUSY){toastKo("Commande déjà en cours de création…");return false}
+  window.TCBUSY=true;try{return await ticketCommanderLignes0(vid,lignes,vt)}finally{window.TCBUSY=false}}
+async function ticketCommanderLignes0(vid,lignes,vt){
   vt=vt||await venteDeTicket(vid);
   var cid=vt&&vt.clientId;
   if(!cid){toastKo("Ticket sans client : impossible de lier la commande.");return false}
@@ -171,7 +176,7 @@ async function ticketCommanderLignes(vid,lignes,vt){
     await api("/caisse/ticket-lie",{venteId:vid,repairId:p.reparationId});
     var f=await api("/reparation?id="+p.reparationId);
     var m=await cmdAuto(cmdLignesPieces(f));
-    SAVF=null;vjSync();toastOk("Commande client créée, liée au ticket (rien à repayer). "+m);return true}
+    SAVF=null;CCL=null;CMD=null;HISTC=null;CMDF=null;PCR=null;vjSync();toastOk("Commande client créée, liée au ticket (rien à repayer). "+m);return true}
   catch(e){toastKo(e.message);return false}}
 async function ticketCommander(vid){
   var cb=[].slice.call(document.querySelectorAll(".sv-cmd")).filter(function(x){return x.checked});
