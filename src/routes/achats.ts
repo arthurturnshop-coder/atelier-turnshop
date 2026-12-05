@@ -319,6 +319,14 @@ app.post("/api/achats/recevoir-hors", async (c) => {
   return c.json({ message: `Réception enregistrée (${lignes.length} ligne(s) non commandées dans l'app).`, commandeId: cmd.id });
 });
 
+// À la facture finale : le client confirme que la pièce est bien reçue, la commande en cours est clôturée.
+app.post("/api/achats/recevoir-reparation", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const rid = Number(b.repairId);
+  const rows = (await sql`UPDATE commande_lignes SET statut = 'recue', recue_le = now() WHERE reparation_id = ${rid} AND statut IN ('commandee', 'panier') RETURNING libelle`) as any[];
+  if (rows.length) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${rid}, 'note', ${`Facture finale : pièce(s) confirmée(s) reçue(s), commande clôturée (${rows.map((x) => x.libelle).join(", ")})${signature(c)}`})`;
+  return c.json({ message: rows.length ? "Commande clôturée : pièce reçue." : "Aucune commande en cours." });
+});
 app.post("/api/achats/recevoir", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const ids: number[] = (Array.isArray(b.ids) ? b.ids : [b.id]).map(Number).filter((n: number) => n > 0);
