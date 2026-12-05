@@ -19,13 +19,13 @@ export async function acomptesDe(repId: number) {
   const ids = rows.map((r) => r.id);
   const pays = ids.length ? ((await sql`SELECT vente_id, moyen, montant_cents FROM vente_paiements WHERE vente_id = ANY(${ids}) ORDER BY id`) as any[]) : [];
   const rbs = (await sql`SELECT montant_cents, moyen, par, cree_le FROM remboursements WHERE reparation_id = ${repId} AND motif LIKE 'Acompte%' ORDER BY id`) as any[];
-  const [fac] = (await sql`SELECT id, numero_facture, total_cents, cree_le FROM ventes WHERE reparation_id = ${repId} AND COALESCE(type, 'vente') <> 'acompte' AND NOT (total_cents > 0 AND COALESCE((SELECT sum(rb.montant_cents) FROM remboursements rb WHERE rb.vente_id = ventes.id), 0) >= total_cents) ORDER BY id DESC LIMIT 1`) as any[];
+  const [fac] = (await sql`SELECT id, numero_facture, total_cents, COALESCE(acompte_deduit_cents, 0) AS deduit, cree_le FROM ventes WHERE reparation_id = ${repId} AND COALESCE(type, 'vente') <> 'acompte' AND NOT (total_cents > 0 AND COALESCE((SELECT sum(rb.montant_cents) FROM remboursements rb WHERE rb.vente_id = ventes.id), 0) >= total_cents) ORDER BY id DESC LIMIT 1`) as any[];
   const rembourse = Math.min(verse, rbs.reduce((s, r) => s + r.montant_cents, 0));
   const histo = [
     ...rows.map((r) => ({ kind: "acompte", cents: r.total_cents, date: r.cree_le, par: r.vendeur ?? "", moyen: pays.filter((p) => p.vente_id === r.id).map((p) => p.moyen).join("+") })),
     ...rbs.map((r) => ({ kind: "remboursement", cents: r.montant_cents, date: r.cree_le, par: r.par ?? "", moyen: r.moyen })),
   ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  return { facture: fac ? { id: fac.id, numero: fac.numero_facture ?? "", cents: fac.total_cents, date: fac.cree_le } : null, verseCents: verse, rembourseCents: rembourse, resteCents: reste, histo, liste: rows.map((r) => ({ id: r.id, cents: r.total_cents, date: r.cree_le })) };
+  return { facture: fac ? { id: fac.id, numero: fac.numero_facture ?? "", cents: fac.total_cents, payeCents: fac.total_cents + fac.deduit, date: fac.cree_le } : null, verseCents: verse, rembourseCents: rembourse, resteCents: reste, histo, liste: rows.map((r) => ({ id: r.id, cents: r.total_cents, date: r.cree_le })) };
 }
 
 // Encaisser un acompte (ou un paiement avant réparation) : pas de commande Shopify, pas d'avis, pas de points.

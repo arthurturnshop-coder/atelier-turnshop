@@ -83,7 +83,7 @@ function devisHtml(f){
   return"<div class='devis devis2'><div class='dv-g'>"+ajout+"</div><div class='dv-d card'><div class='step'>Devis en cours</div>"+table("Forfaits main-d'œuvre",mo)+table("Pièces détachées",pi)
     +(d.remiseMultiCents?"<div class='muted'>Remise totale : -"+eur(d.remiseMultiCents)+"</div>":"")
     +"<div class='tot'>Total du devis : "+eur(d.netCents==null?d.totalCents:d.netCents)+"</div>"
-    +upsFicheHtml(f)+payRecap(f)+"<div class='actions'>"+((f.acompte&&f.acompte.facture)?"":"<button class='sec' data-act='facturer' data-m='acompte' data-id='"+f.id+"'>💶 Acompte / paiement d'avance</button>")+((f.acompte&&!f.acompte.facture&&(f.acompte.verseCents-(f.acompte.rembourseCents||0))>0&&estResp())?"<button class='danger' data-act='rembPop' data-m='acompte' data-id='"+f.id+"'>↩ Rembourser le client</button>":"")+(d.lignes.length?"<button data-act='facturer' data-m='paiement' data-id='"+f.id+"'>🧾 Facturer ce devis</button> <button class='sec' data-act='dvEnvoyer' data-id='"+f.id+"'>📧 Envoyer le devis au client</button>":"")+"</div>"
+    +upsFicheHtml(f)+payRecap(f)+"<div class='actions'>"+((f.acompte&&f.acompte.facture)?"":"<button class='sec' data-act='facturer' data-m='acompte' data-id='"+f.id+"'>💶 Acompte / paiement d'avance</button>")+((f.acompte&&!f.acompte.facture&&(f.acompte.verseCents-(f.acompte.rembourseCents||0))>0&&estResp())?"<button class='danger' data-act='rembPop' data-m='acompte' data-id='"+f.id+"'>↩ Rembourser le client</button>":"")+(d.lignes.length?(f.acompte&&f.acompte.facture?"<button data-act='voirFacture' data-id='"+f.acompte.facture.id+"'>🧾 Voir / imprimer la facture "+esc(f.acompte.facture.numero||"")+"</button>":"<button data-act='facturer' data-m='paiement' data-id='"+f.id+"'>🧾 Facturer ce devis</button>")+"<button class='sec' data-act='dvEnvoyer' data-id='"+f.id+"'>📧 Envoyer le devis au client</button>":"")+"</div>"
     +dvEnvHtml(f)+"</div></div>"}
 var PRFAM=[["Freins","#c0392b","#fbeceb"],["Pneus et roues","#2471a3","#eaf2fa"],["Électrique","#d68910","#fdf3e1"],["Mécanique","#7d3c98","#f4ecf7"],["Entretien et divers","#1e8449","#e9f5ee"]];
 function prFam(n){n=(n||"").toLowerCase();var i=4;
@@ -181,13 +181,14 @@ function webHtml(f){
   else if(st==="confirme")h+="<div class='muted'><span class='tag ok'>RDV confirmé</span> Place-le dans le Planning.</div>";
   return h+"</div>"}
 function payRecap(f){var P=payInfo(f);if(!P.a.verseCents&&!P.a.facture)return"";
-  return"<div class='muted' style='margin:6px 0'>💶 Versé : <b>"+eur(P.net)+"</b>"+(P.tot>0?" · "+(P.due<0?"À rembourser : <b>"+eur(-P.due)+"</b>":"Reste à payer : <b>"+eur(P.due)+"</b>"):"")+(P.a.facture?" · <span class='tag ok'>Facturé "+esc(P.a.facture.numero||"")+"</span>":"")+"</div>"}
+  return"<div class='muted' style='margin:6px 0'>💶 Versé : <b>"+eur(P.net)+"</b>"+(P.tot>0?" · "+(P.due<0?"À rembourser : <b>"+eur(-P.due)+"</b>":"Reste à payer : <b>"+eur(P.due)+"</b>"):"")+(P.a.facture?" · <span class='tag ok'>Facturé "+esc(P.a.facture.numero||"")+"</span> <button class='sec' data-act='voirFacture' data-id='"+P.a.facture.id+"' style='min-height:0;padding:2px 10px'>🧾 Voir / imprimer la facture</button>":"")+"</div>"}
 var ACM="carte",ACV=null,ACR="",RBM="";
 function moyBtns(cur,act){return"<div class='seg'>"+[["carte","💳 Carte"],["especes","💶 Espèces"],["virement","🏦 Virement"]].map(function(m){return"<button class='"+(cur===m[0]?"on":"")+"' data-act='"+act+"' data-m='"+m[0]+"'>"+m[1]+"</button>"}).join("")+"</div>"}
 function payInfo(f){
   var a=f.acompte||{verseCents:0,rembourseCents:0,resteCents:0,histo:[],facture:null},d=f.devis||{lignes:[]};
   var tot=d.lignes&&d.lignes.length?(d.netCents==null?d.totalCents:d.netCents):0;
   var net=a.verseCents-(a.rembourseCents||0),due=tot-net;
+  if(a.facture&&a.facture.payeCents!=null){net=a.facture.payeCents;due=Math.max(0,tot-net)}
   return{a:a,tot:tot,net:net,due:due}}
 var ACS=[];
 function acsSum(){return ACS.reduce(function(s,x){return s+x.cents},0)}

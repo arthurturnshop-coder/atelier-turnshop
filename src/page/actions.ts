@@ -120,6 +120,7 @@ var ACTS={
       CACO=f.acompte?f.acompte.resteCents:0;
       CCLI=d.client;CFID=d.fidelite;CUSE=false;CAVOFF=[];CREC=null;CHOPEN=0;CREP=f.id;CAFF=f.affaires||[];CRAFF=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";
       CMODE=b.dataset.m||"paiement";CPOP=true;await chargeHisto()}catch(e){alert(e.message)}},
+  voirFacture:async function(b){try{await rdvInfos();var v=await api("/caisse/vente-info?id="+(+b.dataset.id));var tmp=document.createElement("div");tmp.innerHTML=recuHtml(v);var rr=tmp.querySelector("[data-recu]")||tmp;rr.className="printme";impImprimer(rr.outerHTML,"","",true)}catch(e){alert(e.message)}},
   rembPop:async function(b){await ACTS.facturer(b);setTimeout(function(){var e=document.getElementById("rb-blk");if(e)e.scrollIntoView({block:"center"})},150)},
   cpFerme:function(){var id=FICHE?FICHE.id:0;CPOP=false;CCMD=false;if(!CREC)cReset();CREC=null;if(id)recharger(id);else render()},
   pcrPop:function(){PCRPOP=true;PCR=null;PCRO=null;render()},
