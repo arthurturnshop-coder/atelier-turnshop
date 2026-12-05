@@ -1,8 +1,8 @@
 import { app } from "../app";
 import { sql } from "../db";
 import "./auth";
-import { AppError, signature } from "../util";
-import { brevoConfigure, envoiEmail } from "../brevo";
+import { AppError, clean, signature } from "../util";
+import { brevoConfigure, envoiEmail, envoiSms, numeroSms } from "../brevo";
 import { devisDe } from "./reparations";
 import { acomptesDe } from "./acomptes";
 import { creerPaiementWeb, limite } from "./pub";
@@ -135,3 +135,33 @@ export async function relancesDevis() {
     } catch (err) { console.error("relanceDevis", err); }
   }
 }
+
+// Message libre au client depuis sa prise en charge (email ou SMS).
+app.post("/api/reparations/message", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.id) || 0;
+  const canal = b.canal === "sms" ? "sms" : "email";
+  const texte = clean(b.texte, 1200), sujet = clean(b.sujet, 150) || "Votre réparation chez TURN Shop";
+  if (!texte) throw new AppError(400, "Écris ton message.");
+  const [r] = (await sql`SELECT r.id, r.client_id, cl.email, cl.telephone FROM reparations r JOIN clients cl ON cl.id = r.client_id WHERE r.id = ${id}`) as any[];
+  if (!r) throw new AppError(404, "Prise en charge introuvable.");
+  let dest = "";
+  if (canal === "email") {
+    dest = String(r.email ?? "").trim();
+    if (!dest || !dest.includes("@")) throw new AppError(400, "Le client n'a pas d'e-mail : ajoute-le sur sa fiche client.");
+    if (!brevoConfigure()) throw new AppError(400, "Envoi d'e-mails pas encore configuré (clé Brevo dans Railway).");
+  } else {
+    dest = numeroSms(r.telephone);
+    if (!dest) throw new AppError(400, "Le client n'a pas de numéro de mobile valide (06 / 07).");
+    if (!brevoConfigure()) throw new AppError(400, "Envoi de SMS pas encore configuré (clé Brevo dans Railway, puis crédits SMS).");
+  }
+  try {
+    if (canal === "email") await envoiEmail(dest, sujet, texte); else await envoiSms(dest, texte);
+  } catch (e: any) {
+    await sql`INSERT INTO messages_envoyes (type, canal, client_id, reparation_id, destinataire, statut, erreur) VALUES ('manuel', ${canal}, ${r.client_id}, ${id}, ${dest}, 'erreur', ${String(e?.message ?? e).slice(0, 300)})`;
+    throw new AppError(502, (canal === "sms" ? "SMS" : "E-mail") + " non parti : " + String(e?.message ?? e).slice(0, 160));
+  }
+  await sql`INSERT INTO messages_envoyes (type, canal, client_id, reparation_id, destinataire, statut) VALUES ('manuel', ${canal}, ${r.client_id}, ${id}, ${dest}, 'envoye')`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${`${canal === "sms" ? "SMS" : "E-mail"} envoyé au client : « ${texte.slice(0, 300)} »${signature(c)}`})`;
+  return c.json({ message: (canal === "sms" ? "SMS" : "E-mail") + " envoyé." });
+});

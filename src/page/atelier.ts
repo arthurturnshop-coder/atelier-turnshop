@@ -132,6 +132,7 @@ function vFiche(){
     +"<div class='step'>Commentaire interne (visible seulement par TURN)</div><textarea id='fc' rows='3' placeholder='Ce que le client a demandé, ce qu il faudrait lui proposer...'>"+esc(f.commentaireInterne||"")+"</textarea>"
     +"<button data-act='saveFiche' data-id='"+f.id+"'>Enregistrer la description et le commentaire</button></div></div>"
     +garantieHtml(f)+(f.sousGarantie?facturesAchatHtml(f):"")+gardeHtml(f)
+    +msgCard(f)
     +"<div class='card'><div class='step'>Devis</div>"+devisHtml(f)+"</div>"
     +"<div class='card'><div class='step'>Historique</div>"+(f.journal||[]).slice().reverse().map(function(j){return"<div class='hist'>"+esc(dayHour(j.date))+" · "+esc(j.texte)+"</div>"}).join("")
     +"<input id='fn' placeholder='Ajouter une note à l historique'><button class='sec' data-act='addNote' data-id='"+f.id+"'>Ajouter la note</button></div>";
@@ -229,4 +230,18 @@ async function search(){var q=v("q").trim();if(!q)return;
 function affairesAutreLire(pre){var e=document.getElementById(pre+'-autre');return e?e.value.trim():''}
 function affairesAutreSave(id,pre,txt){if(txt&&id)return api('/reparations/maj',{repairId:id,affairesAutre:txt}).catch(function(){})}
 document.addEventListener('change',function(e){var t=e.target;if(!t||!t.id||!/-af[0-9]+$/.test(t.id))return;var pre=t.id.replace(/-af[0-9]+$/,'');var i=AFFL.indexOf('Autre');var c=document.getElementById(pre+'-af'+i),x=document.getElementById(pre+'-autre');if(c&&x){x.style.display=c.checked?'':'none';if(c.checked)x.focus()}});
+
+var MSGC={id:0,canal:"email",sujet:"",texte:"",msg:"",busy:false};
+var MSGTPL=[["Prêt à récupérer","Votre réparation est prête","Bonjour, bonne nouvelle : votre trottinette est prête, vous pouvez passer la récupérer en boutique. À bientôt, TURN Shop"],["Pièce arrivée","Votre pièce est arrivée","Bonjour, la pièce pour votre trottinette est arrivée. Vous pouvez passer la déposer, nous la réparons dans les meilleurs délais. TURN Shop"],["Devis à valider","Votre devis de réparation","Bonjour, votre devis est prêt. Pouvez-vous nous confirmer votre accord pour que nous lancions la réparation ? Merci, TURN Shop"],["Besoin d'une info","Une question sur votre réparation","Bonjour, nous avons une question sur votre trottinette. Pouvez-vous nous rappeler ou répondre à ce message ? Merci, TURN Shop"]];
+function msgCard(f){
+  if(MSGC.id!==f.id)MSGC={id:f.id,canal:MSGC.canal||"email",sujet:"",texte:"",msg:"",busy:false};
+  var h="<div class='card'><div class='step'>✉ Message au client</div><div class='muted'>"+(f.phone?esc(f.phone):"pas de téléphone")+" · "+(f.email?esc(f.email):"pas d'e-mail")+"</div><div class='actions'>";
+  MSGTPL.forEach(function(t,i){h+="<button class='sec' data-act='mgTpl' data-i='"+i+"'>"+esc(t[0])+"</button>"});
+  h+="</div><div class='dl'><select id='mg-canal'><option value='email'"+(MSGC.canal==="email"?" selected":"")+">E-mail</option><option value='sms'"+(MSGC.canal==="sms"?" selected":"")+">SMS</option></select></div>"
+    +(MSGC.canal==="email"?"<input id='mg-sujet' placeholder='Objet' value='"+esc(MSGC.sujet)+"'>":"")
+    +"<textarea id='mg-texte' rows='4' placeholder='Ton message au client...'>"+esc(MSGC.texte)+"</textarea>"
+    +"<button data-act='mgSend' data-id='"+f.id+"'"+(MSGC.busy?" disabled":"")+">Envoyer</button><div class='muted'>"+esc(MSGC.msg)+"</div></div>";
+  return h}
+document.addEventListener("input",function(e){var t=e.target;if(!t||!t.id)return;if(t.id==="mg-texte")MSGC.texte=t.value;else if(t.id==="mg-sujet")MSGC.sujet=t.value});
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.id==="mg-canal"){MSGC.canal=t.value;render()}});
 `;
