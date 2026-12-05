@@ -15,6 +15,9 @@ await sql`ALTER TABLE taches ADD COLUMN IF NOT EXISTS prive_pour TEXT`;
 await sql`ALTER TABLE taches ADD COLUMN IF NOT EXISTS magasin TEXT`;
 await sql`ALTER TABLE taches_rec ADD COLUMN IF NOT EXISTS magasin TEXT`;
 await sql`ALTER TABLE taches_rec ADD COLUMN IF NOT EXISTS prive_pour TEXT`;
+// Avant la séparation par magasin (05/12/2026), toutes les tâches et récurrentes étaient celles d'Amiens.
+await sql`UPDATE taches k SET magasin = COALESCE((SELECT r.magasin FROM reparations r WHERE r.id = k.reparation_id), 'Amiens') WHERE k.magasin IS NULL AND k.prive_pour IS NULL AND k.cree_le < '2026-12-05T10:30:00Z'`;
+await sql`UPDATE taches_rec SET magasin = 'Amiens' WHERE magasin IS NULL AND prive_pour IS NULL AND cree_le < '2026-12-05T10:30:00Z'`;
 // Tâche privée demandée par Arthur le 04/12/2026 (ajoutée une seule fois).
 await sql`INSERT INTO taches (texte, priorite, cree_par, prive_pour) SELECT 'Changer la clé API Ewheel', true, 'Arthur', 'Arthur' WHERE NOT EXISTS (SELECT 1 FROM taches WHERE texte = 'Changer la clé API Ewheel' AND prive_pour = 'Arthur')`;
 const moi = (c: any) => String(c.get("user")?.prenom ?? "");
