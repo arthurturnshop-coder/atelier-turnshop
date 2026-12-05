@@ -42,6 +42,7 @@ function placerVoies(items){
   var groupes=[],cur=null;
   items.forEach(function(it){if(!cur||it.s>=cur.fin){cur={fin:it.e,items:[]};groupes.push(cur)}cur.items.push(it);cur.fin=Math.max(cur.fin,it.e)});
   groupes.forEach(function(g){var fins=[];g.items.forEach(function(it){var i=0;while(i<fins.length&&fins[i]>it.s)i++;fins[i]=it.e;it.voie=i});g.items.forEach(function(it){it.nv=fins.length})})}
+function libreLib(info,col,techs){var tl=col.tech?[col.tech]:techs,tot=PNSLOT*15,libre=0;if(!tl.length)return"";tl.forEach(function(t){var iv=info.filter(function(a){return a.r.technicien===t}).map(function(a){return[Math.max(a.s,PH0),Math.min(a.e,PH0+tot)]}).filter(function(x){return x[1]>x[0]}).sort(function(a,b){return a[0]-b[0]});var occ=0,cs=-1,ce=-1;iv.forEach(function(x){if(x[0]>ce){if(ce>cs)occ+=ce-cs;cs=x[0];ce=x[1]}else if(x[1]>ce)ce=x[1]});if(ce>cs)occ+=ce-cs;libre+=tot-occ});var hh=Math.floor(libre/60),mm=libre%60;return"&#9201; "+hh+" h"+(mm?(mm<10?"0":"")+mm:"")+" libre"}
 function optHeures(sel){var o="";for(var m=PH0;m<PH0+PNSLOT*15;m+=15)o+="<option value='"+m+"'"+(m===sel?" selected":"")+">"+hm(m)+"</option>";return o}
 function panelHtml(r,techs,P){
   var plan=!!r.debut;
@@ -102,7 +103,7 @@ function renderPlan(){
     var info=P.planifiees.filter(function(r){return jourParis(r.debut)===col.jour&&(!col.tech||r.technicien===col.tech)}).map(function(r){var s=minParis(r.debut);return{r:r,s:s,e:s+(+r.dureeMin||15)}});
     info.forEach(function(a){a.ovl=info.some(function(b){return b!==a&&b.r.technicien===a.r.technicien&&a.s<b.e&&b.s<a.e})});
     placerVoies(info);
-    main+="<div class='pcol' data-jour='"+esc(col.jour)+"' data-tech='"+esc(col.tech)+"'><div class='pth"+(col.jour===auj&&sem?" today":"")+"'>"+esc(col.label)+"</div><div class='pbody'>";
+    main+="<div class='pcol' data-jour='"+esc(col.jour)+"' data-tech='"+esc(col.tech)+"'><div class='pth"+(col.jour===auj&&sem?" today":"")+"'>"+esc(col.label)+"<div class='muted' style='font-size:11px;font-weight:normal'>"+libreLib(info,col,techs)+"</div></div><div class='pbody'>";
     if(col.jour===auj&&nowMin>=PH0&&nowMin<PH0+PNSLOT*15)main+="<div class='pnow' style='top:"+((nowMin-PH0)/15*PSLOT)+"px'></div>";
     info.forEach(function(a){
       var top=(a.s-PH0)/15*PSLOT,ht=(a.e-a.s)/15*PSLOT-2;
