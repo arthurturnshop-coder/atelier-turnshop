@@ -128,6 +128,9 @@ app.use("/api/*", async (c, next) => {
     const a = await acteurParCode(code, base.magasin, (tok || "pw").slice(0, 24), base.session ?? null);
     base = { ...a, session: base.session ?? "Secours" };
   }
+  // Vue admin : Amiens ou Rouen (pas les deux mélangés).
+  const vm = c.req.header("x-atelier-mag");
+  if ((vm === "Amiens" || vm === "Rouen") && base.role === "admin") base = { ...base, magasin: vm };
   // Vue « Rouen + Amiens mélangés » : réservée aux admins (rôle de la personne qui agit).
   if (c.req.header("x-atelier-vue") === "tous" && base.role === "admin") base = { ...base, tous: true };
   c.set("user", base);

@@ -203,4 +203,5 @@ function pointerFin(e){
   if(!tech){PPEND={id:rep.id,nom:rep.client,jour:jour,min:min,dur:dur};PSEL=null;setMsg("");renderPlan();var pe=document.getElementById("ppend");if(pe)pe.scrollIntoView({block:"nearest"});return}
   enregistrer(rep.id,tech,isoParis(jour,min),dur,d.pl?"Déplacée.":"Planifiée "+durLabel(dur)+" le "+jourCourt(jour)+" à "+hm(min)+" : touche la carte pour changer la durée.");
 }
+document.addEventListener("dblclick",function(e){var pl=document.getElementById("pl");if(!pl)return;var c=e.target.closest?e.target.closest(".pcard"):null;if(!c||!pl.contains(c))return;var id=+c.dataset.id;if(id)ouvrirFiche(id)});
 `;

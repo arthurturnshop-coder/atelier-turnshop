@@ -57,4 +57,9 @@ async function secoursCode(){
 async function logout(){
   if(TOK){try{await fetch("/auth/deconnexion",{method:"POST",headers:{"x-atelier-token":TOK}})}catch(e){}}
   clearSession();LG={step:"mag"};MSG="";render()}
+document.addEventListener("keydown",function(e){
+  if(e.key!=="Enter")return;var t=e.target;if(!t||!t.id)return;
+  if(t.id==="pw"||t.id==="pw2")connect();
+  else if(t.id==="ps")secoursConnect();
+  else if(t.id==="sc")secoursCode()});
 `;

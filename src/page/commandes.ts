@@ -43,7 +43,7 @@ function ligneCmd(l,mode){
   else h+="<td class='n'>"+l.quantite+"</td><td class='n'><span class='tag ok'>Reçu</span></td>";
   return h+"</tr>"}
 var CCL=null;
-var CCST={panier:["À commander (panier fournisseur)","warn"],commandee:["Commandée","warn"],recue:["Arrivée : à remettre","ok"],remise:["Remise au client",""]};
+var CCST={panier:["🛒 À commander (panier fournisseur)","warn"],commandee:["Commandée","warn"],recue:["Arrivée : à remettre","ok"],remise:["Remise au client",""]};
 function cclHtml(){
   var h="<div class='card'><div class='step'>Commandes clients"+(CCL&&CCL.length?" ("+CCL.length+")":"")+"</div>";
   if(!CCL)return h+"<div class='muted'>Chargement…</div></div>";

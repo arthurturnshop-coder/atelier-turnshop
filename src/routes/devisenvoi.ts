@@ -83,7 +83,8 @@ app.post("/pub/devis/:token/repondre", async (c) => {
     const r = (await sql`UPDATE reparations SET statut = 'à faire', maj_le = now() WHERE id = ${id} AND statut = 'devis envoyé' RETURNING id`) as any[];
     if (r.length) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'statut', 'Statut : devis envoyé → à faire (devis accepté par le client)')`;
   }
-  await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Devis ${decision === "accepte" ? "accepté" : "refusé"} ${pc(id)}${com ? " : " + com : ""}`}, (now() AT TIME ZONE 'Europe/Paris')::date, true, 'Espace client', ${id})`;
+  const [nomCl] = (await sql`SELECT trim(cl.prenom || ' ' || cl.nom) AS n FROM reparations r JOIN clients cl ON cl.id = r.client_id WHERE r.id = ${id}`) as any[];
+  await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Devis ${decision === "accepte" ? "accepté" : "refusé"} ${pc(id)}${nomCl?.n ? " · " + nomCl.n : ""}${com ? " : " + com : ""}`}, (now() AT TIME ZONE 'Europe/Paris')::date, true, 'Espace client', ${id})`;
   return c.json({ ok: true, decision });
 });
 

@@ -4,7 +4,7 @@ import { genererRelancesGarantie } from "./garantie";
 // Doit passer après la protection /api/* (voir auth.ts).
 import "./auth";
 import { lireAuto, numeroSms } from "../brevo";
-import { AppError, clean, exigeAdmin } from "../util";
+import { AppError, clean, exigeAdmin, magDe } from "../util";
 
 const vers = (r: any) => ({ reparationId: r.reparation_id ?? null, tel: r.telephone ?? "", client: r.client ?? "", trott: r.trott ?? "", recurrente: r.recurrente_id != null, prive: r.prive_pour != null, id: r.id, texte: r.texte, echeance: r.echeance ?? null, epingle: r.epingle === true, priorite: r.priorite === true, fait: r.fait === true, faitPar: r.fait_par ?? "", creePar: r.cree_par ?? "" });
 
@@ -12,6 +12,8 @@ await sql`ALTER TABLE taches ADD COLUMN IF NOT EXISTS ligne_id INT`;
 await sql`ALTER TABLE taches ADD COLUMN IF NOT EXISTS retour_site_id INT`;
 // Tâches privées : visibles uniquement par la personne dont c'est le prénom (NULL = tâche partagée).
 await sql`ALTER TABLE taches ADD COLUMN IF NOT EXISTS prive_pour TEXT`;
+await sql`ALTER TABLE taches ADD COLUMN IF NOT EXISTS magasin TEXT`;
+await sql`ALTER TABLE taches_rec ADD COLUMN IF NOT EXISTS magasin TEXT`;
 await sql`ALTER TABLE taches_rec ADD COLUMN IF NOT EXISTS prive_pour TEXT`;
 // Tâche privée demandée par Arthur le 04/12/2026 (ajoutée une seule fois).
 await sql`INSERT INTO taches (texte, priorite, cree_par, prive_pour) SELECT 'Changer la clé API Ewheel', true, 'Arthur', 'Arthur' WHERE NOT EXISTS (SELECT 1 FROM taches WHERE texte = 'Changer la clé API Ewheel' AND prive_pour = 'Arthur')`;
@@ -83,13 +85,13 @@ const libelleFreq = (r: any) => r.unite === "jours" ? (r.intervalle === 1 ? "Cha
 // Crée les tâches arrivées à échéance (une seule tâche ouverte à la fois par récurrence).
 async function genererRecurrentes() {
   const auj = await AUJ();
-  const dues = (await sql`SELECT id, texte, unite, intervalle, jour_semaine, jour_mois, priorite, prive_pour, to_char(prochaine, 'YYYY-MM-DD') AS prochaine FROM taches_rec WHERE actif = true AND prochaine <= ${auj}::date`) as any[];
+  const dues = (await sql`SELECT id, texte, unite, intervalle, jour_semaine, jour_mois, priorite, prive_pour, magasin, to_char(prochaine, 'YYYY-MM-DD') AS prochaine FROM taches_rec WHERE actif = true AND prochaine <= ${auj}::date`) as any[];
   for (const r of dues) {
     const suiv = suivante(r, r.prochaine, auj);
     const [pris] = (await sql`UPDATE taches_rec SET prochaine = ${suiv}::date WHERE id = ${r.id} AND prochaine = ${r.prochaine}::date RETURNING id`) as any[];
     if (!pris) continue;
     const [ouverte] = (await sql`SELECT id FROM taches WHERE recurrente_id = ${r.id} AND fait = false LIMIT 1`) as any[];
-    if (!ouverte) await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, recurrente_id, prive_pour) VALUES (${r.texte}, ${r.prochaine}::date, ${r.priorite}, 'Récurrente', ${r.id}, ${r.prive_pour ?? null})`;
+    if (!ouverte) await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, recurrente_id, prive_pour, magasin) VALUES (${r.texte}, ${r.prochaine}::date, ${r.priorite}, 'Récurrente', ${r.id}, ${r.prive_pour ?? null}, ${r.magasin ?? null})`;
   }
 }
 
@@ -119,7 +121,7 @@ app.get("/api/taches/recurrentes", async (c) => {
   const prive = c.req.query("prive") === "1";
   const rows = (prive
     ? await sql`SELECT id, texte, unite, intervalle, jour_semaine, jour_mois, priorite, actif, to_char(prochaine, 'YYYY-MM-DD') AS prochaine FROM taches_rec WHERE prive_pour = ${moi(c)} ORDER BY texte`
-    : await sql`SELECT id, texte, unite, intervalle, jour_semaine, jour_mois, priorite, actif, to_char(prochaine, 'YYYY-MM-DD') AS prochaine FROM taches_rec WHERE prive_pour IS NULL ORDER BY texte`) as any[];
+    : await sql`SELECT id, texte, unite, intervalle, jour_semaine, jour_mois, priorite, actif, to_char(prochaine, 'YYYY-MM-DD') AS prochaine FROM taches_rec WHERE prive_pour IS NULL AND (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)}) ORDER BY texte`) as any[];
   return c.json(rows.map(versRec));
 });
 
@@ -138,7 +140,7 @@ app.post("/api/recurrentes", async (c) => {
   const prochaine = premiere(regle, await AUJ());
   const id = Number(b.id);
   if (id > 0) await sql`UPDATE taches_rec SET texte = ${texte}, unite = ${unite}, intervalle = ${intervalle}, jour_semaine = ${jourSemaine}, jour_mois = ${jourMois}, priorite = ${b.priorite === true}, prochaine = ${prochaine}::date WHERE id = ${id}`;
-  else await sql`INSERT INTO taches_rec (texte, unite, intervalle, jour_semaine, jour_mois, priorite, prochaine, prive_pour) VALUES (${texte}, ${unite}, ${intervalle}, ${jourSemaine}, ${jourMois}, ${b.priorite === true}, ${prochaine}::date, ${prive ? moi(c) : null})`;
+  else await sql`INSERT INTO taches_rec (texte, unite, intervalle, jour_semaine, jour_mois, priorite, prochaine, prive_pour, magasin) VALUES (${texte}, ${unite}, ${intervalle}, ${jourSemaine}, ${jourMois}, ${b.priorite === true}, ${prochaine}::date, ${prive ? moi(c) : null}, ${magDe(c)})`;
   return c.json({ message: "Tâche récurrente enregistrée." });
 });
 app.post("/api/recurrentes/etat", async (c) => {
@@ -167,6 +169,7 @@ app.get("/api/taches", async (c) => {
       cl.telephone, trim(cl.prenom || ' ' || cl.nom) AS client, t.marque || ' ' || t.modele AS trott
     FROM taches k LEFT JOIN reparations r ON r.id = k.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id LEFT JOIN trottinettes t ON t.id = r.trottinette_id
     WHERE (k.fait = false OR k.fait_le > now() - interval '2 days') AND (k.prive_pour IS NULL OR k.prive_pour = ${moi(c)})
+      AND (${magDe(c)}::text IS NULL OR k.magasin IS NULL OR k.magasin = ${magDe(c)} OR (k.magasin IS NULL AND r.magasin = ${magDe(c)}))
     ORDER BY k.fait, (k.epingle OR k.priorite) DESC, k.echeance NULLS LAST, k.id`) as any[];
   return c.json(rows.map(vers));
 });
@@ -177,7 +180,7 @@ app.post("/api/taches", async (c) => {
   if (!texte) throw new AppError(400, "Écris la tâche.");
   const u = c.get("user");
   const e = /^\d{4}-\d{2}-\d{2}$/.test(String(b.echeance ?? "")) ? String(b.echeance) : null;
-  await sql`INSERT INTO taches (texte, echeance, epingle, priorite, cree_par, prive_pour) VALUES (${texte}, ${e}, ${b.epingle === true}, ${b.priorite === true}, ${u?.prenom ?? ""}, ${b.prive === true ? moi(c) : null})`;
+  await sql`INSERT INTO taches (texte, echeance, epingle, priorite, cree_par, prive_pour, magasin) VALUES (${texte}, ${e}, ${b.epingle === true}, ${b.priorite === true}, ${u?.prenom ?? ""}, ${b.prive === true ? moi(c) : null}, ${magDe(c)})`;
   return c.json({ message: "Tâche ajoutée." });
 });
 
