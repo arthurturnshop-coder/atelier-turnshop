@@ -33,7 +33,7 @@ function vCreer(){
   h+="<div class='cre-sec pan'><div class='cre-h'><span class='cre-n'>4</span>"+(m==="devis"?"Objet du devis":"Panne décrite par le client")+"</div>"
     +(m==="devis"?"":"<div class='cre-chips cre-pn'>"+LP.map(function(t){return"<button type='button' class='cre-pb' data-act='crePanne' data-t='"+esc(t)+"'>+ "+esc(t)+"</button>"}).join("")+"</div>")
     +"<textarea id='cr-p' rows='3' placeholder='"+(m==="devis"?"Ex : devis changement de batterie":"Panne décrite par le client")+"'></textarea>"
-    +"<div class='cre-2'><select id='cr-e'><option value=''>État à l arrivée…</option>"+LE.map(function(t){return"<option>"+t+"</option>"}).join("")+"</select><textarea id='cr-r' rows='1' placeholder='Remarques' style='min-height:46px'></textarea></div></div>";
+    +"<div class='cre-2'><select id='cr-e'><option value=''>État à l arrivée…</option>"+LE.map(function(t){return"<option>"+t+"</option>"}).join("")+"</select><textarea id='cr-r' rows='1' placeholder='Remarques' style='min-height:46px'></textarea></div><textarea id='cr-n' rows='2' placeholder='🔒 Commentaire privé (interne : jamais sur le ticket ni pour le client)' style='margin-top:10px;background:#fff8e1'></textarea></div>";
   h+="</div>";
   // 5. Options
   h+="<div class='cre-sec'><div class='cre-h'><span class='cre-n'>5</span>Options</div><div class='cre-chips'>"
@@ -112,7 +112,7 @@ async function creRun(payer){
     else if(CRE.tid&&CRE.tcid===cid)tid=CRE.tid;
     else{if(!v("ct-m")||!v("ct-mo"))throw new Error("Indique la marque et le modèle de la trottinette.");
       var dt=await api("/trottinettes",{customerId:cid,marque:v("ct-m"),modele:v("ct-mo"),serie:v("ct-s")||("NC-"+Date.now())});tid=dt.id;CRE.tid=tid;CRE.tcid=cid}
-    var d=await api("/reparations",{customerId:cid,trottinetteId:tid,panne:(m==="devis"?"Devis : ":"")+pn,etat:v("cr-e"),remarques:v("cr-r"),boite:v("cr-b"),affaires:affairesLire("cr"),codeAcces:v("cr-k"),dateDepot:v("cr-d"),enMagasin:!(abs&&abs.checked),sousGarantie:!!(gar&&gar.checked),repday:!!(document.getElementById("cr-rep")&&document.getElementById("cr-rep").checked),echeance:v("cr-ech"),statut:v("cr-st")});
+    var d=await api("/reparations",{customerId:cid,trottinetteId:tid,panne:(m==="devis"?"Devis : ":"")+pn,etat:v("cr-e"),remarques:v("cr-r"),notePrivee:v("cr-n"),boite:v("cr-b"),affaires:affairesLire("cr"),codeAcces:v("cr-k"),dateDepot:v("cr-d"),enMagasin:!(abs&&abs.checked),sousGarantie:!!(gar&&gar.checked),repday:!!(document.getElementById("cr-rep")&&document.getElementById("cr-rep").checked),echeance:v("cr-ech"),statut:v("cr-st")});
     await affairesAutreSave(d.id,"cr",affairesLire("cr").indexOf("Autre")>=0?affairesAutreLire("cr"):"");
     for(var li=0;li<lns.length;li++)await api("/devis/ligne",{repairId:d.id,type:lns[li].type,libelle:lns[li].libelle,quantite:lns[li].quantite,prix:lns[li].prix,variantId:lns[li].variantId||"",sku:lns[li].sku||"",barcode:lns[li].barcode||"",marque:lns[li].marque||""});
     if(payer){try{await api("/reparations/acompte",{mdpCaissier:codeP,repairId:d.id,paiements:pays});ACS=[];bigOk("Acompte encaissé","")}catch(e2){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e2.message+" (tu peux l encaisser sur la fiche).");payer=false}}
