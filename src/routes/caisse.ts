@@ -104,6 +104,8 @@ await sql`ALTER TABLE ventes ADD COLUMN IF NOT EXISTS numero_facture TEXT`;
 await sql`ALTER TABLE ventes ADD COLUMN IF NOT EXISTS acompte_total_cents INT`;
 await sql`ALTER TABLE ventes ADD COLUMN IF NOT EXISTS acompte_reste_cents INT`;
 // Les factures d'acompte déjà émises sans numéro en reçoivent un (même suite que les factures, dans l'ordre).
+// Les encaissements sans boutique (paiements en ligne) sont ceux d'Amiens.
+await sql`UPDATE ventes SET magasin = 'Amiens' WHERE magasin IS NULL OR magasin = ''`;
 await sql`UPDATE ventes v SET numero_facture = 'F-' || to_char(v.cree_le, 'YYYY') || '-' || lpad(nextval('facture_seq')::text, 5, '0') FROM (SELECT id FROM ventes WHERE type = 'acompte' AND numero_facture IS NULL ORDER BY id) x WHERE v.id = x.id`;
 // Case de rangement (A1, B12…) d'un produit Shopify : mémorisée ici, ou reprise du stock local si le produit y est.
 await sql`CREATE TABLE IF NOT EXISTS emplacements_produits (variant_id TEXT PRIMARY KEY, emplacement TEXT NOT NULL DEFAULT '', maj_le TIMESTAMPTZ NOT NULL DEFAULT now())`;

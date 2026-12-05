@@ -243,7 +243,7 @@ export async function enregistrePaiementWeb(pid: number, orderId: string) {
   const [p] = (await sql`SELECT * FROM paiements_web WHERE id = ${pid} AND statut = 'attente'`) as any[];
   if (!p) return;
   await sql.begin(async (tx: any) => {
-    const [v] = (await tx`INSERT INTO ventes (client_id, reparation_id, magasin, vendeur, total_cents, points_gagnes, type) VALUES (${p.client_id}, ${p.reparation_id}, NULL, 'En ligne', ${p.montant_cents}, 0, 'acompte') RETURNING id`) as any[];
+    const [v] = (await tx`INSERT INTO ventes (client_id, reparation_id, magasin, vendeur, total_cents, points_gagnes, type) VALUES (${p.client_id}, ${p.reparation_id}, 'Amiens', 'En ligne', ${p.montant_cents}, 0, 'acompte') RETURNING id`) as any[];
     await tx`INSERT INTO vente_lignes (vente_id, libelle, quantite, prix_unitaire_cents, type) VALUES (${v.id}, ${"Paiement en ligne " + pcn(p.reparation_id)}, 1, ${p.montant_cents}, 'article')`;
     await tx`INSERT INTO vente_paiements (vente_id, moyen, montant_cents) VALUES (${v.id}, 'en_ligne', ${p.montant_cents})`;
     await tx`UPDATE paiements_web SET statut = 'paye', order_id = ${orderId}, vente_id = ${v.id} WHERE id = ${pid}`;
