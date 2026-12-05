@@ -168,6 +168,8 @@ async function ticketCommanderLignes0(vid,lignes,vt){
   vt=vt||await venteDeTicket(vid);
   var cid=vt&&vt.clientId;
   if(!cid){toastKo("Ticket sans client : impossible de lier la commande.");return false}
+  if(vt&&vt.reparationId){try{var ex=await api("/reparation?id="+vt.reparationId),dj=(ex.devis&&ex.devis.lignes||[]).filter(function(l){return lignes.some(function(x){return x.libelle===l.libelle})&&l.commande});
+    if(dj.length&&!confirm("« "+dj[0].libelle+" » est déjà commandé pour ce ticket. Commander quand même une deuxième fois ?"))return false}catch(e0){}}
   try{
     var cl=(await api("/caisse/client?id="+cid)).client;
     var r=await api("/devis-simples",{clientId:cid,nom:cl.name,telephone:cl.phone||"",email:cl.email||"",lignes:lignes.map(function(x){return{type:"piece",libelle:x.libelle,quantite:x.quantite,prix:x.prix,variantId:"",sku:"",barcode:"",series:""}})});

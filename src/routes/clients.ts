@@ -8,7 +8,11 @@ export async function fiche(id: number) {
   const [client] = await sql`SELECT * FROM clients WHERE id = ${id}`;
   if (!client) throw new AppError(404, "Client introuvable.");
   const trottinettes = await sql`SELECT * FROM trottinettes WHERE client_id = ${id} ORDER BY id`;
-  const reparations = await sql`SELECT * FROM reparations WHERE client_id = ${id} AND supprime_le IS NULL ORDER BY id DESC`;
+  const reparationsTout = (await sql`SELECT * FROM reparations WHERE client_id = ${id} AND supprime_le IS NULL ORDER BY id DESC`) as any[];
+  // Une commande client crée un dossier en coulisses avec une « trottinette à préciser » : ni l'un ni l'autre n'ont leur place dans les véhicules du client (ils vivent dans Commandes).
+  const reparations = reparationsTout.filter((r: any) => r.commande_client !== true);
+  const cachees = new Set(reparationsTout.filter((r: any) => r.commande_client === true).map((r: any) => r.trottinette_id));
+  const trottsVisibles = (trottinettes as any[]).filter((t: any) => !cachees.has(t.id) || reparations.some((r: any) => r.trottinette_id === t.id));
   const journal = await sql`SELECT j.reparation_id, j.date, j.type, j.texte FROM journal j JOIN reparations r ON r.id = j.reparation_id WHERE r.client_id = ${id} ORDER BY j.id`;
   return {
     id: client.id,
@@ -19,7 +23,7 @@ export async function fiche(id: number) {
     phone: client.telephone,
     shopifyId: client.shopify_id,
     creeLe: client.cree_le,
-    trottinettes: trottinettes.map((t: any) => ({
+    trottinettes: trottsVisibles.map((t: any) => ({
       ...t,
       reparations: reparations
         .filter((r: any) => r.trottinette_id === t.id)
