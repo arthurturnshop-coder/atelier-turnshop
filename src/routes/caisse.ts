@@ -410,6 +410,9 @@ app.post("/api/caisse/encaisser", async (c) => {
   }
   if (reparationId) {
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${reparationId}, 'caisse', ${`Encaissement de ${(totalCents / 100).toFixed(2)} €${signature(c)}`})`;
+    // Facturation d'une commande client : les pièces arrivées et destinées au client sont remises au client, la commande s'archive toute seule.
+    const rem = (await sql`UPDATE commande_lignes SET remise_le = now(), remise_par = ${vendeur ?? ""}, boite = NULL WHERE reparation_id = ${reparationId} AND statut = 'recue' AND remise_le IS NULL AND devis_ligne_id IN (SELECT id FROM devis_lignes WHERE reparation_id = ${reparationId} AND remise_client) RETURNING libelle`) as any[];
+    if (rem.length) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${reparationId}, 'note', ${`Facturé en caisse : pièce(s) remise(s) au client (${rem.map((x) => x.libelle).join(", ")})${signature(c)}`})`;
   }
   if (await commandesActives()) await creerCommandeShopify(v.id);
   if (clientId) void envoyerAvis(v.id);
