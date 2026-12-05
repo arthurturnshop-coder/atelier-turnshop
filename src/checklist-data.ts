@@ -122,4 +122,5 @@ export const MODIFS: Modif[] = [
   { id: "m118", date: "2026-12-05", titre: "Connexion : la touche Entrée valide", ou: "Écrans de connexion (mot de passe, code, secours)", detail: "Plus besoin de cliquer sur le bouton." },
   { id: "m119", date: "2026-12-05", titre: "Vocabulaire unique : « 🛒 À commander » partout", ou: "Fiche, listes, caisse, commandes", detail: "Mêmes mots et même icône dans les boutons, étiquettes, filtres et menus." },
   { id: "m120", date: "2026-12-05", titre: "Devis validé par le client : vue liste « ✅ Devis validé » avec le nom du client", ou: "Atelier > Réparations (filtre « Devis validé »), Tâches", detail: "Nouvelle vue liste des réparations dont le devis est validé, avec compteur. La tâche créée à l'acceptation/refus du devis affiche maintenant le nom du client." },
+  { id: "m121", date: "2026-12-05", titre: "Création de prise en charge : « Statut de départ » remonté au-dessus de « Boîte de rangement »", ou: "+ Prise en charge (bloc 3) et prise en charge depuis le profil client", detail: "Le choix À faire / Diagnostic / À commander est maintenant en premier dans le bloc, avant la boîte de rangement." },
 ];

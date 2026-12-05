@@ -29,7 +29,7 @@ function vCreer(){
   h+="</div>";
   // 3-4. Bloc gauche : code, rangement, repday, affaires — bloc droit : panne (toute la hauteur)
   h+="<div class='pec2 cre-full'>";
-  h+="<div class='cre-sec'><div class='cre-h'><span class='cre-n'>3</span>Mot de passe, rangement, affaires</div>"+boiteSelect("cr-b")+affairesBox("cr")+"<div class='cre-2' style='margin-top:10px'><input id='cr-k' placeholder='🔑 Code / mot de passe (facultatif)'><input id='cr-d' type='date' value='"+today()+"'></div><label style='display:flex;gap:10px;align-items:center;margin-top:10px;font-weight:800;font-size:16px;color:#c0392b;border:2px solid #c0392b;border-radius:8px;padding:10px 12px;background:#fde8e8'><input id='cr-rep' type='checkbox' style='width:22px;height:22px;margin:0'> ⚡ Repday (réparation dans la journée)</label><div class='muted' style='margin-top:8px'>📅 Prévue pour</div>"+echSelect("cr-ech","")+"</div>";
+  h+="<div class='cre-sec'><div class='cre-h'><span class='cre-n'>3</span>Mot de passe, rangement, affaires</div>"+(m==="prise"?stDepart("cr-st"):"")+boiteSelect("cr-b")+affairesBox("cr")+"<div class='cre-2' style='margin-top:10px'><input id='cr-k' placeholder='🔑 Code / mot de passe (facultatif)'><input id='cr-d' type='date' value='"+today()+"'></div><label style='display:flex;gap:10px;align-items:center;margin-top:10px;font-weight:800;font-size:16px;color:#c0392b;border:2px solid #c0392b;border-radius:8px;padding:10px 12px;background:#fde8e8'><input id='cr-rep' type='checkbox' style='width:22px;height:22px;margin:0'> ⚡ Repday (réparation dans la journée)</label><div class='muted' style='margin-top:8px'>📅 Prévue pour</div>"+echSelect("cr-ech","")+"</div>";
   h+="<div class='cre-sec pan'><div class='cre-h'><span class='cre-n'>4</span>"+(m==="devis"?"Objet du devis":"Panne décrite par le client")+"</div>"
     +(m==="devis"?"":"<div class='cre-chips cre-pn'>"+LP.map(function(t){return"<button type='button' class='cre-pb' data-act='crePanne' data-t='"+esc(t)+"'>+ "+esc(t)+"</button>"}).join("")+"</div>")
     +"<textarea id='cr-p' rows='3' placeholder='"+(m==="devis"?"Ex : devis changement de batterie":"Panne décrite par le client")+"'></textarea>"
@@ -39,7 +39,7 @@ function vCreer(){
   h+="<div class='cre-sec'><div class='cre-h'><span class='cre-n'>5</span>Options</div><div class='cre-chips'>"
     +"<label><input id='cr-abs' type='checkbox'"+(m!=="prise"?" checked":"")+"> Pas encore en magasin (rendez-vous)</label>"
     +"<label><input id='cr-gar' type='checkbox'> Sous garantie</label>"
-    +(m==="prise"?"<label><input id='cr-pec' type='checkbox' checked> Imprimer le ticket</label>":"")+"</div>"+(m==="prise"?stDepart("cr-st"):"")
+    +(m==="prise"?"<label><input id='cr-pec' type='checkbox' checked> Imprimer le ticket</label>":"")+"</div>"
     +(m==="prise"?"<div style='display:flex;align-items:center;gap:10px'><span class='muted'>Nombre de tickets</span>"+pecNbSelect("cr")+"</div>":"")+"</div>";
   h+="</div>";
   if(m==="prise")h+=creDevisHtml()+creAcompteHtml();
