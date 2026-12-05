@@ -15,10 +15,10 @@ function vEnc(){
   if(FICHE){vFiche();return}
   app.innerHTML=subHtml()+"<div id='vues' class='vues'></div><div id='liste'>Chargement…</div>";
   loadEnc()}
-var VUES=[["tout","Tout"],["rdv","Rendez-vous"],["afaire","À faire"],["diag","🔍 Diagnostic"],["repday","⚡ Repday"],["attente","En attente de validation"],["valide","✅ Devis validé"],["acommander","🛒 À commander"],["commande","En commande"],["pretes","Prêtes"],["garantie","Sous garantie"],["pieces","🛠 Pièces garantie"]];
+var VUES=[["tout","Tout"],["rdv","Rendez-vous"],["afaire","À faire"],["diag","🔍 Diagnostic"],["repday","⚡ Repday"],["attente","En attente de validation"],["valide","✅ Devis validé"],["acommander","🛒 À commander"],["commande","En attente de pièce"],["pretes","Prêtes"],["garantie","Sous garantie"],["pieces","🛠 Pièces garantie"]];
 function vuesHtml(cpt){
   return VUES.map(function(x){return"<button class='v-"+x[0]+(VUE===x[0]?" on":"")+"' data-act='vue' data-vue='"+x[0]+"'>"+x[1]+"<b>"+(x[0]==="pieces"?(SAV?SAV.length:0):(cpt?cpt[x[0]=="rdv"?"rdv":x[0]]:0))+"</b></button>"}).join("")}
-function stLib(s){return s==="en attente de pièce"?"🛒 à commander":s}
+function stLib(s){return s==="en attente de pièce"?"🛒 à commander":s==="en commande"?"en attente de pièce":s}
 function stDepart(id){return"<div class='muted' style='margin-top:8px'>Statut de départ</div><select id='"+id+"'><option value='à faire'>✅ À faire</option><option value='diagnostic'>🔍 Diagnostic</option><option value='en attente de pièce'>🛒 À commander</option></select>"}
 function echIso(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
 function echFr(iso){var p=iso.split("-");var d=new Date(+p[0],+p[1]-1,+p[2]);return["dim.","lun.","mar.","mer.","jeu.","ven.","sam."][d.getDay()]+" "+p[2]+"/"+p[1]}
