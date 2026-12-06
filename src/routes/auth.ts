@@ -49,36 +49,39 @@ app.post("/auth/connexion", async (c) => {
   return c.json({ token, prenom: u.prenom, role: u.role, magasin });
 });
 
-// Accès de secours par email : un code à 8 chiffres, valable 10 min, envoyé aux gérants (SECOURS_EMAILS dans Railway pour changer les adresses).
-const SECOURS_DEST = () => (Bun.env.SECOURS_EMAILS || "arthurturnshop@gmail.com,antoineturnshop@gmail.com").split(",").map((x) => x.trim()).filter(Boolean);
-const hashSecours = (c: string) => createHash("sha256").update("turn-secours:" + c).digest("hex");
+// Accès de secours : un mot de passe provisoire (10 caractères), valable 10 min, à usage unique, envoyé uniquement à hello@turnshop.fr.
+const SECOURS_DEST = () => ["hello@turnshop.fr"];
+const ALPHA_SECOURS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const normSecours = (c: string) => String(c ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const hashSecours = (c: string) => createHash("sha256").update("turn-secours:" + normSecours(c)).digest("hex");
 
 app.post("/auth/secours-code", async (c) => {
   const { envoiEmail, brevoConfigure } = await import("../brevo"); // import différé : un import statique retarderait ce module après les autres routes
-  if (!brevoConfigure()) throw new AppError(503, "L'envoi d'emails n'est pas branché (Brevo) : utilise le mot de passe équipe.");
+  if (!brevoConfigure()) throw new AppError(503, "L'envoi d'emails n'est pas branché (Brevo) : réessaie plus tard.");
   const [r] = (await sql`SELECT count(*)::int AS h, count(*) FILTER (WHERE cree_le > now() - interval '60 seconds')::int AS m FROM secours_codes WHERE cree_le > now() - interval '1 hour'`) as any[];
   if (r.m > 0) throw new AppError(429, "Un code vient d'être envoyé. Attends 1 minute avant d'en redemander un.");
   if (r.h >= 5) throw new AppError(429, "Trop de demandes. Réessaie dans une heure.");
-  const code = String(randomInt(0, 100_000_000)).padStart(8, "0");
+  const brut = Array.from({ length: 10 }, () => ALPHA_SECOURS[randomInt(0, ALPHA_SECOURS.length)]).join("");
+  const code = brut.slice(0, 5) + "-" + brut.slice(5);
   await sql`UPDATE secours_codes SET utilise = true WHERE utilise = false`;
   await sql`INSERT INTO secours_codes (hash, expire) VALUES (${hashSecours(code)}, now() + interval '10 minutes')`;
   const quand = new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" });
-  const texte = `Code d'accès de secours à l'atelier TURN : ${code}\n\nValable 10 minutes, utilisable une seule fois. Demandé le ${quand}.\n\nSi personne de l'équipe n'a demandé ce code, ignore ce message.`;
+  const texte = `Mot de passe provisoire (accès de secours à l'atelier TURN) : ${code}\n\nValable 10 minutes, utilisable une seule fois. Demandé le ${quand}.\n\nSi personne de l'équipe n'a demandé cet accès, ignore ce message.`;
   let ok = 0;
-  for (const a of SECOURS_DEST()) { try { await envoiEmail(a, "Code d'accès de secours : " + code, texte); ok++; } catch { /* on tente les autres adresses */ } }
-  if (!ok) throw new AppError(502, "L'email n'a pas pu partir. Utilise le mot de passe équipe.");
-  return c.json({ message: "Code envoyé aux gérants par email (valable 10 min)." });
+  for (const a of SECOURS_DEST()) { try { await envoiEmail(a, "Mot de passe provisoire atelier : " + code, texte); ok++; } catch { /* on tente les autres adresses */ } }
+  if (!ok) throw new AppError(502, "L'email n'a pas pu partir, réessaie.");
+  return c.json({ message: "Mot de passe provisoire envoyé à hello@turnshop.fr (valable 10 min)." });
 });
 
 app.post("/auth/secours-verif", async (c) => {
   const b = await c.req.json().catch(() => ({}));
-  const code = String(b.code ?? "").replace(/\D/g, "");
+  const code = normSecours(b.code);
   const [k] = (await sql`SELECT id, hash, essais FROM secours_codes WHERE utilise = false AND expire > now() ORDER BY id DESC LIMIT 1`) as any[];
-  if (!k) throw new AppError(403, "Aucun code valide : demande-en un nouveau.");
-  if (code.length !== 8 || hashSecours(code) !== k.hash) {
+  if (!k) throw new AppError(403, "Aucun mot de passe provisoire valide : demande-en un nouveau.");
+  if (code.length !== 10 || hashSecours(code) !== k.hash) {
     const n = k.essais + 1;
     await sql`UPDATE secours_codes SET essais = ${n}, utilise = ${n >= 5} WHERE id = ${k.id}`;
-    throw new AppError(403, n >= 5 ? "Trop d'erreurs : demande un nouveau code." : "Code incorrect.");
+    throw new AppError(403, n >= 5 ? "Trop d'erreurs : demande un nouveau mot de passe." : "Mot de passe provisoire incorrect.");
   }
   await sql`UPDATE secours_codes SET utilise = true WHERE id = ${k.id}`;
   const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;

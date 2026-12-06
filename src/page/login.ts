@@ -1,5 +1,5 @@
 export const LOGIN = `function vLogin(){
-  var l=LG,h="<div class='card login'>";
+  var l=LG,h="<div class='lgfull'><div class='lgbox'><div class='lgtitle'>FS<span> by TURN Shop</span></div><div class='lgsub'>Atelier · Caisse · Stock</div>";
   if(l.step==="mag"){
     h+="<div class='step'>Quel magasin ?</div><div class='mags'><button data-act='chooseMag' data-mag='Amiens'>Amiens</button><button data-act='chooseMag' data-mag='Rouen'>Rouen</button></div>";
   }else if(l.step==="prof"){
@@ -13,9 +13,9 @@ export const LOGIN = `function vLogin(){
     else h+="<input id='pw' type='password' placeholder='Mot de passe' autocomplete='current-password'>";
     h+="<button data-act='connect'>Entrer</button><button class='sec' data-act='loginBackProf'>Retour</button>";
   }else if(l.step==="secours"){
-    h+="<div class='step'>Accès de secours · "+esc(l.magasin)+"</div><input id='ps' type='password' placeholder='Mot de passe équipe' autocomplete='current-password'><button data-act='secoursConnect'>Entrer</button><div class='step' style='margin-top:12px'>Ou par email</div><button class='sec' data-act='secoursMail'>Recevoir un code par email</button><input id='sc' inputmode='numeric' maxlength='8' placeholder='Code à 8 chiffres reçu par email' autocomplete='one-time-code'><button data-act='secoursCode'>Entrer avec le code</button><button class='sec' data-act='loginBackProf'>Retour</button>";
+    h+="<div class='step'>Accès de secours · "+esc(l.magasin)+"</div><div class='muted' style='text-align:center'>Un mot de passe provisoire est envoyé par e-mail à l'adresse de la société. Il est valable 10 minutes et ne sert qu'une fois.</div><button class='sec' data-act='secoursMail'>Recevoir un mot de passe provisoire par e-mail</button><input id='sc' maxlength='14' placeholder='Mot de passe provisoire' autocomplete='one-time-code' autocapitalize='characters' style='text-align:center;letter-spacing:2px'><button data-act='secoursCode'>Entrer</button><button class='sec' data-act='loginBackProf'>Retour</button>";
   }
-  h+="<div class='muted'>"+esc(MSG)+"</div></div>";
+  h+="<div class='lgmsg'>"+esc(MSG)+"</div></div></div>";
   app.innerHTML=h;nav.innerHTML=""}
 async function loadProfils(mag){
   LG={step:"prof",magasin:mag,profils:null};MSG="";render();
@@ -60,6 +60,5 @@ async function logout(){
 document.addEventListener("keydown",function(e){
   if(e.key!=="Enter")return;var t=e.target;if(!t||!t.id)return;
   if(t.id==="pw"||t.id==="pw2")connect();
-  else if(t.id==="ps")secoursConnect();
-  else if(t.id==="sc")secoursCode()});
+    else if(t.id==="sc")secoursCode()});
 `;

@@ -284,6 +284,20 @@ body{background:#d9ded9}
 .tk.acmd{border-left-color:#e67e22}.khead.k-acmd{color:#e67e22;border-bottom-color:#e67e22}.vues button.v-acommander{border-color:#e67e22;color:#e67e22}.vues button.v-acommander.on{background:#e67e22;color:#fff}
 .khead.k-dg{color:#2471a3;border-bottom-color:#2471a3}.tk.dg{border-left-color:#2471a3}.vues button.v-diag{border-color:#2471a3;color:#2471a3}.vues button.v-diag.on{background:#2471a3;color:#fff}
 .tk.ex{box-shadow:0 0 0 2px #c0392b;background:#fff5f4}
-.qlive{max-height:230px;overflow:auto;margin:0 0 8px}.qline{display:block;width:100%;text-align:left;min-height:0;padding:5px 10px;margin:0 0 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dshbtns{flex-wrap:nowrap!important}.dshbtns button{flex:1 1 0!important;white-space:nowrap;padding:12px 6px;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis}.qrow{display:flex;gap:4px;margin:0 0 2px}.qrow .qline{flex:1 1 auto;margin:0;min-width:0}.qprof{flex:0 0 auto;width:auto;min-height:0;margin:0;padding:5px 10px;font-size:14px}</style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
+.qlive{max-height:230px;overflow:auto;margin:0 0 8px}.qline{display:block;width:100%;text-align:left;min-height:0;padding:5px 10px;margin:0 0 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dshbtns{flex-wrap:nowrap!important}.dshbtns button{flex:1 1 0!important;white-space:nowrap;padding:12px 6px;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis}.qrow{display:flex;gap:4px;margin:0 0 2px}.qrow .qline{flex:1 1 auto;margin:0;min-width:0}.qprof{flex:0 0 auto;width:auto;min-height:0;margin:0;padding:5px 10px;font-size:14px}.lgfull{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;background:radial-gradient(circle at 20% 15%,#2f7d4f 0,#1c5a34 38%,#0f3320 100%)}
+.lgbox{width:100%;max-width:440px;background:#fff;border-radius:24px;padding:30px 26px 22px;box-shadow:0 24px 70px rgba(0,0,0,.45);text-align:center}
+.lgtitle{font-size:40px;font-weight:800;letter-spacing:-1px;color:#14452a;line-height:1}
+.lgtitle span{font-size:20px;font-weight:600;letter-spacing:0;color:#555}
+.lgsub{color:#7a857e;font-size:13px;letter-spacing:2px;text-transform:uppercase;margin:8px 0 22px}
+.lgbox .step{font-size:18px;font-weight:700;margin:0 0 14px;color:#14452a}
+.lgbox .mags{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lgbox .mags button{min-height:110px;font-size:24px;font-weight:700;border-radius:18px;border:none;background:linear-gradient(160deg,#1c5a34,#2f7d4f);color:#fff;box-shadow:0 6px 16px rgba(28,90,52,.35)}
+.lgbox .pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:0 0 12px}
+.lgbox .pgrid button{min-height:78px;border-radius:16px;border:1px solid #d3dbd5;background:#f4f8f5;color:#14452a;font-weight:700}
+.lgbox input{text-align:center;border-radius:14px;padding:14px;margin:6px 0}
+.lgbox button{width:100%;border-radius:14px;margin:6px 0}
+.lgbox button.link{background:none;border:none;color:#7a857e;font-size:14px;text-decoration:underline;min-height:0;width:auto;padding:6px}
+.lgmsg{min-height:20px;margin-top:10px;color:#b00020;font-size:14px}
+</style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
