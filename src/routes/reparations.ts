@@ -195,7 +195,8 @@ app.get("/api/reparation", async (c) => {
   const cmds = (await sql`SELECT l.id, l.libelle, l.statut, COALESCE(l.suivi, co.suivi) AS suivi, f.nom AS fournisseur, l.commandee_le, l.recue_le FROM commande_lignes l JOIN fournisseurs f ON f.id = l.fournisseur_id LEFT JOIN commandes co ON co.id = l.commande_id WHERE l.reparation_id = ${id} AND l.statut <> 'panier' ORDER BY l.id`) as any[];
   const [tc] = (await sql`SELECT code_acces FROM trottinettes WHERE id = ${r.trottinette_id}`) as any[];
   r.express = ((await sql`SELECT 1 AS x FROM devis_lignes WHERE reparation_id = ${id} AND libelle ILIKE 'express%' LIMIT 1`) as any[]).length > 0;
-  return c.json({ ...ligneListe(r, journal), commandes: cmds.map((l) => ({ id: l.id, libelle: l.libelle, statut: l.statut, suivi: l.suivi ?? "", fournisseur: l.fournisseur, jours: l.commandee_le ? Math.floor((Date.now() - new Date(l.commandee_le).getTime()) / 86400000) : 0 })), trottinetteId: r.trottinette_id, codeAcces: tc?.code_acces ?? "", devis: await devisDe(id), acompte: await acomptesDe(id), statuts: STATUTS, ticketEntete: (await lireTicket()).entete, gardeInfo: { franchiseJours: GARDE.franchiseJours, prixCents: GARDE.prixCents, abandonJour: GARDE.abandonJour } });
+  const photos = (await sql`SELECT id, nom FROM reparation_photos WHERE reparation_id = ${id} ORDER BY id`) as any[];
+  return c.json({ ...ligneListe(r, journal), photos: photos.map((p) => ({ id: p.id, nom: p.nom })), commandes: cmds.map((l) => ({ id: l.id, libelle: l.libelle, statut: l.statut, suivi: l.suivi ?? "", fournisseur: l.fournisseur, jours: l.commandee_le ? Math.floor((Date.now() - new Date(l.commandee_le).getTime()) / 86400000) : 0 })), trottinetteId: r.trottinette_id, codeAcces: tc?.code_acces ?? "", devis: await devisDe(id), acompte: await acomptesDe(id), statuts: STATUTS, ticketEntete: (await lireTicket()).entete, gardeInfo: { franchiseJours: GARDE.franchiseJours, prixCents: GARDE.prixCents, abandonJour: GARDE.abandonJour } });
 });
 
 // Nouvelle prise en charge. enMagasin:false = rendez-vous, sousGarantie:true = garantie.
@@ -563,4 +564,34 @@ app.post("/api/devis/ligne/type", async (c) => {
   await sql`UPDATE devis_lignes SET type = ${type} WHERE id = ${id}`;
   await sql`UPDATE reparations SET maj_le = now() WHERE id = ${l.reparation_id}`;
   return c.json({ devis: await devisDe(l.reparation_id) });
+});
+
+// ---- Photos de l'état du véhicule (à l'arrivée) ----
+await sql`CREATE TABLE IF NOT EXISTS reparation_photos (id SERIAL PRIMARY KEY, reparation_id INT NOT NULL, nom TEXT NOT NULL DEFAULT '', mime TEXT NOT NULL, data BYTEA NOT NULL, par TEXT, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
+await sql`CREATE INDEX IF NOT EXISTS reparation_photos_rep ON reparation_photos (reparation_id)`;
+app.post("/api/reparations/photo", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [r] = (await sql`SELECT id FROM reparations WHERE id = ${Number(b.id)} AND supprime_le IS NULL`) as any[];
+  if (!r) throw new AppError(404, "Réparation introuvable.");
+  const mime = String(b.mime ?? "").toLowerCase();
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) throw new AppError(400, "Format accepté : photo JPG, PNG ou WEBP.");
+  const data = Buffer.from(String(b.data ?? ""), "base64");
+  if (!data.length) throw new AppError(400, "Photo vide.");
+  if (data.length > 6 * 1024 * 1024) throw new AppError(400, "Photo trop lourde (6 Mo maximum).");
+  const [n] = (await sql`SELECT count(*)::int AS n FROM reparation_photos WHERE reparation_id = ${r.id}`) as any[];
+  if (n.n >= 12) throw new AppError(400, "12 photos maximum par réparation.");
+  await sql`INSERT INTO reparation_photos (reparation_id, nom, mime, data, par) VALUES (${r.id}, ${clean(b.nom, 120) || "photo"}, ${mime}, ${data}, ${(c.get("user") as any)?.prenom ?? ""})`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${r.id}, 'note', 'Photo de l''état du véhicule ajoutée')`;
+  return c.json({ ok: true, message: "Photo ajoutée." });
+});
+app.post("/api/reparations/photo/lire", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [p] = (await sql`SELECT mime, data FROM reparation_photos WHERE id = ${Number(b.id)}`) as any[];
+  if (!p) throw new AppError(404, "Photo introuvable.");
+  return c.json({ mime: p.mime, data: Buffer.from(p.data).toString("base64") });
+});
+app.post("/api/reparations/photo/supprimer", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  await sql`DELETE FROM reparation_photos WHERE id = ${Number(b.id)}`;
+  return c.json({ ok: true, message: "Photo retirée." });
 });
