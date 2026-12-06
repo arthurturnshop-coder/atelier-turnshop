@@ -8,6 +8,7 @@ import { remiseMulti } from "./prestations";
 import { acomptesDe } from "./acomptes";
 import { trouverMaitre } from "./maitres";
 import { GARDE, infosGarde } from "../garde";
+import { stockageActif, stockerFichier, lireFichier, supprimerFichier } from "../stockage";
 import { AppError, clean, exigeResponsable, magDe, signature } from "../util";
 
 // Numéro bidon : 060000000, 0666666666, 0612345678... (client sans portable).
@@ -569,6 +570,22 @@ app.post("/api/devis/ligne/type", async (c) => {
 // ---- Photos de l'état du véhicule (à l'arrivée) ----
 await sql`CREATE TABLE IF NOT EXISTS reparation_photos (id SERIAL PRIMARY KEY, reparation_id INT NOT NULL, nom TEXT NOT NULL DEFAULT '', mime TEXT NOT NULL, data BYTEA NOT NULL, par TEXT, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 await sql`CREATE INDEX IF NOT EXISTS reparation_photos_rep ON reparation_photos (reparation_id)`;
+await sql`ALTER TABLE reparation_photos ADD COLUMN IF NOT EXISTS cle TEXT`;
+await sql`ALTER TABLE reparation_photos ALTER COLUMN data DROP NOT NULL`;
+// Les photos déjà en base sont déplacées dans la zone de stockage (en arrière-plan, sans bloquer le démarrage).
+if (stockageActif()) {
+  (async () => {
+    try {
+      const vieilles = (await sql`SELECT id, reparation_id, mime FROM reparation_photos WHERE cle IS NULL AND data IS NOT NULL`) as any[];
+      for (const p of vieilles) {
+        const [d] = (await sql`SELECT data FROM reparation_photos WHERE id = ${p.id}`) as any[];
+        const cle = `photos/${p.reparation_id}/${p.id}.jpg`;
+        await stockerFichier(cle, Buffer.from(d.data), p.mime);
+        await sql`UPDATE reparation_photos SET cle = ${cle}, data = NULL WHERE id = ${p.id}`;
+      }
+    } catch (e) { console.error("Migration photos vers le stockage :", e); }
+  })();
+}
 app.post("/api/reparations/photo", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const [r] = (await sql`SELECT id FROM reparations WHERE id = ${Number(b.id)} AND supprime_le IS NULL`) as any[];
@@ -580,18 +597,29 @@ app.post("/api/reparations/photo", async (c) => {
   if (data.length > 6 * 1024 * 1024) throw new AppError(400, "Photo trop lourde (6 Mo maximum).");
   const [n] = (await sql`SELECT count(*)::int AS n FROM reparation_photos WHERE reparation_id = ${r.id}`) as any[];
   if (n.n >= 12) throw new AppError(400, "12 photos maximum par réparation.");
-  await sql`INSERT INTO reparation_photos (reparation_id, nom, mime, data, par) VALUES (${r.id}, ${clean(b.nom, 120) || "photo"}, ${mime}, ${data}, ${(c.get("user") as any)?.prenom ?? ""})`;
+  const par = (c.get("user") as any)?.prenom ?? "";
+  if (stockageActif()) {
+    const [ins] = (await sql`INSERT INTO reparation_photos (reparation_id, nom, mime, par) VALUES (${r.id}, ${clean(b.nom, 120) || "photo"}, ${mime}, ${par}) RETURNING id`) as any[];
+    const cle = `photos/${r.id}/${ins.id}.jpg`;
+    try { await stockerFichier(cle, data, mime); } catch (e) { await sql`DELETE FROM reparation_photos WHERE id = ${ins.id}`; throw new AppError(500, "Stockage indisponible, réessaie."); }
+    await sql`UPDATE reparation_photos SET cle = ${cle} WHERE id = ${ins.id}`;
+  } else {
+    await sql`INSERT INTO reparation_photos (reparation_id, nom, mime, data, par) VALUES (${r.id}, ${clean(b.nom, 120) || "photo"}, ${mime}, ${data}, ${par})`;
+  }
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${r.id}, 'note', 'Photo de l''état du véhicule ajoutée')`;
   return c.json({ ok: true, message: "Photo ajoutée." });
 });
 app.post("/api/reparations/photo/lire", async (c) => {
   const b = await c.req.json().catch(() => ({}));
-  const [p] = (await sql`SELECT mime, data FROM reparation_photos WHERE id = ${Number(b.id)}`) as any[];
+  const [p] = (await sql`SELECT mime, data, cle FROM reparation_photos WHERE id = ${Number(b.id)}`) as any[];
   if (!p) throw new AppError(404, "Photo introuvable.");
-  return c.json({ mime: p.mime, data: Buffer.from(p.data).toString("base64") });
+  const buf = p.cle ? await lireFichier(p.cle) : Buffer.from(p.data);
+  return c.json({ mime: p.mime, data: buf.toString("base64") });
 });
 app.post("/api/reparations/photo/supprimer", async (c) => {
   const b = await c.req.json().catch(() => ({}));
+  const [p] = (await sql`SELECT cle FROM reparation_photos WHERE id = ${Number(b.id)}`) as any[];
+  if (p?.cle) await supprimerFichier(p.cle);
   await sql`DELETE FROM reparation_photos WHERE id = ${Number(b.id)}`;
   return c.json({ ok: true, message: "Photo retirée." });
 });
