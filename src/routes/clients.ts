@@ -338,6 +338,9 @@ app.post("/api/trottinettes", async (c) => {
 // ---------- Avis Google : la demande a-t-elle été envoyée ? la récompense a-t-elle été offerte ? (Google ne dit pas qui a posté : on vérifie l'avis sur le téléphone du client) ----------
 await sql`ALTER TABLE clients ADD COLUMN IF NOT EXISTS avis_recompense_le TIMESTAMPTZ`;
 await sql`ALTER TABLE clients ADD COLUMN IF NOT EXISTS avis_recompense_par TEXT`;
+await sql`ALTER TABLE clients ADD COLUMN IF NOT EXISTS avis_remise_utilisee_le TIMESTAMPTZ`;
+// Avant le 06/12/2026 la récompense était un cadeau remis en main propre : déjà consommée.
+await sql`UPDATE clients SET avis_remise_utilisee_le = avis_recompense_le WHERE avis_recompense_le IS NOT NULL AND avis_remise_utilisee_le IS NULL AND avis_recompense_le < '2026-12-06T10:00:00Z'`;
 app.get("/api/clients/avis", async (c) => {
   const id = Number(c.req.query("id"));
   if (!(id > 0)) throw new AppError(404, "Client introuvable.");
@@ -352,7 +355,7 @@ app.post("/api/clients/avis-recompense", async (c) => {
   const u = c.get("user") as any;
   const [cl] = (await sql`UPDATE clients SET avis_recompense_le = now(), avis_recompense_par = ${u?.prenom ?? ""} WHERE id = ${id} AND avis_recompense_le IS NULL RETURNING id`) as any[];
   if (!cl) throw new AppError(409, "La récompense d'avis a déjà été offerte à ce client.");
-  return c.json({ message: "Noté : récompense d'avis offerte." });
+  return c.json({ message: "Noté : −5 € offerts sur une prochaine réparation (bouton sur la fiche de la réparation)." });
 });
 
 // ---------- Import de clients (export Shifter) : sans toucher à Shopify, sans doublon (email ou téléphone déjà connus) ----------

@@ -130,6 +130,7 @@ function vFiche(){
     +cmdCard(f)
     +(f.pieceArrivee?"<div class='card avbox'><b>Pièce arrivée : prévenir le client</b><div class='muted'>"+esc(f.phone||"")+" "+esc(f.email||"")+"</div><div class='actions'>"+(f.email?"<a class='btn' href='mailto:"+esc(f.email)+"?subject="+encodeURIComponent("Votre pièce est arrivée - TURN Shop")+"&body="+encodeURIComponent("Bonjour, la pièce pour votre "+f.trottinette+" est arrivée. Nous pouvons poursuivre la réparation. L'équipe TURN Shop")+"'>Envoyer un email</a>":"")+"<button data-act='clientPrevenu' data-id='"+f.id+"'>Client prévenu</button></div></div>":"")
     +((f.remarques||"").indexOf("Autorisations client")===0?"<div class='card avbox'><b>🔧 "+esc(f.remarques)+"</b><div class='muted'>Si tu changes une pièce non prévue : ajoute-la au devis puis envoie l extension de devis au client.</div></div>":"")
+    +(f.avisRemiseDispo?"<div class='card avbox'><b>🎁 Avis Google : −5 € offerts</b><div class='muted'>Le client a laissé un avis : −5 € sur cette réparation (une seule fois).</div><div class='actions'><button data-act='avisRemise' data-id='"+f.id+"'>Appliquer −5 € au devis</button></div></div>":"")
     +phCard(f)
     +(f.source==="web"?webHtml(f):"")
     +"<div class='muted'>"+(f.phone?esc(f.phone)+" · ":"")+"Dépôt "+esc(day(f.dateDepot))+"</div>"

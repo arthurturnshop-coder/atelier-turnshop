@@ -150,6 +150,6 @@ function avisBandeau(id){
   if(!id)return"";var a=AVC[id];
   if(a===undefined){AVC[id]=null;api("/clients/avis?id="+id).then(function(d){AVC[id]=d;render()}).catch(function(){AVC[id]={err:1}});return""}
   if(!a||a.err)return"";
-  if(a.recompenseLe)return"<div class='muted' style='margin-top:6px'>&#127873; Récompense avis Google offerte le "+esc(day(a.recompenseLe))+(a.recompensePar?" par "+esc(a.recompensePar):"")+".</div>";
-  return"<div style='margin-top:8px;padding:10px 12px;border-radius:8px;background:#fdf0d5'><b>&#127873; Avis Google"+(a.envoyeLe?" : demande envoyée le "+esc(day(a.envoyeLe)):"")+"</b><div class='muted'>Si le client montre son avis posté sur son téléphone, offre-lui la récompense.</div><button data-act='avisRec' data-id='"+id+"' style='margin-top:6px'>&#9989; Avis vu, récompense offerte</button></div>"}
+  if(a.recompenseLe)return"<div class='muted' style='margin-top:6px'>&#127873; Avis Google : −5 € accordés le "+esc(day(a.recompenseLe))+(a.recompensePar?" par "+esc(a.recompensePar):"")+".</div>";
+  return"<div style='margin-top:8px;padding:10px 12px;border-radius:8px;background:#fdf0d5'><b>&#127873; Avis Google"+(a.envoyeLe?" : demande envoyée le "+esc(day(a.envoyeLe)):"")+"</b><div class='muted'>Si le client montre son avis posté sur son téléphone : −5 € sur une réparation.</div><button data-act='avisRec' data-id='"+id+"' style='margin-top:6px'>&#9989; Avis vu : offrir −5 €</button></div>"}
 `;

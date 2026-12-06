@@ -197,7 +197,8 @@ app.get("/api/reparation", async (c) => {
   const [tc] = (await sql`SELECT code_acces FROM trottinettes WHERE id = ${r.trottinette_id}`) as any[];
   r.express = ((await sql`SELECT 1 AS x FROM devis_lignes WHERE reparation_id = ${id} AND libelle ILIKE 'express%' LIMIT 1`) as any[]).length > 0;
   const photos = (await sql`SELECT id, nom FROM reparation_photos WHERE reparation_id = ${id} ORDER BY id`) as any[];
-  return c.json({ ...ligneListe(r, journal), photos: photos.map((p) => ({ id: p.id, nom: p.nom })), commandes: cmds.map((l) => ({ id: l.id, libelle: l.libelle, statut: l.statut, suivi: l.suivi ?? "", fournisseur: l.fournisseur, jours: l.commandee_le ? Math.floor((Date.now() - new Date(l.commandee_le).getTime()) / 86400000) : 0 })), trottinetteId: r.trottinette_id, codeAcces: tc?.code_acces ?? "", devis: await devisDe(id), acompte: await acomptesDe(id), statuts: STATUTS, ticketEntete: (await lireTicket()).entete, gardeInfo: { franchiseJours: GARDE.franchiseJours, prixCents: GARDE.prixCents, abandonJour: GARDE.abandonJour } });
+  const [av] = (await sql`SELECT (avis_recompense_le IS NOT NULL AND avis_remise_utilisee_le IS NULL) AS dispo FROM clients WHERE id = ${r.client_id}`) as any[];
+  return c.json({ ...ligneListe(r, journal), avisRemiseDispo: av?.dispo === true, photos: photos.map((p) => ({ id: p.id, nom: p.nom })), commandes: cmds.map((l) => ({ id: l.id, libelle: l.libelle, statut: l.statut, suivi: l.suivi ?? "", fournisseur: l.fournisseur, jours: l.commandee_le ? Math.floor((Date.now() - new Date(l.commandee_le).getTime()) / 86400000) : 0 })), trottinetteId: r.trottinette_id, codeAcces: tc?.code_acces ?? "", devis: await devisDe(id), acompte: await acomptesDe(id), statuts: STATUTS, ticketEntete: (await lireTicket()).entete, gardeInfo: { franchiseJours: GARDE.franchiseJours, prixCents: GARDE.prixCents, abandonJour: GARDE.abandonJour } });
 });
 
 // Nouvelle prise en charge. enMagasin:false = rendez-vous, sousGarantie:true = garantie.
@@ -622,4 +623,23 @@ app.post("/api/reparations/photo/supprimer", async (c) => {
   if (p?.cle) await supprimerFichier(p.cle);
   await sql`DELETE FROM reparation_photos WHERE id = ${Number(b.id)}`;
   return c.json({ ok: true, message: "Photo retirée." });
+});
+
+// ---- Récompense avis Google : −5 € sur une réparation (une seule fois par client) ----
+app.post("/api/reparations/avis-remise", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.repairId);
+  const [r] = (await sql`SELECT id, client_id FROM reparations WHERE id = ${id} AND supprime_le IS NULL`) as any[];
+  if (!r) throw new AppError(404, "Réparation introuvable.");
+  const [cl] = (await sql`SELECT avis_recompense_le, avis_remise_utilisee_le FROM clients WHERE id = ${r.client_id}`) as any[];
+  if (!cl?.avis_recompense_le) throw new AppError(409, "Pas d'avis Google validé pour ce client.");
+  if (cl.avis_remise_utilisee_le) throw new AppError(409, "Les −5 € de l'avis ont déjà été utilisés.");
+  // On retire 5 € sur une ligne à l'unité (prestation de préférence) : la remise apparaît sur le devis, la facture et la caisse.
+  const [l] = (await sql`SELECT id, prix_unitaire_cents, prix_origine_cents FROM devis_lignes WHERE reparation_id = ${id} AND quantite = 1 AND prix_origine_cents IS NULL AND prix_unitaire_cents >= 500 AND type <> 'remise' ORDER BY (type = 'main_oeuvre') DESC, prix_unitaire_cents DESC LIMIT 1`) as any[];
+  if (!l) throw new AppError(400, "Ajoute d'abord une prestation d'au moins 5 € au devis, puis réessaie.");
+  await sql`UPDATE devis_lignes SET prix_origine_cents = prix_unitaire_cents, prix_unitaire_cents = prix_unitaire_cents - 500 WHERE id = ${l.id}`;
+  await sql`UPDATE clients SET avis_remise_utilisee_le = now() WHERE id = ${r.client_id}`;
+  await sql`UPDATE reparations SET maj_le = now() WHERE id = ${id}`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${"🎁 Avis Google : −5 € appliqués sur le devis" + signature(c)})`;
+  return c.json({ message: "−5 € (avis Google) appliqués sur le devis.", devis: await devisDe(id) });
 });
