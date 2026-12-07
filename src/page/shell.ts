@@ -169,7 +169,6 @@ button.link{background:none;color:#111;border:0;text-decoration:underline;min-he
 .avform b{display:block;margin-bottom:4px}
 .avform{border-top:2px solid #ddd;margin-top:10px;padding-top:8px}
 /* ---- Design : carré, sobre, boutons à leur taille ---- */
-*{border-radius:0!important}
 :root{--vert:#1f8f4e;--vert2:#17713d}
 header{background:var(--vert)!important}
 button{background:var(--vert)}
@@ -298,6 +297,35 @@ body{background:#d9ded9}
 .lgbox button{width:100%;border-radius:14px;margin:6px 0}
 .lgbox button.link{background:none;border:none;color:#7a857e;font-size:14px;text-decoration:underline;min-height:0;width:auto;padding:6px}
 .lgmsg{min-height:20px;margin-top:10px;color:#b00020;font-size:14px}
+
+/* ---- Refonte design (déc. 2026) : arrondi, doux, vert profond, cartes en relief ---- */
+:root{--vert:#1c5a34;--vert2:#14452a;--vert3:#2f7d4f;--fond:#eef2ee;--ombre:0 2px 10px rgba(20,69,42,.08),0 1px 2px rgba(20,69,42,.06)}
+body{background:var(--fond);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;color:#17231b}
+header{background:linear-gradient(120deg,#14452a,#1f6b3f 60%,#2f7d4f)!important;border-bottom:0!important;box-shadow:0 2px 14px rgba(20,69,42,.35)}
+header #who button,header .gear{border-radius:999px;border:1px solid rgba(255,255,255,.7)!important;background:rgba(255,255,255,.1)!important;color:#fff!important}
+header .gear.on{background:#fff!important;color:var(--vert2)!important}
+nav{background:#fff!important;border-bottom:0!important;box-shadow:0 2px 8px rgba(20,69,42,.08);padding:8px 12px!important;gap:6px!important}
+nav button{border:0!important;border-radius:999px;padding:10px 18px!important;font-size:13px!important;font-weight:700;letter-spacing:.05em;color:#3d4a42;background:transparent!important}
+nav button:hover{background:#eef5f0!important}
+nav button.on{background:linear-gradient(135deg,var(--vert),var(--vert3))!important;color:#fff!important;box-shadow:0 4px 10px rgba(28,90,52,.3)}
+.card{border:0!important;border-radius:16px!important;box-shadow:var(--ombre);padding:16px!important}
+.card .step,.step{color:var(--vert2)}
+button{border-radius:12px;background:linear-gradient(135deg,var(--vert),var(--vert3));border:0;box-shadow:0 2px 6px rgba(28,90,52,.25);transition:transform .08s,box-shadow .15s}
+button:active{transform:scale(.98)}
+button.sec{background:#f1f7f3;color:var(--vert2);border:1px solid #cfe0d4;box-shadow:none}
+button.danger{background:#fff;color:#b00020;border:1px solid #e9b3bb;box-shadow:none}
+button.link{background:none;box-shadow:none;color:var(--vert)}
+.vues button{border-radius:999px;background:#fff;border:1px solid #cfe0d4;box-shadow:none;color:var(--vert2)}
+.vues button.on{background:linear-gradient(135deg,var(--vert),var(--vert3));color:#fff;border-color:transparent}
+input,select,textarea{border-radius:12px;border:1px solid #cfd9d2;background:#fff}
+input:focus,select:focus,textarea:focus{outline:0!important;border-color:var(--vert3);box-shadow:0 0 0 3px rgba(47,125,79,.2)}
+.cpbox,.cpop .cpbox{border-radius:20px!important}
+.modebar button{border-radius:14px}
+.tk,.tache{border-radius:12px}
+.lgbox{border-radius:24px!important}
+.lgbox .mags button{border-radius:18px!important}
+.lgbox .pgrid button,.lgbox input,.lgbox button{border-radius:14px!important}
+.lgbox .pgrid button{border-radius:16px!important}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
