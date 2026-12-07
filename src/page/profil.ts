@@ -102,7 +102,7 @@ function vProfil(){
   }else{
     h+="<div class='big'>"+esc(c.name||"Client")+"</div>"
       +"<div class='muted'>"+esc(c.phone||"Pas de téléphone")+" · "+esc(c.email||"Pas d'email")+"</div><div class='muted'>Client depuis le "+esc(day(c.creeLe))+"</div>"
-      +avisBandeau(c.id)+"<button class='sec' data-act='editCli'>Modifier</button>"+(estResp()?" <button class='sec' data-act='cliFusion'>Fusionner dans une autre fiche</button> <button class='danger' data-act='cliSuppr'>Supprimer la fiche</button>":"");
+      +avisBandeau(c.id)+recoBandeau(c.id)+"<button class='sec' data-act='editCli'>Modifier</button>"+(estResp()?" <button class='sec' data-act='cliFusion'>Fusionner dans une autre fiche</button> <button class='danger' data-act='cliSuppr'>Supprimer la fiche</button>":"");
   }
   h+="</div><div id='kpi' style='flex:0 0 auto;margin-left:auto'>"+kpiHtml()+"</div></div></div>";
   h+=fusionHtml();
@@ -145,6 +145,11 @@ async function loadFid(){
   FIDLOAD=null;
   if(!CUR||CUR.id!==c.id)return;
   FID=d;kpiMaj()}
+var RCC={};
+function recoBandeau(id){if(!id)return"";var a=RCC[id];
+if(a===undefined){RCC[id]=null;api("/clients/recos?id="+id).then(function(d){RCC[id]=d;render()}).catch(function(){RCC[id]=[]});return""}
+if(!a||!a.length)return"";
+return"<div style='margin-top:8px;padding:10px 12px;background:#fff8ec;border-left:4px solid #e69a00'><b>💡 Recommandations faites à ce client</b>"+a.map(function(r){return"<div style='margin:6px 0'><b>"+esc(r.badge)+"</b> <span class='muted'>"+esc(day(r.creeLe))+(r.numero?" · "+esc(r.numero):"")+(r.par?" · "+esc(r.par):"")+(r.envoyeLe?" · ✉️ envoyé le "+esc(day(r.envoyeLe)):"")+"</span><div style='white-space:pre-wrap;font-size:14px'>"+esc(r.message)+"</div></div>"}).join("")+"</div>"}
 var AVC={};
 function avisBandeau(id){
   if(!id)return"";var a=AVC[id];
