@@ -182,7 +182,7 @@ function ptgBloc(d){
   return h+"<div class='muted'>Reste à vérifier : <b id='ptg-reste'>"+ptgReste()+"</b></div>"}
 ACTS.ptg=function(b){var id=CLO.d.ouverte.id,k=ptgLire(id),c=b.dataset.k;if(k[c])delete k[c];else k[c]=1;try{localStorage.setItem("ptg-"+id,JSON.stringify(k))}catch(e){}
   b.className=k[c]?"":"sec";b.textContent=k[c]?"✅ Vérifié":"☐ À vérifier";var r=document.getElementById("ptg-reste");if(r)r.textContent=ptgReste()};
-var CNT=[[50000,"Billet 500 €"],[20000,"Billet 200 €"],[10000,"Billet 100 €"],[5000,"Billet 50 €"],[2000,"Billet 20 €"],[1000,"Billet 10 €"],[500,"Billet 5 €"],[200,"Pièce 2 €"],[100,"Pièce 1 €"],[50,"Pièce 50 c"],[20,"Pièce 20 c"],[10,"Pièce 10 c"],[5,"Pièce 5 c"],[2,"Pièce 2 c"],[1,"Pièce 1 c"]];
+var CNT=[[5000,"Billet 50 €"],[2000,"Billet 20 €"],[1000,"Billet 10 €"],[500,"Billet 5 €"],[200,"Pièce 2 €"],[100,"Pièce 1 €"],[50,"Pièce 50 c"],[20,"Pièce 20 c"],[10,"Pièce 10 c"],[5,"Pièce 5 c"],[2,"Pièce 2 c"],[1,"Pièce 1 c"]];
 function cntHtml(cible){
   return"<details open class='card' style='margin:8px 0'><summary style='cursor:pointer;font-weight:700'>🧮 Compter par billets et pièces</summary><div class='muted'>Tape le nombre de chaque billet ou pièce : le total se met tout seul dans le montant.</div>"
     +"<div style='display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px'>"
