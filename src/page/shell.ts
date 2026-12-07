@@ -299,6 +299,24 @@ body{background:#d9ded9}
 .lgbox button.link{background:none;border:none;color:#7a857e;font-size:14px;text-decoration:underline;min-height:0;width:auto;padding:6px}
 .lgmsg{min-height:20px;margin-top:10px;color:#b00020;font-size:14px}
 
+
+/* ---- Design v2 (déc. 2026) : atelier / carré, bandeau sombre, cartes à liseré coloré, ombres franches ---- */
+body{background:#e4e8e4}
+header{background:#101c15!important;border-bottom:4px solid #2fae66!important;box-shadow:none}
+header #who button,header .gear{border:1px solid #2fae66!important;color:#c9f0d9!important}
+header .gear.on{background:#2fae66!important;color:#101c15!important}
+nav{background:#fff!important;border-bottom:2px solid #101c15!important;padding:0 10px!important}
+nav button{font-weight:800;color:#44524a;border-bottom:5px solid transparent!important}
+nav button:hover{background:#eef6f0!important;color:#101c15}
+nav button.on{background:#101c15!important;color:#fff!important;border-bottom-color:#2fae66!important}
+.card{border:1px solid #c3cbc5!important;border-top:5px solid #1f8f4e!important;box-shadow:4px 4px 0 rgba(16,28,21,.12)}
+.card .step,.step{background:#eef3ef;margin:-4px -4px 10px;padding:7px 10px;color:#101c15;text-transform:uppercase;letter-spacing:.06em;font-size:13px;font-weight:800}
+button{box-shadow:3px 3px 0 rgba(16,28,21,.25);font-weight:800}
+button:active{box-shadow:none;transform:translate(2px,2px)}
+button.sec,button.danger,button.link,nav button,header button,.vues button{box-shadow:none}
+.vues button.on{background:#101c15;border-color:#101c15}
+input,select,textarea{border:2px solid #aab5ad}
+input:focus,select:focus,textarea:focus{border-color:#1f8f4e;outline:0!important;box-shadow:3px 3px 0 rgba(31,143,78,.3)}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
