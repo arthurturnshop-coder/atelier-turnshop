@@ -117,7 +117,7 @@ export async function entreeStock(b: { min?: any; code?: any; nom?: any; prix?: 
 }
 
 // Chaque boutique peut VOIR le stock de l'autre, mais ne modifie que le sien (admins : les deux).
-const ECRITURES = ["/api/stock/rapide", "/api/stock/maj", "/api/stock/archiver", "/api/stock/inventaire", "/api/stock/code-ajouter", "/api/stock/code-retirer", "/api/stock/fusionner", "/api/stock/reappro/ajouter"];
+const ECRITURES = ["/api/stock/sortie", "/api/stock/rapide", "/api/stock/maj", "/api/stock/archiver", "/api/stock/inventaire", "/api/stock/code-ajouter", "/api/stock/code-retirer", "/api/stock/fusionner", "/api/stock/reappro/ajouter"];
 app.use("/api/stock/*", async (c, next) => {
   if (c.req.method !== "POST" || !ECRITURES.includes(c.req.path)) return next();
   const u = c.get("user") as any;
@@ -182,6 +182,21 @@ app.post("/api/stock/maj", async (c) => {
   // Un prix modifié vaut pour toutes les boutiques : même code produit chez Amiens et Rouen.
   if (b.prix !== undefined && String(b.prix).trim() !== "" && cents(b.prix) !== null && p.code && !String(p.code).startsWith("tmp")) await sql`UPDATE stock_produits SET prix_cents = ${cents(b.prix)}, maj_le = now() WHERE code = ${p.code} AND id <> ${id}`;
   return c.json({ message: "Enregistré." });
+});
+
+// Sortie de stock avec motif (casse, perte, utilisation atelier, retour fournisseur...).
+app.post("/api/stock/sortie", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [p] = (await sql`SELECT * FROM stock_produits WHERE id = ${Number(b.id)}`) as any[];
+  if (!p) throw new AppError(404, "Produit introuvable.");
+  const q = Math.round(Number(b.qte) || 0);
+  if (q < 1) throw new AppError(400, "Indique la quantité à sortir.");
+  if (q > p.qte) throw new AppError(400, `Il n'y en a que ${p.qte} en stock.`);
+  const motif = clean(b.motif, 80) || "Sortie";
+  const note = clean(b.note, 200);
+  await sql`UPDATE stock_produits SET qte = qte - ${q}, maj_le = now() WHERE id = ${p.id}`;
+  await sql`INSERT INTO stock_mouvements (produit_id, delta, motif) VALUES (${p.id}, ${-q}, ${"Sortie : " + motif + (note ? " (" + note + ")" : "")})`;
+  return c.json({ message: `${q} × ${p.nom} sorti du stock (${motif}). Reste ${p.qte - q}.` });
 });
 
 app.post("/api/stock/archiver", async (c) => {
