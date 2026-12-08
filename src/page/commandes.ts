@@ -219,8 +219,9 @@ ACTS.recOpen=function(b){REC={fid:+b.dataset.id,scans:{},bad:[],extra:[],msg:"Sc
 ACTS.recClose=function(){REC=null;render()};
 ACTS.cmdEan=function(b){var c=prompt("Code EAN13 à rattacher (celui d'un produit déjà en stock = fusion). Vide = retirer :",b.dataset.c||"");if(c===null)return;api("/achats/ligne/ean",{id:+b.dataset.id,code:c}).then(function(d){CMDMSG=d.message;CMD=null;render()}).catch(function(e){alert(e.message)})};
 ACTS.cmdPrix=function(b){var p=prompt("Prix de vente TTC en € (appliqué à la fiche stock à la réception). Vide = ne rien changer :",b.dataset.p||"");if(p===null)return;api("/achats/ligne/prix",{id:+b.dataset.id,prix:p}).then(function(d){CMDMSG=d.message;CMD=null;render()}).catch(function(e){alert(e.message)})};
-ACTS.recPlus=function(b){if(!REC)return;var id=b.dataset.id;REC.scans[id]=(REC.scans[id]||0)+1;render()};
-ACTS.recMoins=function(b){if(!REC)return;var id=b.dataset.id;REC.scans[id]=Math.max(0,(REC.scans[id]||0)-1);render()};
+function recRender(){var i=document.getElementById('rc'),val=i?i.value:'';render();var j=document.getElementById('rc');if(j){j.value=val;j.focus()}}
+ACTS.recPlus=function(b){if(!REC)return;var id=b.dataset.id;REC.scans[id]=(REC.scans[id]||0)+1;recRender()};
+ACTS.recMoins=function(b){if(!REC)return;var id=b.dataset.id;REC.scans[id]=Math.max(0,(REC.scans[id]||0)-1);recRender()};
 async function recepScan(code){
   var f=REC&&trouveF(REC.fid);if(!f)return;
   var c=recNorm(code),ligne=f.commandees.filter(function(l){return(l.barcode&&recNorm(l.barcode)===c)||(l.sku&&recNorm(l.sku)===c)})[0];
@@ -302,8 +303,8 @@ ACTS.recValide=function(){
   if(!ids.length&&!ex.length)return;
   var fid=f.id;REC=null;
   cmdRun((async function(){var r1=null;if(ids.length)r1=await api("/achats/recevoir",{ids:ids});if(ex.length)return await api("/achats/recevoir-hors",{fournisseurId:fid,lignes:ex});return r1})())};
-ACTS.recXPlus=function(b){if(REC&&REC.extra[+b.dataset.i]){REC.extra[+b.dataset.i].quantite+=1;render()}};
-ACTS.recXMoins=function(b){if(!REC||!REC.extra[+b.dataset.i])return;var x=REC.extra[+b.dataset.i];x.quantite-=1;if(x.quantite<=0)REC.extra.splice(+b.dataset.i,1);render()};
+ACTS.recXPlus=function(b){if(REC&&REC.extra[+b.dataset.i]){REC.extra[+b.dataset.i].quantite+=1;recRender()}};
+ACTS.recXMoins=function(b){if(!REC||!REC.extra[+b.dataset.i])return;var x=REC.extra[+b.dataset.i];x.quantite-=1;if(x.quantite<=0)REC.extra.splice(+b.dataset.i,1);recRender()};
 document.addEventListener("keydown",function(e){var t=e.target;if(t&&t.id==="rc"&&e.key==="Enter"){var c=t.value.trim();t.value="";if(c)recepScan(c)}});
 ACTS.clientPrevenu=function(b){api("/reparations/client-prevenu",{repairId:+b.dataset.id}).then(function(){return recharger(+b.dataset.id)}).catch(function(e){alert(e.message)})};
 `;
