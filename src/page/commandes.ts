@@ -12,6 +12,8 @@ function refsCmd(l){
   if(l.sku)h+="<div class='muted'>SKU "+esc(l.sku)+" <button class='link' data-act='copier' data-t='"+esc(l.sku)+"' data-l='Copier le SKU'>Copier le SKU</button></div>";
   if(l.barcode)h+="<div class='muted'>Code-barres "+esc(l.barcode)+" <button class='link' data-act='copier' data-t='"+esc(l.barcode)+"' data-l='Copier'>Copier</button></div>";
   if(!l.sku&&!l.barcode)h+="<div class='muted'>Pas de SKU ni de code-barres <button class='link' data-act='copier' data-t='"+esc(l.libelle)+"' data-l='Copier le nom'>Copier le nom</button></div>";
+  if(l.id&&!l.reparationId&&!l.variantId&&l.statut!=="recue"){
+    h+="<div class='muted'><button class='sec' data-act='cmdEan' data-id='"+l.id+"' data-c='"+esc(l.barcode||"")+"'>🔗 EAN13</button> <button class='sec' data-act='cmdPrix' data-id='"+l.id+"' data-p='"+(l.prixVenteCents!=null?(l.prixVenteCents/100).toFixed(2).replace(".",","):"")+"'>💶 Prix vente"+(l.prixVenteCents!=null?" : "+eur(l.prixVenteCents):"")+"</button></div>"}
   return h}
 function joursCmd(l){return l.commandeLe?Math.floor((Date.now()-new Date(l.commandeLe).getTime())/86400000):0}
 function suiviHtml(l){
@@ -215,6 +217,8 @@ var REC=null;
 function recNorm(c){return String(c||"").trim().toLowerCase()}
 ACTS.recOpen=function(b){REC={fid:+b.dataset.id,scans:{},bad:[],extra:[],msg:"Scanne les produits reçus."};render();setTimeout(function(){var i=document.getElementById("rc");if(i)i.focus()},50)};
 ACTS.recClose=function(){REC=null;render()};
+ACTS.cmdEan=function(b){var c=prompt("Code EAN13 à rattacher (celui d'un produit déjà en stock = fusion). Vide = retirer :",b.dataset.c||"");if(c===null)return;api("/achats/ligne/ean",{id:+b.dataset.id,code:c}).then(function(d){CMDMSG=d.message;CMD=null;render()}).catch(function(e){alert(e.message)})};
+ACTS.cmdPrix=function(b){var p=prompt("Prix de vente TTC en € (appliqué à la fiche stock à la réception). Vide = ne rien changer :",b.dataset.p||"");if(p===null)return;api("/achats/ligne/prix",{id:+b.dataset.id,prix:p}).then(function(d){CMDMSG=d.message;CMD=null;render()}).catch(function(e){alert(e.message)})};
 ACTS.recPlus=function(b){if(!REC)return;var id=b.dataset.id;REC.scans[id]=(REC.scans[id]||0)+1;render()};
 ACTS.recMoins=function(b){if(!REC)return;var id=b.dataset.id;REC.scans[id]=Math.max(0,(REC.scans[id]||0)-1);render()};
 async function recepScan(code){

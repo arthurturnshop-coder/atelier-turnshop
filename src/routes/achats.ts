@@ -4,7 +4,7 @@ import { sql } from "../db";
 import "./auth";
 import { envoyerPieceArrivee, envoyerCommandeArrivee } from "../automatisations";
 import { shopifyRead } from "../shopify";
-import { entreeStock, alertesSoeurs, produitParCode } from "./stock";
+import { entreeStock, alertesSoeurs, produitParCode, eanValide } from "./stock";
 import { AppError, clean, signature, magDe } from "../util";
 
 await sql`ALTER TABLE commande_lignes ADD COLUMN IF NOT EXISTS suivi TEXT`;
@@ -29,7 +29,7 @@ app.get("/api/achats", async (c) => {
   const fournisseurs = ((await sql`SELECT id, nom, email, mode, franco_cents, actif FROM fournisseurs WHERE actif = true OR id IN (SELECT fournisseur_id FROM commande_lignes WHERE statut IN ('panier','commandee') AND fournisseur_id IS NOT NULL) ORDER BY nom`) as any[]).map((f) => (f.actif ? f : { ...f, nom: f.nom + " (désactivé)" }));
   const lignes = (await sql`SELECT l.*, co.suivi AS suivi_bloc, co.numero AS numero_bloc, trim(cl.prenom || ' ' || cl.nom) AS client FROM commande_lignes l LEFT JOIN commandes co ON co.id = l.commande_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id
     WHERE l.statut <> 'recue' OR l.recue_le > now() - interval '7 days' ORDER BY l.id`) as any[];
-  const vers = (l: any) => ({ commandeId: l.commande_id ?? null, id: l.id, libelle: l.libelle, sku: l.sku ?? "", barcode: l.barcode ?? "", variantId: l.variant_id ?? "", quantite: l.quantite, reparationId: l.reparation_id, client: l.client || "", statut: l.statut, commandeLe: l.commandee_le, recueLe: l.recue_le, suivi: l.suivi ?? l.suivi_bloc ?? "", numero: l.numero_bloc ?? "" });
+  const vers = (l: any) => ({ commandeId: l.commande_id ?? null, id: l.id, libelle: l.libelle, sku: l.sku ?? "", barcode: l.barcode ?? "", prixVenteCents: l.prix_vente_cents ?? null, variantId: l.variant_id ?? "", quantite: l.quantite, reparationId: l.reparation_id, client: l.client || "", statut: l.statut, commandeLe: l.commandee_le, recueLe: l.recue_le, suivi: l.suivi ?? l.suivi_bloc ?? "", numero: l.numero_bloc ?? "" });
   return c.json({
     fournisseurs: fournisseurs.map((f) => ({
       id: f.id, nom: f.nom, email: f.email, mode: f.mode, francoCents: f.franco_cents ?? null,
@@ -85,14 +85,14 @@ app.get("/api/achats/feuille", async (c) => {
 
 app.get("/api/achats/historique", async (c) => {
   const id = Number(c.req.query("fournisseurId"));
-  const rows = (await sql`SELECT l.id, l.commande_id, l.libelle, l.sku, l.barcode, l.quantite, l.statut, l.commandee_le, l.recue_le, l.reparation_id, trim(cl.prenom || ' ' || cl.nom) AS client
+  const rows = (await sql`SELECT l.id, l.commande_id, l.libelle, l.sku, l.barcode, l.prix_vente_cents, l.quantite, l.statut, l.commandee_le, l.recue_le, l.reparation_id, trim(cl.prenom || ' ' || cl.nom) AS client
     FROM commande_lignes l LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id
     WHERE l.fournisseur_id = ${id} AND l.commandee_le IS NOT NULL ORDER BY l.commandee_le DESC, l.id LIMIT 500`) as any[];
   const groupes: any[] = [];
   for (const r of rows) {
     let g = groupes.find((x) => x.id === r.commande_id);
     if (!g) { g = { id: r.commande_id, date: new Date(r.commandee_le).toISOString(), lignes: [] }; groupes.push(g); }
-    g.lignes.push({ id: r.id, libelle: r.libelle, sku: r.sku ?? "", barcode: r.barcode ?? "", quantite: r.quantite, statut: r.statut, recueLe: r.recue_le, reparationId: r.reparation_id, client: r.client || "" });
+    g.lignes.push({ id: r.id, libelle: r.libelle, sku: r.sku ?? "", barcode: r.barcode ?? "", prixVenteCents: r.prix_vente_cents ?? null, quantite: r.quantite, statut: r.statut, recueLe: r.recue_le, reparationId: r.reparation_id, client: r.client || "" });
   }
   return c.json(groupes);
 });
@@ -206,6 +206,26 @@ app.post("/api/achats/ligne/maj", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   await sql`UPDATE commande_lignes SET quantite = ${nettoyerQte(b.quantite)} WHERE id = ${Number(b.id)} AND statut = 'panier'`;
   return c.json({ ok: true });
+});
+// Rattacher un EAN13 à une ligne : à la réception, la fiche de stock qui porte ce code est créditée (fusion), sinon elle est créée avec ce code.
+app.post("/api/achats/ligne/ean", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const code = String(b.code ?? "").replace(/\D/g, "");
+  if (code && !eanValide(code)) throw new AppError(400, "Code EAN13 invalide (13 chiffres, clé de contrôle fausse).");
+  const r = (await sql`UPDATE commande_lignes SET barcode = ${code || null} WHERE id = ${Number(b.id)} AND statut IN ('panier', 'commandee') RETURNING id`) as any[];
+  if (!r.length) throw new AppError(400, "Ligne introuvable ou déjà reçue.");
+  const fiche = code ? await produitParCode(code, magasinDe(c)) : undefined;
+  return c.json({ message: !code ? "Code retiré." : fiche ? `Fusion : à la réception, « ${fiche.nom} » sera crédité.` : "Code rattaché : une nouvelle fiche sera créée avec ce code à la réception." });
+});
+// Prix de vente appliqué à la fiche de stock à la réception (vide = ne rien changer).
+app.post("/api/achats/ligne/prix", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const txt = String(b.prix ?? "").replace(",", ".").replace(/[^\d.]/g, "");
+  const n = txt === "" ? null : Math.round(Number(txt) * 100);
+  if (n !== null && (!Number.isFinite(n) || n < 0 || n > 10000000)) throw new AppError(400, "Prix invalide.");
+  const r = (await sql`UPDATE commande_lignes SET prix_vente_cents = ${n} WHERE id = ${Number(b.id)} AND statut IN ('panier', 'commandee') RETURNING id`) as any[];
+  if (!r.length) throw new AppError(400, "Ligne introuvable ou déjà reçue.");
+  return c.json({ message: n === null ? "Prix de vente retiré." : "Prix de vente enregistré : appliqué à la réception." });
 });
 // Changer une pièce de panier (de fournisseur) tant qu'elle n'est pas commandée.
 app.post("/api/achats/ligne/panier", async (c) => {
@@ -331,13 +351,13 @@ app.post("/api/achats/recevoir", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const ids: number[] = (Array.isArray(b.ids) ? b.ids : [b.id]).map(Number).filter((n: number) => n > 0);
   if (!ids.length) throw new AppError(400, "Rien à réceptionner.");
-  const rows = (await sql`UPDATE commande_lignes SET statut = 'recue', recue_le = now() WHERE id = ANY(${ids}) AND statut IN ('commandee', 'panier') RETURNING reparation_id, variant_id, sku, barcode, libelle, quantite, devis_ligne_id`) as any[];
+  const rows = (await sql`UPDATE commande_lignes SET statut = 'recue', recue_le = now() WHERE id = ANY(${ids}) AND statut IN ('commandee', 'panier') RETURNING reparation_id, variant_id, sku, barcode, libelle, quantite, devis_ligne_id, prix_vente_cents`) as any[];
   // Produit hors catalogue (saisie libre, AliExpress…) commandé pour le stock : il entre dans le stock maison à la réception.
   // Si la ligne porte un code-barres déjà connu d'une fiche (code principal ou supplémentaire), c'est cette fiche qui est créditée,
   // sans la renommer avec le libellé du fournisseur.
   for (const l of rows) if (!l.reparation_id && !l.variant_id) {
     const fiche = l.barcode ? await produitParCode(l.barcode, magasinDe(c)) : undefined;
-    await entreeStock({ code: fiche ? l.barcode : l.sku, nom: fiche ? "" : l.libelle, qte: l.quantite }, "Réception commande", magasinDe(c));
+    await entreeStock({ code: fiche ? l.barcode : (l.barcode && eanValide(l.barcode) ? l.barcode : l.sku), nom: fiche ? "" : l.libelle, qte: l.quantite, prix: l.prix_vente_cents != null ? l.prix_vente_cents / 100 : undefined }, "Réception commande", magasinDe(c));
   }
   const reps = [...new Set(rows.map((r) => r.reparation_id).filter((x) => x))] as number[];
   let prets = 0;
