@@ -140,8 +140,9 @@ ACTS.fMode=function(b){var f=trouveF(+b.dataset.id);cmdRun(api("/achats/fourniss
 ACTS.cmdRatt=function(b){var s=document.getElementById("rt-"+b.dataset.id);if(!s||!s.value){alert("Choisis une prise en charge.");return}cmdRun(api("/achats/ligne/rattacher",{id:+b.dataset.id,repairId:+s.value}))};
 ACTS.cmdDetach=function(b){cmdRun(api("/achats/ligne/rattacher",{id:+b.dataset.id,repairId:null}))};
 ACTS.cmdSuivi=function(b){var i=document.getElementById("sv-"+b.dataset.id);api("/achats/ligne/suivi",{id:+b.dataset.id,suivi:i?i.value:""}).then(function(){btnFlash(b,"✓");CMD=null;render()}).catch(function(e){alert(e.message)})};
-ACTS.cmdRecevoir=function(b){cmdRun(api("/achats/recevoir",{id:+b.dataset.id}))};
-ACTS.cmdRecevoirTout=function(b){var f=trouveF(+b.dataset.id);if(!f)return;cmdRun(api("/achats/recevoir",{ids:f.commandees.map(function(l){return l.id})}))};
+function demandeCases(lignes){var bo={};for(var i=0;i<lignes.length;i++){var l=lignes[i];if(!l.reparationId||l.pourClient)continue;var c=prompt("Dans quelle case est rangée la pièce « "+l.libelle+" » ? (ex : C3)","");if(c===null)return null;c=c.trim();if(!c){alert("La case de rangement est obligatoire.");return null}bo[l.id]=c}return bo}
+ACTS.cmdRecevoir=function(b){var id=+b.dataset.id,f=(CMD&&CMD.fournisseurs||[]).reduce(function(a,x){return a.concat(x.panier,x.commandees)},[]).filter(function(l){return l.id===id})[0];var bo=f?demandeCases([f]):{};if(bo===null)return;cmdRun(api("/achats/recevoir",{id:id,boites:bo}))};
+ACTS.cmdRecevoirTout=function(b){var f=trouveF(+b.dataset.id);if(!f)return;var bo=demandeCases(f.commandees);if(bo===null)return;cmdRun(api("/achats/recevoir",{ids:f.commandees.map(function(l){return l.id}),boites:bo}))};
 ACTS.cmdCopy=function(b){var f=trouveF(+b.dataset.id);if(!f)return;var t=texteCommande(f);
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){CMDMSG="Commande copiée.";render()},function(){alert(t)});else alert(t)};
 
@@ -301,8 +302,9 @@ ACTS.recValide=function(){
   var ids=f.commandees.filter(function(l){return(REC.scans[l.id]||0)===l.quantite}).map(function(l){return l.id});
   var ex=(REC.extra||[]).slice();
   if(!ids.length&&!ex.length)return;
+  var bo=demandeCases(f.commandees.filter(function(l){return ids.indexOf(l.id)>=0}));if(bo===null)return;
   var fid=f.id;REC=null;
-  cmdRun((async function(){var r1=null;if(ids.length)r1=await api("/achats/recevoir",{ids:ids});if(ex.length)return await api("/achats/recevoir-hors",{fournisseurId:fid,lignes:ex});return r1})())};
+  cmdRun((async function(){var r1=null;if(ids.length)r1=await api("/achats/recevoir",{ids:ids,boites:bo});if(ex.length)return await api("/achats/recevoir-hors",{fournisseurId:fid,lignes:ex});return r1})())};
 ACTS.recXPlus=function(b){if(REC&&REC.extra[+b.dataset.i]){REC.extra[+b.dataset.i].quantite+=1;recRender()}};
 ACTS.recXMoins=function(b){if(!REC||!REC.extra[+b.dataset.i])return;var x=REC.extra[+b.dataset.i];x.quantite-=1;if(x.quantite<=0)REC.extra.splice(+b.dataset.i,1);recRender()};
 document.addEventListener("keydown",function(e){var t=e.target;if(t&&t.id==="rc"&&e.key==="Enter"){var c=t.value.trim();t.value="";if(c)recepScan(c)}});

@@ -2,7 +2,7 @@ import { app } from "../app";
 import { sql } from "../db";
 // Doit passer après la protection /api/* (voir auth.ts).
 import "./auth";
-import { envoyerPieceArrivee, envoyerCommandeArrivee } from "../automatisations";
+import { envoyerCommandeArrivee } from "../automatisations";
 import { shopifyRead } from "../shopify";
 import { entreeStock, alertesSoeurs, produitParCode, eanValide } from "./stock";
 import { AppError, clean, signature, magDe } from "../util";
@@ -19,6 +19,8 @@ await sql`ALTER TABLE commandes ADD COLUMN IF NOT EXISTS suivi TEXT`;
 await sql`ALTER TABLE commandes ADD COLUMN IF NOT EXISTS numero TEXT`;
 await sql`ALTER TABLE commande_lignes ADD COLUMN IF NOT EXISTS relance_le TIMESTAMPTZ`;
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS piece_a_valider BOOLEAN NOT NULL DEFAULT false`;
+// Plus d'étape « valider la pièce » : celles qui attendaient passent directement en « à faire ».
+await sql`UPDATE reparations SET statut = CASE WHEN statut IN ('en attente de pièce', 'en commande') THEN 'à faire' ELSE statut END, piece_a_valider = false WHERE piece_a_valider = true`;
 const nettoyerQte = (n: any) => Math.max(1, Math.min(999, Math.round(Number(n) || 1)));
 const magasinDe = (c: any) => (c.get("user")?.magasin === "Rouen" ? "Rouen" : "Amiens");
 
@@ -27,9 +29,9 @@ app.get("/api/achats/fournisseurs", async (c) => c.json({ fournisseurs: await sq
 // Tout l'espace Commandes : par fournisseur, le panier, ce qui est commandé et ce qui est reçu récemment.
 app.get("/api/achats", async (c) => {
   const fournisseurs = ((await sql`SELECT id, nom, email, mode, franco_cents, actif FROM fournisseurs WHERE actif = true OR id IN (SELECT fournisseur_id FROM commande_lignes WHERE statut IN ('panier','commandee') AND fournisseur_id IS NOT NULL) ORDER BY nom`) as any[]).map((f) => (f.actif ? f : { ...f, nom: f.nom + " (désactivé)" }));
-  const lignes = (await sql`SELECT l.*, co.suivi AS suivi_bloc, co.numero AS numero_bloc, trim(cl.prenom || ' ' || cl.nom) AS client FROM commande_lignes l LEFT JOIN commandes co ON co.id = l.commande_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id
+  const lignes = (await sql`SELECT l.*, COALESCE(dl.remise_client, false) AS pour_client, co.suivi AS suivi_bloc, co.numero AS numero_bloc, trim(cl.prenom || ' ' || cl.nom) AS client FROM commande_lignes l LEFT JOIN devis_lignes dl ON dl.id = l.devis_ligne_id LEFT JOIN commandes co ON co.id = l.commande_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id
     WHERE l.statut <> 'recue' OR l.recue_le > now() - interval '7 days' ORDER BY l.id`) as any[];
-  const vers = (l: any) => ({ commandeId: l.commande_id ?? null, id: l.id, libelle: l.libelle, sku: l.sku ?? "", barcode: l.barcode ?? "", prixVenteCents: l.prix_vente_cents ?? null, variantId: l.variant_id ?? "", quantite: l.quantite, reparationId: l.reparation_id, client: l.client || "", statut: l.statut, commandeLe: l.commandee_le, recueLe: l.recue_le, suivi: l.suivi ?? l.suivi_bloc ?? "", numero: l.numero_bloc ?? "" });
+  const vers = (l: any) => ({ commandeId: l.commande_id ?? null, id: l.id, libelle: l.libelle, sku: l.sku ?? "", barcode: l.barcode ?? "", prixVenteCents: l.prix_vente_cents ?? null, variantId: l.variant_id ?? "", quantite: l.quantite, reparationId: l.reparation_id, pourClient: l.pour_client === true, client: l.client || "", statut: l.statut, commandeLe: l.commandee_le, recueLe: l.recue_le, suivi: l.suivi ?? l.suivi_bloc ?? "", numero: l.numero_bloc ?? "" });
   return c.json({
     fournisseurs: fournisseurs.map((f) => ({
       id: f.id, nom: f.nom, email: f.email, mode: f.mode, francoCents: f.franco_cents ?? null,
@@ -347,10 +349,25 @@ app.post("/api/achats/recevoir-reparation", async (c) => {
   if (rows.length) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${rid}, 'note', ${`Facture finale : pièce(s) confirmée(s) reçue(s), commande clôturée (${rows.map((x) => x.libelle).join(", ")})${signature(c)}`})`;
   return c.json({ message: rows.length ? "Commande clôturée : pièce reçue." : "Aucune commande en cours." });
 });
+// Une case (C1…) est-elle déjà prise par un autre client (matériel ou pièce) ?
+async function caseOccupee(nv: string, repId: number, c: any): Promise<boolean> {
+  const [p1] = (await sql`SELECT id FROM reparations r WHERE boite = ${nv} AND supprime_le IS NULL AND statut <> 'récupéré' AND id <> ${repId} AND client_id IS DISTINCT FROM (SELECT client_id FROM reparations WHERE id = ${repId}) AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) LIMIT 1`) as any[];
+  const [p2] = (await sql`SELECT l2.reparation_id FROM commande_lignes l2 JOIN reparations r ON r.id = l2.reparation_id WHERE l2.boite = ${nv} AND l2.remise_le IS NULL AND l2.reparation_id <> ${repId} AND r.client_id IS DISTINCT FROM (SELECT client_id FROM reparations WHERE id = ${repId}) AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) LIMIT 1`) as any[];
+  return !!(p1 || p2);
+}
 app.post("/api/achats/recevoir", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const ids: number[] = (Array.isArray(b.ids) ? b.ids : [b.id]).map(Number).filter((n: number) => n > 0);
   if (!ids.length) throw new AppError(400, "Rien à réceptionner.");
+  // Pièce pour l'atelier (réparation, pas une commande à remettre au client) : la case de rangement est obligatoire.
+  const atelier = (await sql`SELECT l.id, l.libelle, l.reparation_id FROM commande_lignes l LEFT JOIN devis_lignes dl ON dl.id = l.devis_ligne_id WHERE l.id = ANY(${ids}) AND l.statut IN ('commandee', 'panier') AND l.reparation_id IS NOT NULL AND COALESCE(dl.remise_client, false) = false`) as any[];
+  const boites: Record<string, string> = {};
+  for (const l of atelier) {
+    const nv = clean(b.boites?.[l.id], 10).toUpperCase();
+    if (!nv) throw new AppError(400, `Indique la case où « ${l.libelle} » est rangée.`);
+    if (await caseOccupee(nv, l.reparation_id, c)) throw new AppError(400, `La case ${nv} est déjà utilisée par un autre client.`);
+    boites[l.id] = nv;
+  }
   const rows = (await sql`UPDATE commande_lignes SET statut = 'recue', recue_le = now() WHERE id = ANY(${ids}) AND statut IN ('commandee', 'panier') RETURNING reparation_id, variant_id, sku, barcode, libelle, quantite, devis_ligne_id, prix_vente_cents`) as any[];
   // Produit hors catalogue (saisie libre, AliExpress…) commandé pour le stock : il entre dans le stock maison à la réception.
   // Si la ligne porte un code-barres déjà connu d'une fiche (code principal ou supplémentaire), c'est cette fiche qui est créditée,
@@ -359,13 +376,17 @@ app.post("/api/achats/recevoir", async (c) => {
     const fiche = l.barcode ? await produitParCode(l.barcode, magasinDe(c)) : undefined;
     await entreeStock({ code: fiche ? l.barcode : (l.barcode && eanValide(l.barcode) ? l.barcode : l.sku), nom: fiche ? "" : l.libelle, qte: l.quantite, prix: l.prix_vente_cents != null ? l.prix_vente_cents / 100 : undefined }, "Réception commande", magasinDe(c));
   }
-  const reps = [...new Set(rows.map((r) => r.reparation_id).filter((x) => x))] as number[];
+  for (const l of atelier) await sql`UPDATE commande_lignes SET boite = ${boites[l.id]} WHERE id = ${l.id}`;
+  const reps = [...new Set(atelier.map((r) => r.reparation_id).filter((x) => x))] as number[];
   let prets = 0;
   for (const rid of reps) {
     const [reste] = (await sql`SELECT count(*)::int AS n FROM commande_lignes WHERE reparation_id = ${rid} AND statut <> 'recue'`) as any[];
+    const cases = [...new Set(atelier.filter((l) => l.reparation_id === rid).map((l) => boites[l.id]))].join(", ");
+    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${rid}, 'note', ${`📦 Pièce arrivée, rangée dans la case ${cases}${signature(c)}`})`;
     if (reste.n > 0) continue;
-    await sql`UPDATE reparations SET piece_a_valider = true, maj_le = now() WHERE id = ${rid}`;
-    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${rid}, 'note', ${`📦 Pièce arrivée : à valider dans l'atelier pour passer dans « À faire »${signature(c)}`})`;
+    // Toutes les pièces sont là : la prise en charge passe directement dans « À faire », sans message au client.
+    const [r0] = (await sql`UPDATE reparations SET statut = CASE WHEN statut IN ('en attente de pièce', 'en commande') THEN 'à faire' ELSE statut END, piece_a_valider = false, piece_arrivee = false, maj_le = now() WHERE id = ${rid} RETURNING statut`) as any[];
+    if (r0?.statut === "à faire") await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${rid}, 'statut', ${`Pièce(s) arrivée(s) : passage direct en « à faire »${signature(c)}`})`;
     prets++;
   }
   // Commande client (pièce « pour le client ») : email « votre commande est arrivée » dès la réception.
@@ -378,7 +399,7 @@ app.post("/api/achats/recevoir", async (c) => {
   }
   // Les tâches « toujours pas arrivé » de ces lignes n'ont plus lieu d'être.
   await sql`UPDATE taches SET fait = true, fait_le = now(), fait_par = 'Réception' WHERE fait = false AND ligne_id = ANY(${ids})`;
-  return c.json({ message: prets ? `${prets} réparation(s) ont une pièce arrivée : à valider dans l'atelier pour passer dans « À faire ».` : "Réception enregistrée." });
+  return c.json({ message: prets ? `${prets} réparation(s) passent directement dans « À faire ».` : "Réception enregistrée." });
 });
 
 app.post("/api/reparations/client-prevenu", async (c) => {
@@ -397,7 +418,6 @@ app.post("/api/reparations/valider-piece", async (c) => {
   if (!r) throw new AppError(404, "Prise en charge introuvable.");
   await sql`UPDATE reparations SET statut = 'à faire', piece_a_valider = false, piece_arrivee = true, maj_le = now() WHERE id = ${id}`;
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'statut', ${`Pièce validée : ${r.statut} → à faire. Client à prévenir${signature(c)}`})`;
-  void envoyerPieceArrivee(id);
   return c.json({ message: "Pièce validée : la réparation passe dans « À faire »." });
 });
 
