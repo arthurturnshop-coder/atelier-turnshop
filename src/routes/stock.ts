@@ -147,10 +147,20 @@ app.get("/api/stock", async (c) => {
   return c.json({ magasin: m, produits: f.map((p) => vue(p, ac.filter((x) => x.produit_id === p.id).map((x) => ({ code: x.code, fournisseur: x.fournisseur, denomination: x.denomination })))), lieux, nb: rows.length, valeurAchatHtCents: valeur });
 });
 
+// Génère un EAN-13 interne libre (préfixe 201) pour un produit sans code-barres.
+app.post("/api/stock/code-nouveau", async (c) => {
+  for (let k = 0; k < 20; k++) {
+    const d = "201" + String(Math.floor(Math.random() * 1e9)).padStart(9, "0");
+    const code = d + cleEan(d);
+    const [a] = (await sql`SELECT 1 FROM stock_produits WHERE code = ${code} UNION ALL SELECT 1 FROM stock_codes WHERE code = ${code} LIMIT 1`) as any[];
+    if (!a) return c.json({ code, message: "Code généré : " + code });
+  }
+  throw new AppError(500, "Impossible de générer un code, réessaie.");
+});
 app.post("/api/stock/rapide", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const code = codeNet(b.code);
-  if (code && !eanValide(code)) throw new AppError(400, /^\d{13}$/.test(code) ? "Code EAN-13 invalide (clé de contrôle fausse) : rescanne le produit." : "Il faut un code EAN-13 (13 chiffres). Laisse vide pour en générer un.");
+  if (code && !/^[A-Za-z0-9._\/-]{3,60}$/.test(code)) throw new AppError(400, "Code illisible : 3 à 60 caractères (lettres, chiffres, - . / _). Rescanne le produit.");
   const p = await entreeStock(b, "Entrée en stock", mag(c, b));
   return c.json({ message: `${p.nom} : ${p.qte} en stock${p.emplacement ? " (" + p.emplacement + ")" : ""} · code ${p.code}`, produit: vue(p) });
 });
@@ -290,7 +300,7 @@ app.post("/api/stock/inventaire", async (c) => {
 app.post("/api/stock/code-ajouter", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const code = codeNet(b.code);
-  if (!/^\d{8,14}$/.test(code)) throw new AppError(400, "Scanne le code-barres (8 à 14 chiffres).");
+  if (!/^[A-Za-z0-9._\/-]{3,60}$/.test(code)) throw new AppError(400, "Scanne le code-barres (3 à 60 caractères, lettres et chiffres).");
   const [p] = (await sql`SELECT * FROM stock_produits WHERE id = ${Number(b.id)}`) as any[];
   if (!p) throw new AppError(404, "Produit introuvable.");
   const autre = await produitParCode(code, p.magasin);
