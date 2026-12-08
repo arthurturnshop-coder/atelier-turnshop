@@ -60,7 +60,7 @@ function prodBox(ctx){return"<input data-ps='"+ctx+"' placeholder='Chercher un p
 function psHtml(ctx,d){
   var ps=d.produits||[];PSRES[ctx]=ps;
   PSLOC[ctx]=d.stockLocal||[];
-  var sl=PSLOC[ctx].map(function(p,i){var t="Stock atelier : <b>"+esc(p.nom)+"</b> · "+eur(p.prixCents)+" · "+p.qte+" en stock · <b>Empl. "+esc(p.emplacement||"non rangé")+"</b>";return ctx==="etq"?"<button class='sec hrow' data-act='psLoc' data-ctx='"+ctx+"' data-i='"+i+"'>"+t+"</button>":"<div class='muted'>"+t+"</div>"}).join("");
+  var sl=PSLOC[ctx].map(function(p,i){var t="Stock atelier : <b>"+esc(p.nom)+"</b> · "+eur(p.prixCents)+" · "+p.qte+" en stock · <b>Empl. "+esc(p.emplacement||"non rangé")+"</b>";return(ctx==="etq"||ctx.indexOf("cmd")===0)?"<button class='sec hrow' data-act='psLoc' data-ctx='"+ctx+"' data-i='"+i+"'>"+t+"</button>":"<div class='muted'>"+t+"</div>"}).join("");
   if(d.produitsIndisponibles)return sl+"<div class='muted'>Catalogue indisponible pour le moment.</div>";
   if(!ps.length)return sl+"<div class='muted'>Aucun produit trouvé.</div>";
   var h=sl;
@@ -91,7 +91,7 @@ document.addEventListener("input",function(e){
   PST[ctx]=setTimeout(function(){
     box.innerHTML="<div class='muted'>Recherche…</div>";
     api("/recherche?q="+encodeURIComponent(q)).then(function(d){if(t.value.trim()!==q)return;box.innerHTML=psHtml(ctx,d)}).catch(function(err){box.innerHTML="<div class='muted'>"+esc(err.message)+"</div>"})},300)});
-ACTS.psLoc=function(b){var p=(PSLOC[b.dataset.ctx]||[])[+b.dataset.i];if(!p)return;ETQ.push({empl:p.emplacement||"",titre:p.nom,prix:(p.prixCents/100).toFixed(2),barcode:p.code,sku:"",qte:Math.max(1,p.qte)});render()};
+ACTS.psLoc=function(b){var p=(PSLOC[b.dataset.ctx]||[])[+b.dataset.i];if(!p)return;if(b.dataset.ctx.indexOf("cmd")===0){api("/achats/ligne",{fournisseurId:+b.dataset.ctx.slice(3),libelle:p.nom,sku:"",barcode:p.code||"",variantId:"",quantite:1}).then(function(d){return cmdAjoutRapide(b.dataset.ctx,d.message)}).catch(function(err){alert(err.message)});return}ETQ.push({empl:p.emplacement||"",titre:p.nom,prix:(p.prixCents/100).toFixed(2),barcode:p.code,sku:"",qte:Math.max(1,p.qte)});render()};
 ACTS.psAdd=async function(b){
   var ctx=b.dataset.ctx,p=(PSRES[ctx]||[])[+b.dataset.pi],x=p&&p.variantes[+b.dataset.vi];if(!x)return;
   var vt=x.titre&&x.titre!=="Default Title"?" - "+x.titre:"";
