@@ -103,6 +103,15 @@ export async function notifier(quand: MsgType, c: Ctx): Promise<string> {
     const sms = numeroSms(cl.telephone); 
     if ((canal === "email" || canal === "both") && mail) envois.push(["email", mail, () => envoiEmail(mail, c.sujet, c.texte)]);
     if ((canal === "sms" || canal === "both") && sms) envois.push(["sms", sms, () => envoiSms(sms, c.texte)]);
+    // Pas d'e-mail (ou pas de mobile) : on bascule sur l'autre moyen pour que le client reçoive quand même le message.
+    if (!envois.length && canal === "email" && sms) envois.push(["sms", sms, () => envoiSms(sms, c.texte)]);
+    if (!envois.length && canal === "sms" && mail) envois.push(["email", mail, () => envoiEmail(mail, c.sujet, c.texte)]);
+    if (!envois.length && c.reparationId) {
+      // Aucun moyen de joindre le client : on le signale sur la réparation pour qu'il soit prévenu à la main.
+      const note = "⚠️ Client non prévenu automatiquement (ni e-mail ni mobile valide) : à appeler ou prévenir en boutique.";
+      const [dej] = (await sql`SELECT id FROM journal WHERE reparation_id = ${c.reparationId} AND texte = ${note} LIMIT 1`) as any[];
+      if (!dej) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${c.reparationId}, 'note', ${note})`;
+    }
     let ok = false;
     for (const [type, dest, f] of envois) {
       try {
