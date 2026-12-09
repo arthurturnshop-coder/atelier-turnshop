@@ -21,6 +21,8 @@ import { DEVIS } from "./page/devis";
 import { DEPOT } from "./page/depot";
 import { COMMANDES } from "./page/commandes";
 import { STOCK } from "./page/stock";
+import { OCCASION } from "./page/occasion";
+import { INVENDUS } from "./page/invendus";
 import { COMPTA } from "./page/compta";
 import { MAITRES } from "./page/maitres";
 import { CHAT } from "./page/chat";
@@ -33,7 +35,7 @@ import { CHECKLIST } from "./page/checklist";
 
 // L'ordre compte : c'est l'ordre d'exécution du script dans le navigateur.
 export const HTML = [
-  SHELL, BASE, LOGIN, PROFIL, DASHBOARD, ATELIER, CAISSE, PARAMETRES, ACTIONS, RECHERCHE, COMMANDES, STOCK, COMPTA, MAITRES, PLANNING, IMPRESSION, STATS, RETOURS, RETOURSSITE, GARANTIE, CREATION, CLIENT, DEVIS, DEPOT, CHAT, BANQUE, DEFI, PROCESS, MARKETING, EQUIPE, CHECKLIST,
+  SHELL, BASE, LOGIN, PROFIL, DASHBOARD, ATELIER, CAISSE, PARAMETRES, ACTIONS, RECHERCHE, COMMANDES, STOCK, OCCASION, INVENDUS, COMPTA, MAITRES, PLANNING, IMPRESSION, STATS, RETOURS, RETOURSSITE, GARANTIE, CREATION, CLIENT, DEVIS, DEPOT, CHAT, BANQUE, DEFI, PROCESS, MARKETING, EQUIPE, CHECKLIST,
   "viewRestore();render();viewRestoreOpen();",
   "</script></body></html>",
 ].join("\n");

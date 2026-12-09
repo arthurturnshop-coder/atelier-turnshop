@@ -10,6 +10,12 @@ await sql`CREATE TABLE IF NOT EXISTS stock_produits (id SERIAL PRIMARY KEY, code
 await sql`ALTER TABLE stock_produits ADD COLUMN IF NOT EXISTS magasin TEXT NOT NULL DEFAULT 'Amiens'`;
 await sql`ALTER TABLE stock_produits ADD COLUMN IF NOT EXISTS stock_min INT NOT NULL DEFAULT 0`;
 await sql`ALTER TABLE stock_produits DROP CONSTRAINT IF EXISTS stock_produits_code_key`;
+await sql`ALTER TABLE stock_produits ADD COLUMN IF NOT EXISTS destock_le TIMESTAMPTZ`;
+await sql`ALTER TABLE stock_produits ADD COLUMN IF NOT EXISTS prix_avant_destock_cents INT`;
+await sql`ALTER TABLE stock_produits ADD COLUMN IF NOT EXISTS destock_variant TEXT`;
+await sql`ALTER TABLE stock_produits ADD COLUMN IF NOT EXISTS destock_prix_shopify TEXT`;
+await sql`ALTER TABLE vente_lignes ADD COLUMN IF NOT EXISTS barcode TEXT`;
+await sql`CREATE INDEX IF NOT EXISTS vente_lignes_barcode ON vente_lignes (barcode)`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS stock_code_mag ON stock_produits (code, magasin)`;
 await sql`CREATE TABLE IF NOT EXISTS stock_mouvements (id SERIAL PRIMARY KEY, produit_id INT NOT NULL REFERENCES stock_produits(id), delta INT NOT NULL, motif TEXT NOT NULL DEFAULT '', cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 
@@ -93,7 +99,7 @@ export async function alertesSoeurs(o: { ref: string | null | undefined; fournis
   const txt = [...parF.entries()].map(([f, d]) => `chez ${f} : ${d.join(", ")}`).join(" ; ");
   return [`Attention, même pièce (référence sœur) ${txt}.${p ? ` Stock actuel ${o.magasin} : ${p.qte}.` : ""}`];
 }
-const vue = (p: any, codes: any[] = []) => ({ id: p.id, code: p.code, nom: p.nom, prixCents: p.prix_cents, achatHtCents: p.achat_ht_cents, qte: p.qte, min: p.stock_min, emplacement: p.emplacement, archive: !!p.archive_le, codes });
+const vue = (p: any, codes: any[] = []) => ({ destock: !!p.destock_le, prixAvantCents: p.prix_avant_destock_cents ?? null, id: p.id, code: p.code, nom: p.nom, prixCents: p.prix_cents, achatHtCents: p.achat_ht_cents, qte: p.qte, min: p.stock_min, emplacement: p.emplacement, archive: !!p.archive_le, codes });
 
 // Création / entrée en stock : un seul geste. Code vide = code interne généré (TS-000123).
 // Si le code existe déjà (même archivé), on ajoute la quantité et on met à jour les infos renseignées.
@@ -117,7 +123,7 @@ export async function entreeStock(b: { min?: any; code?: any; nom?: any; prix?: 
 }
 
 // Chaque boutique peut VOIR le stock de l'autre, mais ne modifie que le sien (admins : les deux).
-const ECRITURES = ["/api/stock/sortie", "/api/stock/rapide", "/api/stock/maj", "/api/stock/archiver", "/api/stock/inventaire", "/api/stock/code-ajouter", "/api/stock/code-retirer", "/api/stock/fusionner", "/api/stock/reappro/ajouter"];
+const ECRITURES = ["/api/stock/sortie", "/api/stock/rapide", "/api/stock/maj", "/api/stock/archiver", "/api/stock/inventaire", "/api/stock/code-ajouter", "/api/stock/code-retirer", "/api/stock/fusionner", "/api/stock/reappro/ajouter", "/api/stock/destocker", "/api/stock/destock-annuler"];
 app.use("/api/stock/*", async (c, next) => {
   if (c.req.method !== "POST" || !ECRITURES.includes(c.req.path)) return next();
   const u = c.get("user") as any;
@@ -144,7 +150,9 @@ app.get("/api/stock", async (c) => {
   const lieux = [...new Set(rows.flatMap((p) => segs(p.emplacement)))].sort();
   const valeur = rows.reduce((t, p) => t + (p.achat_ht_cents ?? 0) * p.qte, 0);
   const ac = f.length ? ((await sql`SELECT produit_id, code, fournisseur, denomination FROM stock_codes WHERE produit_id = ANY(${f.map((p) => p.id)}) ORDER BY id`) as any[]) : [];
-  return c.json({ magasin: m, produits: f.map((p) => vue(p, ac.filter((x) => x.produit_id === p.id).map((x) => ({ code: x.code, fournisseur: x.fournisseur, denomination: x.denomination })))), lieux, nb: rows.length, valeurAchatHtCents: valeur });
+  const occ = (await sql`SELECT id, nom, etat, prix_cents, achat_ht_cents, qte, emplacement FROM pieces_occasion WHERE statut = 'en_stock' AND magasin = ${m} ORDER BY emplacement, nom LIMIT 300`) as any[];
+  const occasions = occ.filter((o) => !q || `${o.nom} ${o.emplacement} OC-${o.id}`.toLowerCase().includes(q)).map((o) => ({ id: o.id, numero: "OC-" + String(o.id).padStart(4, "0"), nom: o.nom, etat: o.etat, prixCents: o.prix_cents, achatHtCents: o.achat_ht_cents, qte: o.qte, emplacement: o.emplacement }));
+  return c.json({ magasin: m, produits: f.map((p) => vue(p, ac.filter((x) => x.produit_id === p.id).map((x) => ({ code: x.code, fournisseur: x.fournisseur, denomination: x.denomination })))), lieux, occasions, nb: rows.length, valeurAchatHtCents: valeur });
 });
 
 // Génère un EAN-13 interne libre (préfixe 201) pour un produit sans code-barres.
@@ -539,4 +547,82 @@ app.post("/api/etiquettes/panier", async (c) => {
   const items = (Array.isArray(b.items) ? b.items : []).slice(0, 2000);
   await sql`INSERT INTO etiquettes_panier (magasin, data, maj_le) VALUES (${mag(c, b)}, ${JSON.stringify(items)}::text::jsonb, now()) ON CONFLICT (magasin) DO UPDATE SET data = EXCLUDED.data, maj_le = now()`;
   return c.json({ ok: true });
+});
+
+// ---------- Invendus : rien vendu ni entré depuis N mois (6 par défaut) -> déstockage à -20 % ----------
+// Date de référence d'un produit = la plus récente entre sa création, sa dernière entrée en stock et sa dernière vente
+// en caisse dans la même boutique (vente retrouvée par code-barres). Les ventes ne sont retenues que depuis que la
+// caisse garde le code-barres : sur un logiciel récent, la liste se remplit au fil des mois.
+const REMISE_DESTOCK = 0.2;
+app.get("/api/stock/invendus", async (c) => {
+  const m = mag(c);
+  const mois = Math.max(1, Math.min(36, Math.round(Number(c.req.query("mois")) || 6)));
+  const base = `SELECT p.*, GREATEST(p.cree_le,
+      COALESCE((SELECT max(mv.cree_le) FROM stock_mouvements mv WHERE mv.produit_id = p.id AND mv.delta > 0 AND mv.motif = 'Entrée en stock'), p.cree_le),
+      COALESCE((SELECT max(v.cree_le) FROM vente_lignes l JOIN ventes v ON v.id = l.vente_id WHERE l.barcode IS NOT NULL AND v.magasin = p.magasin
+        AND (l.barcode = p.code OR l.barcode IN (SELECT code FROM stock_codes WHERE produit_id = p.id))), p.cree_le)) AS ref
+    FROM stock_produits p WHERE p.archive_le IS NULL AND p.qte > 0 AND p.magasin = $1`;
+  const rows = (await sql.unsafe(base + ` AND p.destock_le IS NULL`, [m])) as any[];
+  const limite = Date.now() - mois * 30.44 * 86400000;
+  const invendus = rows.filter((p) => new Date(p.ref).getTime() < limite).sort((a, b) => new Date(a.ref).getTime() - new Date(b.ref).getTime());
+  const en = (await sql.unsafe(base + ` AND p.destock_le IS NOT NULL ORDER BY p.destock_le DESC`, [m])) as any[];
+  const ligne = (p: any) => ({ id: p.id, code: p.code, nom: p.nom, emplacement: p.emplacement, qte: p.qte, achatHtCents: p.achat_ht_cents, prixCents: p.prix_cents, prixDestockCents: Math.round(p.prix_cents * (1 - REMISE_DESTOCK)), prixAvantCents: p.prix_avant_destock_cents, depuis: p.ref, destockLe: p.destock_le });
+  const bloque = invendus.reduce((t, p) => t + (p.achat_ht_cents ?? 0) * p.qte, 0);
+  return c.json({ magasin: m, mois, invendus: invendus.map(ligne), enDestock: en.map(ligne), valeurAchatBloqueeCents: bloque });
+});
+
+// Variante Shopify d'un produit par son code-barres (pour répercuter le prix de déstockage sur le site).
+async function varianteShopify(code: string) {
+  const t = code.replace(/["\\]/g, "");
+  const d = await shopifyRead(`query($q: String!) { productVariants(first: 1, query: $q) { nodes { id price compareAtPrice } } }`, { q: `barcode:${t}` });
+  return d?.productVariants?.nodes?.[0] as { id: string; price: string; compareAtPrice: string | null } | undefined;
+}
+async function prixShopify(variantId: string, prix: string, compareAt: string | null) {
+  const d = await shopifyRead(`query($id: ID!) { productVariant(id: $id) { product { id } } }`, { id: variantId });
+  const pid = d?.productVariant?.product?.id;
+  if (!pid) throw new Error("produit Shopify introuvable");
+  const r = await shopifyMutate(`mutation($p: ID!, $v: [ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId: $p, variants: $v) { userErrors { message } } }`, { p: pid, v: [{ id: variantId, price: prix, compareAtPrice: compareAt }] });
+  const e = r.productVariantsBulkUpdate.userErrors?.[0]?.message;
+  if (e) throw new Error(e);
+  return pid as string;
+}
+
+app.post("/api/stock/destocker", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const m = mag(c, b);
+  const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter((n: number) => Number.isInteger(n) && n > 0).slice(0, 200);
+  if (!ids.length) throw new AppError(400, "Aucun produit choisi.");
+  const rows = (await sql`SELECT * FROM stock_produits WHERE id = ANY(${ids}) AND magasin = ${m} AND archive_le IS NULL AND destock_le IS NULL AND qte > 0`) as any[];
+  let local = 0, site = 0, sansSite = 0;
+  for (const p of rows) {
+    const nouveau = Math.round(p.prix_cents * (1 - REMISE_DESTOCK));
+    let variant: string | null = null, prixSite: string | null = null;
+    if (b.shopify !== false && p.code) {
+      try {
+        const v = await varianteShopify(p.code);
+        if (v) {
+          const avant = Number(v.price);
+          const apres = (Math.round(avant * (1 - REMISE_DESTOCK) * 100) / 100).toFixed(2);
+          const pid = await prixShopify(v.id, apres, v.price);
+          await shopifyMutate(`mutation($id:ID!,$tags:[String!]!){tagsAdd(id:$id,tags:$tags){userErrors{message}}}`, { id: pid, tags: ["Prix manuel", "déstockage"] }).catch(() => {});
+          variant = v.id; prixSite = v.price; site++;
+        } else sansSite++;
+      } catch { sansSite++; }
+    }
+    await sql`UPDATE stock_produits SET prix_avant_destock_cents = prix_cents, prix_cents = ${nouveau}, destock_le = now(), destock_variant = ${variant}, destock_prix_shopify = ${prixSite}, maj_le = now() WHERE id = ${p.id}`;
+    local++;
+  }
+  return c.json({ message: `${local} produit${local > 1 ? "s" : ""} passé${local > 1 ? "s" : ""} en déstockage à −20 %` + (b.shopify === false ? " (prix du stock seulement)." : ` · prix baissé aussi sur Shopify pour ${site}${sansSite ? `, introuvable ou refusé pour ${sansSite} (à baisser à la main)` : ""}.`) });
+});
+
+app.post("/api/stock/destock-annuler", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [p] = (await sql`SELECT * FROM stock_produits WHERE id = ${Number(b.id)} AND destock_le IS NOT NULL`) as any[];
+  if (!p) throw new AppError(404, "Ce produit n'est pas en déstockage.");
+  let site = "";
+  if (p.destock_variant && p.destock_prix_shopify) {
+    try { await prixShopify(p.destock_variant, p.destock_prix_shopify, null); site = " Prix Shopify remis aussi."; } catch { site = " Le prix Shopify n'a pas pu être remis : à corriger à la main."; }
+  }
+  await sql`UPDATE stock_produits SET prix_cents = COALESCE(prix_avant_destock_cents, prix_cents), prix_avant_destock_cents = NULL, destock_le = NULL, destock_variant = NULL, destock_prix_shopify = NULL, maj_le = now() WHERE id = ${p.id}`;
+  return c.json({ message: "Déstockage annulé, ancien prix remis." + site });
 });

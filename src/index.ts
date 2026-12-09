@@ -40,6 +40,7 @@ import "./routes/acomptes";
 import "./routes/rdv";
 import "./routes/devis";
 import "./routes/depot";
+import "./routes/occasions";
 import "./routes/sauvegarde";
 import "./routes/synthese";
 import "./routes/caisse";

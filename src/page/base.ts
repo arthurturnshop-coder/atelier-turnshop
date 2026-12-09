@@ -60,7 +60,7 @@ async function api(path,body){
   var r=await fetch("/api"+path,o);var d=await r.json().catch(function(){return{}});
   if(r.status===401){clearSession();LG={step:"mag"};MSG="Session expirée : reconnecte-toi.";render();throw new Error(MSG)}
   if(!r.ok)throw new Error(d.error||"Erreur, réessayer.");
-  if(body!==undefined&&["/acteur","/chat","/viewsave","/caisse/series-requises","/reparations/photo/lire","/caisse/encaisser","/auth"].every(function(q){return path.indexOf(q)!==0})){var am=d&&typeof d.message==="string"&&d.message?d.message:"Enregistré";setTimeout(function(){try{if(Date.now()-(window.LASTTOAST||0)<700)return;toastOk(am.length>140?am.slice(0,140)+"…":am)}catch(e){}},350)}
+  if(body!==undefined&&["/acteur","/chat","/viewsave","/caisse/series-requises","/reparations/photo/lire","/occasions/photo/lire","/caisse/encaisser","/auth"].every(function(q){return path.indexOf(q)!==0})){var am=d&&typeof d.message==="string"&&d.message?d.message:"Enregistré";setTimeout(function(){try{if(Date.now()-(window.LASTTOAST||0)<700)return;toastOk(am.length>140?am.slice(0,140)+"…":am)}catch(e){}},350)}
   return d}
 function renderWho(){
   var on=!!(TOK||PW);
