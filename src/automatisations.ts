@@ -73,7 +73,7 @@ async function cycle() {
         if (!g) continue;
         const trott = `${r.marque} ${r.modele}`.trim();
         const frais = (g.fraisCents / 100).toFixed(2).replace(".", ",");
-        if (g.jours >= GARDE.abandonJour) {
+        if (g.joursCal >= GARDE.abandonJour) {
           await sql`UPDATE reparations SET abandonnee_le = now(), maj_le = now() WHERE id = ${r.id}`;
           await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${r.id}, 'statut', ${"Trottinette considérée comme abandonnée (plus de " + GARDE.abandonJour + " jours en gardiennage)"})`;
           await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${"Trottinette abandonnée : " + r.prenom + " (" + trott + ") PC-" + String(r.id).padStart(4, "0")}, (now() AT TIME ZONE 'Europe/Paris')::date, true, 'Gardiennage', ${r.id})`;
