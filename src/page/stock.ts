@@ -8,8 +8,9 @@ function stVoit(){return STVU||MAG||""}
 function stRO(){return !!(STVU&&MAG&&STVU!==MAG&&ROLE!=="admin")}
 ACTS.stVoir=function(b){STVU=b.dataset.m;STK=null;STQ="";render()};
 function vStock(){
-  var h="<div class='pmsg'>"+esc(STMSG)+"</div><div class='actions'><button class='"+(STSUB==="liste"?"":"sec")+"' data-act='stSub' data-s='liste'>Stock</button><button class='"+(STSUB==="inv"?"":"sec")+"' data-act='stSub' data-s='inv'>Inventaire d'un emplacement</button><button class='"+(STSUB==="cas"?"":"sec")+"' data-act='stSub' data-s='cas'>Mes casiers</button></div>"+(STSUB==="liste"?"<div class='actions'><span class='muted'>Voir le stock de :</span>"+["Amiens","Rouen"].map(function(m){return"<button class='"+(stVoit()===m?"":"sec")+"' data-act='stVoir' data-m='"+m+"'>"+m+(m===MAG?" (mon magasin)":"")+"</button>"}).join("")+"</div>"+(stRO()?"<div class='card' style='background:#fff8e1'>👀 <b>Stock de "+esc(stVoit())+" : lecture seule.</b> Tu peux le consulter mais pas le modifier.</div>":""):"");
+  var h="<div class='pmsg'>"+esc(STMSG)+"</div><div class='actions'><button class='"+(STSUB==="liste"?"":"sec")+"' data-act='stSub' data-s='liste'>Stock</button><button class='"+(STSUB==="inv"?"":"sec")+"' data-act='stSub' data-s='inv'>Inventaire d'un emplacement</button><button class='"+(STSUB==="cas"?"":"sec")+"' data-act='stSub' data-s='cas'>Mes casiers</button><button class='"+(STSUB==="sor"?"":"sec")+"' data-act='stSub' data-s='sor'>➖ Sortie (casse, perte...)</button></div>"+(STSUB==="liste"?"<div class='actions'><span class='muted'>Voir le stock de :</span>"+["Amiens","Rouen"].map(function(m){return"<button class='"+(stVoit()===m?"":"sec")+"' data-act='stVoir' data-m='"+m+"'>"+m+(m===MAG?" (mon magasin)":"")+"</button>"}).join("")+"</div>"+(stRO()?"<div class='card' style='background:#fff8e1'>👀 <b>Stock de "+esc(stVoit())+" : lecture seule.</b> Tu peux le consulter mais pas le modifier.</div>":""):"");
   if(STSUB==="cas"){app.innerHTML=h+vCasiers();return}
+  if(STSUB==="sor"){app.innerHTML=h+vSortie();stFocus("sorscan");return}
   if(STSUB==="inv"){app.innerHTML=h+vInv();stFocus(STINV.lieu?"iscan":"ilieu");return}
   if(!STK){app.innerHTML=h+"<div class='card'>Chargement…</div>";api("/stock?magasin="+encodeURIComponent(stVoit())).then(function(d){STK=d;render();if(STY){var yy=STY;STY=0;window.scrollTo(0,yy);setTimeout(function(){window.scrollTo(0,yy)},60)}}).catch(function(e){STMSG=e.message;STK={produits:[],lieux:[],nb:0,valeurAchatHtCents:0};render()});return}
   if(!stRO())h+="<div class='card'><div class='step'>Ajout rapide</div><div class='muted'>Scanne les produits : chaque scan s'ajoute à la liste ci-dessous (même produit = quantité +1). Modifie ce que tu veux dans la liste, puis clique sur « Ajouter au stock ». Sans code : tape le nom et Entrée (un EAN interne est créé, à étiqueter).</div>"
@@ -30,6 +31,32 @@ function vStock(){
 function stProd(id){return(STK&&STK.produits||[]).filter(function(p){return p.id===id})[0]}
 var STY=0;
 function stRun(p,msg){var y0=window.scrollY||0;return p.then(function(d){STMSG=(d&&d.message)||msg||"";STY=y0;STK=null;render()}).catch(function(e){STMSG=e.message;render()})}
+var SORT=[],SORMOT="Casse";
+var SORMOTIFS=["Casse","Perdu / disparu","Volé","Utilisé à l atelier","Retour fournisseur","Autre"];
+function vSortie(){
+  var h="<div class='card'><div class='step'>➖ Sortie de stock</div><div class='muted'>Choisis le motif, puis scanne chaque pièce (un scan = 1 pièce sortie). Vérifie la liste et valide.</div>"
+    +"<div class='actions'>"+SORMOTIFS.map(function(m,i){return"<button class='"+(SORMOT===m?"":"sec")+"' data-act='sorMotif' data-i='"+i+"'>"+esc(m)+"</button>"}).join("")+"</div>"
+    +"<div class='dl' style='margin-top:8px'><input id='sorscan' class='lb' placeholder='Scanne la pièce (ou tape son code puis Entrée)' autocomplete='off'></div>";
+  if(!SORT.length)return h+"<div class='muted'>Rien de scanné.</div></div>";
+  h+="<table class='devis' style='width:100%;margin-top:8px'><tr><th>Produit</th><th class='n'>En stock</th><th class='n'>À sortir</th><th></th></tr>"+SORT.map(function(l,i){return"<tr><td>"+esc(l.nom)+"<div class='muted'>"+esc(l.code)+"</div></td><td class='n'>"+l.stock+"</td><td class='n'>"+(l.qte>l.stock?"<span class='tag warn'>":"")+"<b>"+l.qte+"</b>"+(l.qte>l.stock?"</span>":"")+" <button class='sec' data-act='sorMoins' data-i='"+i+"'>-</button> <button class='sec' data-act='sorPlus' data-i='"+i+"'>+</button></td><td><button class='link' data-act='sorDel' data-i='"+i+"'>✕</button></td></tr>"}).join("")+"</table>"
+    +"<div class='actions'><button data-act='sorValide'>Valider la sortie ("+esc(SORMOT)+")</button><button class='sec' data-act='sorVider'>Vider</button></div></div>";
+  return h}
+ACTS.sorMotif=function(b){SORMOT=SORMOTIFS[+b.dataset.i];render()};
+ACTS.sorPlus=function(b){SORT[+b.dataset.i].qte++;render()};
+ACTS.sorMoins=function(b){var l=SORT[+b.dataset.i];l.qte--;if(l.qte<1)SORT.splice(+b.dataset.i,1);render()};
+ACTS.sorDel=function(b){SORT.splice(+b.dataset.i,1);render()};
+ACTS.sorVider=function(){SORT=[];render()};
+ACTS.sorValide=async function(){
+  if(!SORT.length)return;var ok=0,ko=[],rest=[];
+  for(var i=0;i<SORT.length;i++){var l=SORT[i];
+    try{await api("/stock/sortie",{id:l.id,qte:l.qte,motif:SORMOT});ok++}catch(e){ko.push(l.nom+" : "+e.message);rest.push(l)}}
+  SORT=rest;STK=null;STMSG=ok+" produit"+(ok>1?"s":"")+" sorti"+(ok>1?"s":"")+" du stock ("+SORMOT+")."+(ko.length?" Non sortis : "+ko.join(" · "):"");render()};
+document.addEventListener("keydown",function(e){var t=e.target;if(!t||t.id!=="sorscan"||e.key!=="Enter")return;e.preventDefault();var c=t.value.trim();t.value="";if(!c)return;
+  var ex=SORT.filter(function(l){return l.code===c})[0];if(ex){ex.qte++;bipOk();render();stFocus("sorscan");return}
+  api("/stock/scan",{magasin:MAG||"",code:c,local:true}).then(function(d){var p=d.produit;
+    if(!p){bipKo();STMSG="Code inconnu dans le stock : "+c;render();stFocus("sorscan");return}
+    var ex2=SORT.filter(function(l){return l.id===p.id})[0];if(ex2)ex2.qte++;else SORT.push({id:p.id,code:p.code,nom:p.nom,stock:p.qte,qte:1});
+    bipOk();STMSG="";render();stFocus("sorscan")}).catch(function(err){STMSG=err.message;render()})});
 ACTS.stSub=function(b){STSUB=b.dataset.s;CASI=null;STMSG="";STAP=null;render()};
 var STB=[];try{STB=JSON.parse(localStorage.getItem("atelierStockLot")||"[]")||[]}catch(e){STB=[]}
 function stbSave(){try{localStorage.setItem("atelierStockLot",JSON.stringify(STB))}catch(e){}}
