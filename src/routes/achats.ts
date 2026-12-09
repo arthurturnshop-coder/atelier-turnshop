@@ -327,6 +327,7 @@ app.post("/api/achats/recevoir-hors", async (c) => {
   const lignes = (Array.isArray(b.lignes) ? b.lignes : []).slice(0, 100).map((l: any) => ({
     libelle: clean(l.libelle, 200), sku: clean(l.sku, 80), barcode: clean(l.barcode, 80), variantId: clean(l.variantId, 80),
     quantite: Math.max(1, Math.min(999, Math.round(Number(l.quantite) || 1))),
+    prix: String(l.prix ?? "").trim() === "" ? undefined : l.prix,
   })).filter((l: any) => l.libelle);
   if (!lignes.length) throw new AppError(400, "Rien à enregistrer.");
   const [cmd] = (await sql`INSERT INTO commandes (fournisseur_id, numero) VALUES (${f.id}, ${clean(b.numero, 80) || null}) RETURNING id`) as any[];
@@ -335,7 +336,7 @@ app.post("/api/achats/recevoir-hors", async (c) => {
     const code = l.barcode || l.sku;
     if (code) {
       const fiche = l.barcode ? await produitParCode(l.barcode, magasinDe(c)) : undefined;
-      await entreeStock({ code: fiche ? l.barcode : (l.sku || l.barcode), nom: fiche ? "" : l.libelle, qte: l.quantite }, "Réception hors commande", magasinDe(c));
+      await entreeStock({ code: fiche ? l.barcode : (l.sku || l.barcode), nom: fiche ? "" : l.libelle, qte: l.quantite, prix: l.prix }, "Réception hors commande", magasinDe(c));
     }
   }
   return c.json({ message: `Réception enregistrée (${lignes.length} ligne(s) non commandées dans l'app).`, commandeId: cmd.id });

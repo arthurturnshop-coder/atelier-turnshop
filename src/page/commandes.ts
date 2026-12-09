@@ -286,7 +286,7 @@ function recepHtml(f){
     +"<div class='dl'><input id='rc' class='lb' placeholder='Scanne un produit (ou tape le code puis Entrée)' autocomplete='off'><button data-act='recClose' class='sec'>Fermer</button></div>"
     +"<div class='muted'>"+esc(REC.msg)+"</div>"
     +"<table class='devis' style='width:100%'><tr><th>Produit</th><th class='n'>Scanné</th><th></th></tr>"+rows+"</table>";
-  if(ext.length)h+="<div class='card' style='margin:8px 0;background:#eef6ff'><div class='step'>➕ Reçu sans avoir été commandé</div><table class='devis' style='width:100%'>"+ext.map(function(x,i){return"<tr><td>"+esc(x.libelle)+"</td><td class='n'>"+x.quantite+"</td><td class='n'><button class='sec' data-act='recXMoins' data-i='"+i+"'>-</button> <button class='sec' data-act='recXPlus' data-i='"+i+"'>+</button></td></tr>"}).join("")+"</table><div class='muted'>Enregistré directement comme reçu à la validation (et ajouté au stock).</div></div>";
+  if(ext.length)h+="<div class='card' style='margin:8px 0;background:#eef6ff'><div class='step'>➕ Reçu sans avoir été commandé</div><table class='devis' style='width:100%'>"+ext.map(function(x,i){var inc=x.libelle===x.code||x.libelle===x.barcode;return"<tr><td>"+(inc?"<span class='tag warn'>Produit inconnu : tape son nom</span><br>":"")+"<input class='lb' data-xn='"+i+"' value='"+esc(inc?"":x.libelle)+"' placeholder='Nom du produit' style='width:100%'><div class='muted'>"+esc(x.barcode||x.code||"")+" · prix de vente TTC <input class='p' data-xp='"+i+"' value='"+esc(x.prix||"")+"' placeholder='0,00' style='width:80px'> €</div></td><td class='n'>"+x.quantite+"</td><td class='n'><button class='sec' data-act='recXMoins' data-i='"+i+"'>-</button> <button class='sec' data-act='recXPlus' data-i='"+i+"'>+</button></td></tr>"}).join("")+"</table><div class='muted'>Enregistré directement comme reçu à la validation (et ajouté au stock).</div></div>";
   if(tout)h+="<div class='rec-ok'><b>✅ Tout est bon : la commande est complète.</b></div>";
   else{
     h+="<div class='rec-ko'><b>⚠ Écarts :</b>";
@@ -301,10 +301,12 @@ ACTS.recValide=function(){
   var f=REC&&trouveF(REC.fid);if(!f)return;
   var ids=f.commandees.filter(function(l){return(REC.scans[l.id]||0)===l.quantite}).map(function(l){return l.id});
   var ex=(REC.extra||[]).slice();
+  var sans=ex.filter(function(x){return !String(x.libelle||'').trim()||x.libelle===x.code||x.libelle===x.barcode});if(sans.length){alert('Donne un nom aux produits inconnus (ligne bleue) avant de valider : '+sans.map(function(x){return x.barcode||x.code}).join(', '));return}
   if(!ids.length&&!ex.length)return;
   var bo=demandeCases(f.commandees.filter(function(l){return ids.indexOf(l.id)>=0}));if(bo===null)return;
   var fid=f.id;REC=null;
   cmdRun((async function(){var r1=null;if(ids.length)r1=await api("/achats/recevoir",{ids:ids,boites:bo});if(ex.length)return await api("/achats/recevoir-hors",{fournisseurId:fid,lignes:ex});return r1})())};
+document.addEventListener("input",function(e){var t=e.target;if(!t||!t.dataset||!REC||!REC.extra)return;if(t.dataset.xn!==undefined&&REC.extra[+t.dataset.xn]){REC.extra[+t.dataset.xn].libelle=t.value;REC.extra[+t.dataset.xn].nomSaisi=true}if(t.dataset.xp!==undefined&&REC.extra[+t.dataset.xp])REC.extra[+t.dataset.xp].prix=t.value});
 ACTS.recXPlus=function(b){if(REC&&REC.extra[+b.dataset.i]){REC.extra[+b.dataset.i].quantite+=1;recRender()}};
 ACTS.recXMoins=function(b){if(!REC||!REC.extra[+b.dataset.i])return;var x=REC.extra[+b.dataset.i];x.quantite-=1;if(x.quantite<=0)REC.extra.splice(+b.dataset.i,1);recRender()};
 document.addEventListener("keydown",function(e){var t=e.target;if(t&&t.id==="rc"&&e.key==="Enter"){var c=t.value.trim();t.value="";if(c)recepScan(c)}});
