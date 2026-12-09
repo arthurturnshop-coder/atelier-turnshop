@@ -22,6 +22,7 @@ await sql`CREATE TABLE IF NOT EXISTS devis_lignes (id SERIAL PRIMARY KEY, repara
 await sql`ALTER TABLE devis_lignes ADD COLUMN IF NOT EXISTS shopify_variant_id TEXT`;
 await sql`ALTER TABLE devis_lignes ADD COLUMN IF NOT EXISTS sku TEXT`;
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS piece_arrivee BOOLEAN NOT NULL DEFAULT false`;
+await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS devis_classe_le TIMESTAMPTZ`;
 await sql`CREATE TABLE IF NOT EXISTS fournisseurs (id SERIAL PRIMARY KEY, nom TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', actif BOOLEAN NOT NULL DEFAULT true)`;
 await sql`CREATE TABLE IF NOT EXISTS commande_lignes (id SERIAL PRIMARY KEY, fournisseur_id INT NOT NULL REFERENCES fournisseurs(id), libelle TEXT NOT NULL, sku TEXT, variant_id TEXT, quantite INT NOT NULL DEFAULT 1, reparation_id INT REFERENCES reparations(id), devis_ligne_id INT, statut TEXT NOT NULL DEFAULT 'panier' CHECK (statut IN ('panier','commandee','recue')), cree_le TIMESTAMPTZ NOT NULL DEFAULT now(), commandee_le TIMESTAMPTZ, recue_le TIMESTAMPTZ)`;
 await sql`CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)`;

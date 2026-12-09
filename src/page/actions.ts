@@ -100,6 +100,7 @@ var ACTS={
   vue:function(b){SVF=null;VUE=b.dataset.vue;viewSave();loadEnc()},
   ouvrirFiche:function(b){ouvrirFiche(Number(b.dataset.id))},
   fermerFiche:function(){FICHE=null;render()},
+  classerDevis:async function(b){var id=Number(b.dataset.id);try{if(b.dataset.s&&FICHE&&FICHE.statut!==b.dataset.s)await api("/reparations/maj",{repairId:id,statut:b.dataset.s});await api("/reparations/classer-devis",{repairId:id});await recharger(id)}catch(e){alert(e.message)}},
   setStatut:async function(b){try{await api("/reparations/maj",{repairId:Number(b.dataset.id),statut:b.dataset.s});await recharger(Number(b.dataset.id))}catch(e){alert(e.message)}},
   setGarantie:async function(b){try{await api("/reparations/maj",{repairId:Number(b.dataset.id),sousGarantie:b.dataset.v?b.dataset.v==="1":b.checked});await recharger(Number(b.dataset.id))}catch(e){alert(e.message)}},
   saveFiche:async function(b){try{await api("/reparations/maj",{repairId:Number(b.dataset.id),panne:v("fp"),commentaireInterne:v("fc")});await recharger(Number(b.dataset.id));toastOk("Description et commentaire enregistrés");var nb=document.querySelector("[data-act='saveFiche']");if(nb)btnFlash(nb,"✓ Enregistré")}catch(e){alert(e.message)}},

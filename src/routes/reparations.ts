@@ -58,6 +58,7 @@ export function ligneListe(r: any, journal: any[]) {
     pieceArrivee: r.piece_arrivee === true,
     pieceAValider: r.piece_a_valider === true,
     devisAccepte: r.devis_accepte === true && r.statut === "devis envoyé",
+    aClasser: r.a_classer === true,
     trottinette: `${r.marque} ${r.modele} (N° ${r.serie})`,
     statut: r.statut,
     panne: r.panne,
@@ -97,7 +98,8 @@ app.get("/api/reparations", async (c) => {
   const expIds = new Set(((await sql`SELECT DISTINCT reparation_id FROM devis_lignes WHERE libelle ILIKE 'express%'`) as any[]).map((x) => x.reparation_id));
   for (const r of rows) r.express = expIds.has(r.id);
   const valIds = new Set(((await sql`SELECT reparation_id FROM journal WHERE texte LIKE 'Statut : devis envoyé → à faire%' AND date > now() - interval '14 days' UNION SELECT reparation_id FROM devis_envois WHERE statut = 'accepte' AND repondu_le > now() - interval '14 days'`) as any[]).map((x) => x.reparation_id));
-  const estValide = (r: any) => r.en_magasin !== false && ((valIds.has(r.id) && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut)) || (r.statut === "devis envoyé" && r.devis_accepte === true));
+  const estValide = (r: any) => r.en_magasin !== false && !r.devis_classe_le && ((valIds.has(r.id) && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut)) || (r.statut === "devis envoyé" && r.devis_accepte === true));
+  for (const r of rows) r.a_classer = estValide(r);
   for (const r of rows) r.a_commander = r.statut === "en attente de pièce" && !cmdIds.has(r.id);
   const compteurs = {
     rdv: rows.filter((r) => r.en_magasin === false).length,
@@ -206,11 +208,24 @@ app.post("/api/reparations/express", async (c) => {
   return c.json({ ok: true });
 });
 
+// « Devis validé : à classer » : le dossier a été classé (À faire / À commander choisi), il sort de la vue Devis validé.
+app.post("/api/reparations/classer-devis", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.repairId);
+  await sql`UPDATE reparations SET devis_classe_le = now() WHERE id = ${id}`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${`Devis validé classé${signature(c)}`})`;
+  return c.json({ ok: true });
+});
+
 // Fiche détaillée d'une réparation (ouverte au clic sur le ticket).
 app.get("/api/reparation", async (c) => {
   const id = Number(c.req.query("id"));
   const [r] = (await sql`SELECT r.*, EXISTS (SELECT 1 FROM devis_envois dacc WHERE dacc.reparation_id = r.id AND dacc.statut = 'accepte') AS devis_accepte, c.prenom, c.nom, c.telephone, c.email, t.marque, t.modele, t.serie, EXISTS (SELECT 1 FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie)))) AS volee, (SELECT tv.vole_note FROM trottinettes tv WHERE tv.vole_le IS NOT NULL AND (tv.id = t.id OR (length(t.serie) >= 5 AND lower(tv.serie) = lower(t.serie))) LIMIT 1) AS vole_note FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.id = ${id} AND r.supprime_le IS NULL`) as any[];
   if (!r) throw new AppError(404, "Réparation introuvable.");
+  {
+    const [v] = (await sql`SELECT 1 AS x FROM journal WHERE reparation_id = ${id} AND texte LIKE 'Statut : devis envoyé → à faire%' AND date > now() - interval '14 days' UNION SELECT 1 FROM devis_envois WHERE reparation_id = ${id} AND statut = 'accepte' AND repondu_le > now() - interval '14 days'`) as any[];
+    r.a_classer = !!v && r.en_magasin !== false && !r.devis_classe_le && ["reçu", "diagnostic", "à faire", "en réparation"].includes(r.statut);
+  }
   const journal = (await sql`SELECT reparation_id, date, type, texte FROM journal WHERE reparation_id = ${id} ORDER BY id`) as any[];
   const cmds = (await sql`SELECT l.id, l.libelle, l.statut, COALESCE(l.suivi, co.suivi) AS suivi, f.nom AS fournisseur, l.commandee_le, l.recue_le FROM commande_lignes l JOIN fournisseurs f ON f.id = l.fournisseur_id LEFT JOIN commandes co ON co.id = l.commande_id WHERE l.reparation_id = ${id} AND l.statut <> 'panier' ORDER BY l.id`) as any[];
   const [tc] = (await sql`SELECT code_acces FROM trottinettes WHERE id = ${r.trottinette_id}`) as any[];
