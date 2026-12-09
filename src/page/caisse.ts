@@ -204,6 +204,8 @@ function caisseHtml(){
     else h+="<div style='margin-top:4px'><button class='link' data-act='cVehOpen' style='font-size:12px;opacity:.7'>🛴 Enregistrer un véhicule</button></div>"}
   h+="<div style='margin-top:8px'>"+prodBox("caisse")+"</div>";
   h+="<div class='dl' style='margin-top:8px'><input id='cl' class='lb' placeholder='Article (libellé)'><input id='cq2' class='q' type='number' min='1' value='1'><input id='cp' class='p' placeholder='Prix €'><button data-act='cAdd'>Ajouter</button></div></div>";
+  if(CDEV){prestaLoad();var lp=(PRESTA?PRESTA.prestations:[]).filter(function(x){return x.actif});
+    h+="<div class='card'><div class='step'>Prestations</div>"+(lp.length?"<div class='presta'>"+lp.slice().sort(function(a,b){return (b.usage||0)-(a.usage||0)}).slice(0,8).map(function(x){var F=PRFAM[prFam(x.nom)];return"<button class='sec' style='border-left:5px solid "+F[1]+";background:"+F[2]+"' data-act='cdPresta' data-id='"+x.id+"'><b>"+esc(x.nom)+"</b><br><span class='muted'>"+eur(x.prixCents)+"</span></button>"}).join("")+"</div>"+(lp.length>8?"<button class='sec' data-act='prPop' style='margin:4px 0'>Voir toutes les prestations ("+lp.length+")</button>":""):"<div class='muted'>Aucune prestation. Un admin peut en créer dans ⚙ Paramètres.</div>")+(PRPOP?prPopHtml(lp):"")+"</div>"}
   if(CDEV)return h+"<div class='card'><div class='big'>Total TTC : "+eur(brut)+"</div><button data-act='cEnDevis' style='width:100%;margin-top:6px;padding:14px;font-size:17px'>📝 Enregistrer le devis</button><div class='muted'>"+esc(CMSG)+"</div></div></div>";
   var dispo=(CAV||[]).filter(function(a){return avApplicable(a,brut)});
   if(dispo.length){

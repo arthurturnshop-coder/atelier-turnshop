@@ -49,7 +49,9 @@ function dvPrestaBox(){
 function dvPrestaAdd(x){dvLire();var ls=DV.ed.lignes,vide=ls.length&&!ls[ls.length-1].libelle&&!ls[ls.length-1].prixCents;var nl={libelle:x.nom,quantite:1,prixCents:x.prixCents};if(vide)ls[ls.length-1]=nl;else ls.push(nl)}
 ACTS.dvAddPresta=function(b){var x=(PRESTA?PRESTA.prestations:[]).filter(function(p){return p.id===+b.dataset.id})[0];if(!x||!DV.ed)return;dvPrestaAdd(x);DV.hint=x.avecPiece?"Ajoute maintenant : "+(x.pieceAide||"la pièce")+" (cherche-la ci-dessous).":"";render()};
 var _prAj=ACTS.prAjoute;
+ACTS.cdPresta=function(b){var x=(PRESTA?PRESTA.prestations:[]).filter(function(p){return p.id===+b.dataset.id})[0];if(!x)return;lirePay();PAN.push({libelle:x.nom,quantite:1,prix:String(x.prixCents/100).replace(".",","),type:"article",variantId:"",sku:""});render()};
 ACTS.prAjoute=function(b){
+  if(CDEV){if(!PRPOP)return;var L0=PRESTA?PRESTA.prestations:[];Object.keys(PRPOP.sel).forEach(function(id){var x=L0.filter(function(p){return p.id===+id})[0];if(x)PAN.push({libelle:x.nom,quantite:1,prix:String(x.prixCents/100).replace(".",","),type:"article",variantId:"",sku:""})});PRPOP=null;render();return}
   if(DV.ed&&!FICHE&&TAB==="enc"&&ATSUB==="devis"){if(!PRPOP)return;var L=PRESTA?PRESTA.prestations:[];Object.keys(PRPOP.sel).forEach(function(id){var x=L.filter(function(p){return p.id===+id})[0];if(x)dvPrestaAdd(x)});PRPOP=null;render();return}
   return _prAj(b)};
 async function dvAjoutProduit(p){
