@@ -10,6 +10,7 @@ import { trouverMaitre } from "./maitres";
 import { GARDE, infosGarde } from "../garde";
 import { stockageActif, stockerFichier, lireFichier, supprimerFichier } from "../stockage";
 import { AppError, clean, exigeResponsable, magDe, signature } from "../util";
+import { vendeurParMdp } from "./caissier";
 
 // Numéro bidon : 060000000, 0666666666, 0612345678... (client sans portable).
 export function telBidon(tel: string | null | undefined): boolean {
@@ -81,7 +82,7 @@ export function ligneListe(r: any, journal: any[]) {
     voleNote: r.vole_note ?? "",
     affaires: r.affaires ? String(r.affaires).split(",").filter(Boolean) : [],
     affairesAutre: r.affaires_autre ?? "",
-    garde: infosGarde(r.pret_le, r.statut, r.abandonnee_le),
+    garde: infosGarde(r.pret_le, r.statut, r.abandonnee_le, r.garde_offert_par),
     abandonnee: !!r.abandonnee_le,
     journal: journal.filter((j) => j.reparation_id === r.id).map((j) => ({ date: j.date, type: j.type, texte: j.texte })),
   };
@@ -151,6 +152,24 @@ app.post("/api/trottinettes/vole", async (c) => {
   if (b.v === true) await sql`UPDATE trottinettes SET vole_le = now(), vole_note = ${note} WHERE id = ${t.id} OR (length(${t.serie}) >= 5 AND lower(serie) = lower(${t.serie}))`;
   else await sql`UPDATE trottinettes SET vole_le = NULL, vole_note = '' WHERE id = ${t.id} OR (length(${t.serie}) >= 5 AND lower(serie) = lower(${t.serie}))`;
   return c.json({ ok: true });
+});
+
+// Offrir le gardiennage : demande le code de la personne qui l'offre, le trace dans le journal.
+app.post("/api/reparations/garde-offrir", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.id);
+  const [r] = await sql`SELECT id, statut, pret_le, garde_offert_par FROM reparations WHERE id = ${id} AND supprime_le IS NULL`;
+  if (!r) throw new AppError(404, "Réparation introuvable.");
+  const par = await vendeurParMdp(c, b.mdpCaissier);
+  if (b.annuler === true) {
+    await sql`UPDATE reparations SET garde_offert_par = NULL, garde_offert_le = NULL, maj_le = now() WHERE id = ${id}`;
+    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${"Gardiennage de nouveau facturé (offre retirée par " + par + ")"})`;
+    return c.json({ message: "Gardiennage de nouveau facturé." });
+  }
+  const g = infosGarde(r.pret_le, r.statut, null);
+  await sql`UPDATE reparations SET garde_offert_par = ${par}, garde_offert_le = now(), maj_le = now() WHERE id = ${id}`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${"🎁 Gardiennage offert par " + par + (g && g.fraisCents > 0 ? " (" + (g.fraisCents / 100).toFixed(2).replace(".", ",") + " € à ce jour)" : "")})`;
+  return c.json({ message: "Gardiennage offert à la cliente." });
 });
 
 // Repday (réparation dans la journée) : on/off. Express : ajoute une ligne « Express » +10 € au devis.

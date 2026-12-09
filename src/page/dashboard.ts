@@ -67,13 +67,14 @@ function pcrListe(){
   var h=enc+"<div class='card pcr'><b>📦 Pièces à remettre aux clients ("+PCR.pieces.length+")</b><div class='muted'>Commandées exprès, arrivées, rangées en boutique.</div>";
   PCR.pieces.forEach(function(p){
     var reste=p.totalCents-p.versetCents,open=PCRO&&PCRO.id===p.id;
-    h+="<div class='pcrrow'><div><b>"+esc(p.quantite>1?p.quantite+" × ":"")+esc(p.libelle)+"</b> · "+esc(p.client)+(p.telephone?" <span class='muted'>"+esc(p.telephone)+"</span>":"")+"</div>"
+    var fin=(!p.facture&&reste>0&&p.totalCents>0&&p.repairId)?"<button data-act='pcrFin' data-id='"+p.id+"' style='background:#e67e22;white-space:nowrap;align-self:center'>💳 Finaliser la commande<br><span style='font-size:12px;font-weight:500'>reste "+eur(reste)+"</span></button>":"";
+    h+="<div class='pcrrow' style='display:flex;gap:10px;justify-content:space-between'><div style='flex:1;min-width:0'><div><b>"+esc(p.quantite>1?p.quantite+" × ":"")+esc(p.libelle)+"</b> · "+esc(p.client)+(p.telephone?" <span class='muted'>"+esc(p.telephone)+"</span>":"")+"</div>"
       +"<div class='muted'>"+esc(p.numero)+" · arrivée le "+esc(dateLongue(p.recueLe))+" · "+(p.boite||p.boitePc?"<span class='tag'>📦 Case "+esc(p.boite||p.boitePc)+"</span>":"<span class='tag warn'>Pas encore rangée</span>")+" · "
       +(p.facture?"<span class='tag ok'>Facturé</span>":(p.totalCents>0&&reste<=0?"<span class='tag ok'>Payé</span>":"Versé "+eur(p.versetCents)+" / "+eur(p.totalCents)+(reste>0?" · <b>reste "+eur(reste)+"</b>":"")))+"</div>"
       +"<div class='actions'><button class='sec' data-act='pcrOpen' data-id='"+p.id+"' data-m='case'>📦 Case</button>"+(p.autres.length?"<button class='sec' data-act='pcrOpen' data-id='"+p.id+"' data-m='ratt'>🔗 Rattacher à un autre devis</button>":"")+"<button data-act='pcrRemis' data-id='"+p.id+"'>✅ Remise au client</button></div>";
     if(open&&PCRO.m==="case")h+="<div class='seg'>"+PCR.cases.map(function(c){var occ=c.rid&&c.rid!==p.repairId&&c.cid!==p.clientId,moi=(p.boite||p.boitePc)===c.nom;return"<button class='"+(moi?"on":"")+"'"+(occ?" disabled style='opacity:.4'":"")+" data-act='pcrCase' data-id='"+p.id+"' data-b='"+c.nom+"'>"+c.nom+(occ?"<br><span style='font-size:11px'>PC-"+String(c.rid).padStart(4,"0")+"</span>":"")+"</button>"}).join("")+(p.boite?"<button data-act='pcrCase' data-id='"+p.id+"' data-b=''>Retirer</button>":"")+"</div>";
     if(open&&PCRO.m==="ratt")h+="<div class='muted'>Rattacher à :</div><div class='seg'>"+p.autres.map(function(a){return"<button data-act='pcrRatt' data-id='"+p.id+"' data-r='"+a.id+"'>"+esc(a.numero)+"<br><span style='font-size:12px;font-weight:500'>"+esc((a.panne||"").slice(0,40))+"</span></button>"}).join("")+"</div>";
-    h+="</div>"});
+    h+="</div>"+fin+"</div>"});
   return h+"</div>"}
 var SAV=null,SAVED=0;
 function savReload(){return api("/sav/dossiers").then(function(d){SAV=d.dossiers;render()}).catch(function(){})}
