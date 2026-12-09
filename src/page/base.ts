@@ -98,12 +98,12 @@ function viewRestoreOpen(){
   if(VIEWC){var c=VIEWC;VIEWC=0;rechOpen(c)}}
 var CMDP="";
 document.addEventListener("input",function(e){if(e.target&&e.target.id==="c-mdp")CMDP=e.target.value});
-var CPOP=false,CCMD=false;
+var CPOP=false,CCMD=false,CDEV=false;
 function cPopRender(pst){
   var o=document.getElementById("cpop");
   if(!CPOP){if(o)o.remove();return}
   if(!o){o=document.createElement("div");o.id="cpop";o.className="cpop";document.body.appendChild(o)}
-  o.innerHTML="<div class='cpbox'><button class='cpx' data-act='cpFerme' title='Fermer'>✕</button>"+(CCMD?"<div class='card avbox'><b>📦 Commande client</b><div class='muted'>1. Cherche ou scanne le client · 2. Ajoute les produits · 3. Saisis ce que le client paie · 4. « 📦 Commander pour le client ».</div></div>":"")+caisseHtml()+"</div>";
+  o.innerHTML="<div class='cpbox'><button class='cpx' data-act='cpFerme' title='Fermer'>✕</button>"+(CDEV?"<div class='card avbox'><b>📝 Devis</b><div class='muted'>1. Cherche le client (ou laisse vide et donne juste son nom à l'enregistrement) · 2. Ajoute les pièces et prestations · 3. « Enregistrer le devis ». Le véhicule est facultatif : bouton « 🛴 Enregistrer un véhicule » sous le panier.</div></div>":"")+(CCMD?"<div class='card avbox'><b>📦 Commande client</b><div class='muted'>1. Cherche ou scanne le client · 2. Ajoute les produits · 3. Saisis ce que le client paie · 4. « 📦 Commander pour le client ».</div></div>":"")+caisseHtml()+"</div>";
   caisseBind();if(pst&&o.firstChild)o.firstChild.scrollTop=pst}
 function render(){
   var dr0=document.querySelector(".dright"),st0=dr0?dr0.scrollTop:0;

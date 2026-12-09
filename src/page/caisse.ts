@@ -204,6 +204,7 @@ function caisseHtml(){
     else h+="<div style='margin-top:4px'><button class='link' data-act='cVehOpen' style='font-size:12px;opacity:.7'>🛴 Enregistrer un véhicule</button></div>"}
   h+="<div style='margin-top:8px'>"+prodBox("caisse")+"</div>";
   h+="<div class='dl' style='margin-top:8px'><input id='cl' class='lb' placeholder='Article (libellé)'><input id='cq2' class='q' type='number' min='1' value='1'><input id='cp' class='p' placeholder='Prix €'><button data-act='cAdd'>Ajouter</button></div></div>";
+  if(CDEV)return h+"<div class='card'><div class='big'>Total TTC : "+eur(brut)+"</div><button data-act='cEnDevis' style='width:100%;margin-top:6px;padding:14px;font-size:17px'>📝 Enregistrer le devis</button><div class='muted'>"+esc(CMSG)+"</div></div></div>";
   var dispo=(CAV||[]).filter(function(a){return avApplicable(a,brut)});
   if(dispo.length){
     h+="<div class='card avbox'><div class='step'>Offres et cadeaux disponibles</div>";

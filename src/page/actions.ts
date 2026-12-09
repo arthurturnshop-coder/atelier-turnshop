@@ -132,7 +132,7 @@ var ACTS={
       CMODE=b.dataset.m||"paiement";CPOP=true;await chargeHisto()}catch(e){alert(e.message)}},
   voirFacture:async function(b){try{await rdvInfos();var v=await api("/caisse/vente-info?id="+(+b.dataset.id));var tmp=document.createElement("div");tmp.innerHTML=recuHtml(v);var rr=tmp.querySelector("[data-recu]")||tmp;rr.className="printme";impImprimer(rr.outerHTML,"","",true)}catch(e){alert(e.message)}},
   rembPop:async function(b){await ACTS.facturer(b);setTimeout(function(){var e=document.getElementById("rb-blk");if(e)e.scrollIntoView({block:"center"})},150)},
-  cpFerme:function(){var id=FICHE?FICHE.id:0;CPOP=false;CCMD=false;if(!CREC)cReset();CREC=null;if(id)recharger(id);else render()},
+  cpFerme:function(){var id=FICHE?FICHE.id:0;CPOP=false;CCMD=false;CDEV=false;if(!CREC)cReset();CREC=null;if(id)recharger(id);else render()},
   pcrPop:function(){PCRPOP=true;PCR=null;PCRO=null;render()},
   pcrFerme:function(){PCRPOP=false;PCRO=null;PCR=null;render()},
   pcrOpen:function(b){var id=+b.dataset.id;PCRO=(PCRO&&PCRO.id===id&&PCRO.m===b.dataset.m)?null:{id:id,m:b.dataset.m};render()},
@@ -170,7 +170,8 @@ var ACTS={
   cShopRetry:async function(b){try{var d=await api("/caisse/shopify",{venteId:+b.dataset.id});if(!d.ok)alert(d.erreur);await chargeHisto();if(CREC&&CREC.id===+b.dataset.id){var h=await api("/caisse/historique"+(CCLI?"?clientId="+CCLI.id:""));var m=h.ventes.filter(function(x){return x.id===CREC.id})[0];if(m){CREC=m;render()}}}catch(e){alert(e.message)}},
   tickSave:async function(){try{var d=await api("/reglages/ticket",{entete:v("tk-ent"),avisAmiens:v("tk-am"),avisRouen:v("tk-ro"),rdvUrl:v("tk-rdv"),siteUrl:v("tk-site"),coordAmiens:v("tk-ca"),coordRouen:v("tk-cr")});TICKMSG=d.message;TICK=null;render()}catch(e){TICKMSG=e.message;render()}},
   shopCmd:async function(b){try{await api("/reglages/commandes",{actif:b.dataset.v==="1"});SHOPCMD=null;render()}catch(e){alert(e.message)}},
-  dashCmd:function(){cReset();CREC=null;CMODE="paiement";CCMD=true;CPOP=true;render();setTimeout(function(){var e=document.querySelector('#cpop #q');if(e)e.focus()},80)},
+  dashDevis:function(){cReset();CREC=null;CMODE="paiement";CCMD=false;CDEV=true;CPOP=true;render();setTimeout(function(){var e=document.querySelector('#cpop #q');if(e)e.focus()},80)},
+  dashCmd:function(){cReset();CREC=null;CMODE="paiement";CDEV=false;CCMD=true;CPOP=true;render();setTimeout(function(){var e=document.querySelector('#cpop #q');if(e)e.focus()},80)},
   archPec:async function(b){var id=+b.dataset.id;if(!confirm('Il n y a pas de réparation (ou la trottinette est repartie) ? Cette fiche sort de l atelier, et les pièces restent suivies dans Commandes > commandes clients, puis dans « Pièces à remettre » à leur arrivée. L acompte versé est conservé.'))return;try{await api('/devis-lignes/remise-client',{repairId:id,valeur:true});await api('/devis-simples/commande-client',{repairId:id});await api('/reparations/maj',{repairId:id,statut:'récupéré'});CMD=null;bigOk('Archivée : commande client suivie','');await recharger(id)}catch(e){alert(e.message)}},
   avArSwap:async function(b){var li=((FICHE&&FICHE.devis&&FICHE.devis.lignes)||[]).filter(function(l){return l.id===+b.dataset.id})[0];if(!li)return;
     var av=/\\(avant\\)$/.test(li.libelle),nm=li.libelle.replace(/\\((avant|arrière)\\)$/,av?"(arrière)":"(avant)"),pr=(PRESTA?PRESTA.prestations:[]).filter(function(p){return p.nom===nm})[0];
