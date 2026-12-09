@@ -24,6 +24,7 @@ import "./routes/cloture";
 import "./routes/retours";
 import "./routes/retourssite";
 import "./routes/recos";
+import "./routes/signalements";
 import "./routes/demandes";
 import "./routes/garantie";
 import "./routes/sav";

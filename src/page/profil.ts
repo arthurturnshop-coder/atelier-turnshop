@@ -102,7 +102,7 @@ function vProfil(){
   }else{
     h+="<div class='big'>"+esc(c.name||"Client")+"</div>"
       +"<div class='muted'>"+esc(c.phone||"Pas de téléphone")+" · "+esc(c.email||"Pas d'email")+"</div><div class='muted'>Client depuis le "+esc(day(c.creeLe))+"</div>"
-      +avisBandeau(c.id)+recoBandeau(c.id)+"<button class='sec' data-act='editCli'>Modifier</button>"+(estResp()?" <button class='sec' data-act='cliFusion'>Fusionner dans une autre fiche</button> <button class='danger' data-act='cliSuppr'>Supprimer la fiche</button>":"");
+      +avisBandeau(c.id)+sigBandeau(c.id)+recoBandeau(c.id)+"<button class='sec' data-act='editCli'>Modifier</button>"+(estResp()?" <button class='sec' data-act='cliFusion'>Fusionner dans une autre fiche</button> <button class='danger' data-act='cliSuppr'>Supprimer la fiche</button>":"");
   }
   h+="</div><div id='kpi' style='flex:0 0 auto;margin-left:auto'>"+kpiHtml()+"</div></div></div>";
   h+=fusionHtml();
@@ -145,6 +145,26 @@ async function loadFid(){
   FIDLOAD=null;
   if(!CUR||CUR.id!==c.id)return;
   FID=d;kpiMaj()}
+var SGC={};var SGF={};
+function sigBandeau(id){if(!id)return"";var a=SGC[id];
+if(a===undefined){SGC[id]=null;api("/clients/signalements?id="+id).then(function(d){SGC[id]=d;render()}).catch(function(){SGC[id]={items:[],reps:[]}});return""}
+if(!a)return"";
+var ouv=a.items.filter(function(x){return!x.traiteLe}).length;
+var h="<div style='margin-top:8px;padding:10px 12px;background:#fdecea;border-left:4px solid #d32f2f'><b>🔔 Signalements du client</b>"+(ouv?" <span class='tag'>"+ouv+" à suivre</span>":"")
++"<div class='muted'>Quand le client nous prévient d'un problème : on note la date et ce qu'il raconte, toute l'équipe le voit.</div>";
+a.items.forEach(function(x){
+h+="<div style='margin:8px 0;padding:8px 10px;background:#fff;border-left:3px solid "+(x.traiteLe?"#2e7d32":"#d32f2f")+"'>"
++"<div class='muted'><b>"+esc(day(x.creeLe))+"</b>"+(x.par?" · noté par "+esc(x.par):"")+(x.numero?" · "+esc(x.numero)+(x.trott?" ("+esc(x.trott)+")":"")+(x.depot?" · réparée le "+esc(day(x.depot)):"")+"":"")+"</div>"
++"<div style='white-space:pre-wrap;margin:4px 0'>"+esc(x.texte)+"</div>"
++(x.traiteLe?"<div class='muted'>✅ Traité le "+esc(day(x.traiteLe))+(x.traitePar?" par "+esc(x.traitePar):"")+" <button class='sec' data-act='sigTraite' data-id='"+x.id+"' data-annule='1'>Rouvrir</button></div>":"<button data-act='sigTraite' data-id='"+x.id+"'>✅ Marquer comme traité</button>")
++"</div>"});
+if(SGF[id]){
+h+="<div style='margin-top:8px'><textarea id='sgt' rows='3' placeholder='Ce que le client nous raconte (problème, depuis quand, ce qu&#39;il constate)…' style='width:100%'></textarea>"
++"<select id='sgr'><option value=''>Réparation concernée (facultatif)</option>"+a.reps.map(function(r){return"<option value='"+r.id+"'>"+esc(r.numero)+" · "+esc(r.trott)+" · "+esc(day(r.depot))+"</option>"}).join("")+"</select>"
++"<div style='margin-top:6px'><button data-act='sigAjoute' data-id='"+id+"'>💾 Enregistrer le signalement</button> <button class='sec' data-act='sigForm' data-id='"+id+"'>Annuler</button></div></div>"}
+else h+="<button data-act='sigForm' data-id='"+id+"' style='margin-top:6px'>➕ Ajouter un signalement</button>";
+return h+"</div>"}
+
 var RCC={};
 function recoBandeau(id){if(!id)return"";var a=RCC[id];
 if(a===undefined){RCC[id]=null;api("/clients/recos?id="+id).then(function(d){RCC[id]=d;render()}).catch(function(){RCC[id]=[]});return""}

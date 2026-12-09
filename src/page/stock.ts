@@ -257,6 +257,10 @@ ACTS.casiLib=async function(b){var nom=b.dataset.nom;if(!confirm("Libérer le ca
 ACTS.casiEtq=function(b){var a=b&&b.dataset&&b.dataset.o==="a4";var L=(CASI||[]).map(function(x){return{big:String(x.nom),style:a?"papier":"simple"}});if(!L.length){alert("Aucun casier.");return}ETQSKIP=0;etqImprimer(L,a?"papier":"62x29")};
 ACTS.casiRef=function(){CASI=null;render()};
 ACTS.casiOpen=function(b){ouvrirFiche(Number(b.dataset.id))};
+ACTS.sigForm=function(b){var id=+b.dataset.id;SGF[id]=!SGF[id];render()};
+ACTS.sigAjoute=async function(b){var id=+b.dataset.id;var t=v("sgt").trim();if(!t){alert("Écris ce que le client nous a signalé.");return}
+await api("/clients/signalements",{clientId:id,texte:t,reparationId:+v("sgr")||0});SGF[id]=false;SGC[id]=undefined;render()};
+ACTS.sigTraite=async function(b){var id=+b.dataset.id;await api("/clients/signalements/traite",{id:id,annule:!!b.dataset.annule});SGC[CUR.id]=undefined;render()};
 ACTS.avisRec=async function(b){var id=+b.dataset.id;if(!confirm("Tu as vu l'avis Google posté par ce client ? La récompense sera notée comme offerte (une seule fois)."))return;try{await api("/clients/avis-recompense",{id:id});delete AVC[id];render()}catch(e){alert(e.message)}};
 function sauvParam(){
   var d=SAUV||{email:"",derniere:null,dernierTelechargement:null};
