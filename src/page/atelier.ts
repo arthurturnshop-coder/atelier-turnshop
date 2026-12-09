@@ -181,8 +181,10 @@ function gardeHtml(f){
   var g=f.garde;if(!g)return"";
   if(g.abandonnee)return"<div class='card avbox'><b>Trottinette considérée comme abandonnée</b><div class='muted'>Prête depuis "+g.jours+" jours sans être récupérée.</div></div>";
   return"<div class='card avbox'><b>Prête depuis "+g.jours+" jour"+(g.jours>1?"s":"")+"</b><div class='muted'>"
-    +(g.fraisCents>0?"Gardiennage : "+eur(g.fraisCents)+" ("+g.joursFrais+" j x "+(g.prixCents/100)+" €), ajouté à la facture. ":"Gardiennage gratuit jusqu'au 5e jour, puis "+(g.prixCents/100)+" € par jour. ")
-    +"Abandon dans "+g.abandonDans+" jours.</div></div>"}
+    +(g.offertPar?"<span class='tag ok'>🎁 Gardiennage offert par "+esc(g.offertPar)+"</span> ("+eur(g.fraisOffertsCents)+" non facturés à ce jour). ":"")
+    +(g.offertPar?"":g.fraisCents>0?"Gardiennage : "+eur(g.fraisCents)+" ("+g.joursFrais+" j x "+(g.prixCents/100)+" €), ajouté à la facture. ":"Gardiennage gratuit jusqu'au 5e jour, puis "+(g.prixCents/100)+" € par jour. ")
+    +"Abandon dans "+g.abandonDans+" jours.</div>"
+    +(g.offertPar?"<div class='actions'><button class='sec' data-act='gardeOffrir' data-id='"+f.id+"' data-a='1'>Refacturer le gardiennage</button></div>":(g.jours>0?"<div class='actions'><button class='sec' data-act='gardeOffrir' data-id='"+f.id+"'>🎁 Offrir le gardiennage</button></div>":""))+"</div>"}
 function webHtml(f){
   var st=f.rdvStatut||"confirme";
   var h="<div class='card avbox'><b>Demande faite en ligne par le client</b><div class='muted'>"+esc(f.magasin||"")+" · créneau souhaité : "+esc(f.rdvSouhaite||"")+"</div>";
