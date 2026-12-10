@@ -2,7 +2,7 @@ import { app } from "../app";
 import { sql } from "../db";
 // Doit passer après la protection /api/* (voir auth.ts).
 import "./auth";
-import { AppError, clean } from "../util";
+import { AppError, clean, exigeResponsable } from "../util";
 import { oublierJetonShopify, shopifyRead, shopifyMutate } from "../shopify";
 
 // Stock maison : pièces et produits qui ne sont pas (ou pas encore) dans le catalogue Shopify.
@@ -156,6 +156,26 @@ app.get("/api/stock", async (c) => {
 });
 
 // Génère un EAN-13 interne libre (préfixe 201) pour un produit sans code-barres.
+// Renommer en lot les produits dont le nom n'est qu'un code (ex. réception d'une commande P2R) : la page lit le CSV P2R et renvoie les couples id / nom.
+app.get("/api/stock/noms-codes", async (c) => {
+  exigeResponsable(c);
+  const rows = (await sql`SELECT id, nom, code FROM stock_produits WHERE archive_le IS NULL AND nom ~ '^[0-9A-Za-z._/-]+$' ORDER BY id LIMIT 5000`) as any[];
+  const al = rows.length ? ((await sql`SELECT produit_id, code FROM stock_codes WHERE produit_id = ANY(${rows.map((r) => r.id)})`) as any[]) : [];
+  return c.json(rows.map((r) => ({ id: r.id, nom: r.nom, code: r.code, codes: al.filter((x) => x.produit_id === r.id).map((x) => x.code) })));
+});
+app.post("/api/stock/renommer-lot", async (c) => {
+  exigeResponsable(c);
+  const b = await c.req.json().catch(() => ({}));
+  let n = 0;
+  for (const it of Array.isArray(b.items) ? b.items.slice(0, 5000) : []) {
+    const nom = clean(it?.nom, 200);
+    if (!nom || !Number(it?.id)) continue;
+    const r = (await sql`UPDATE stock_produits SET nom = ${nom}, maj_le = now() WHERE id = ${Number(it.id)} AND nom ~ '^[0-9A-Za-z._/-]+$' RETURNING id`) as any[];
+    n += r.length;
+  }
+  return c.json({ ok: true, nb: n, message: n + " produit(s) renommé(s)." });
+});
+
 app.post("/api/stock/code-nouveau", async (c) => {
   for (let k = 0; k < 20; k++) {
     const d = "201" + String(Math.floor(Math.random() * 1e9)).padStart(9, "0");
