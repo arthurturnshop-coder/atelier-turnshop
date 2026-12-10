@@ -62,6 +62,7 @@ app.get("/api/planning", async (c) => {
     JOIN clients c ON c.id = r.client_id
     JOIN trottinettes t ON t.id = r.trottinette_id
     WHERE r.debut IS NOT NULL AND r.supprime_le IS NULL AND r.statut <> 'récupéré'
+      AND r.commande_client IS NOT TRUE AND NOT (r.panne LIKE 'Devis DV-%' AND r.en_magasin IS NOT TRUE)
       AND r.statut NOT IN ('prêt', 'récupéré') AND (r.statut IN ('à faire', 'diagnostic') OR r.repday = true OR r.rdv_statut IN ('attente', 'propose', 'confirme'))
       AND to_char(r.debut AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') >= ${premier}
       AND to_char(r.debut AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') <= ${dernier}
@@ -73,6 +74,7 @@ app.get("/api/planning", async (c) => {
     JOIN clients c ON c.id = r.client_id
     JOIN trottinettes t ON t.id = r.trottinette_id
     WHERE r.debut IS NULL AND r.supprime_le IS NULL
+      AND r.commande_client IS NOT TRUE AND NOT (r.panne LIKE 'Devis DV-%' AND r.en_magasin IS NOT TRUE)
       AND r.statut NOT IN ('prêt', 'récupéré') AND (r.statut IN ('à faire', 'diagnostic') OR r.repday = true OR r.rdv_statut IN ('attente', 'propose', 'confirme'))
       AND COALESCE(r.magasin, ${magasinUtilisateur}) = ${magasin}
     ORDER BY r.cree_le, r.id`;
@@ -83,6 +85,7 @@ app.get("/api/planning", async (c) => {
     JOIN clients c ON c.id = r.client_id
     JOIN trottinettes t ON t.id = r.trottinette_id
     WHERE r.debut IS NOT NULL AND r.supprime_le IS NULL AND r.en_magasin IS NOT FALSE
+      AND r.commande_client IS NOT TRUE AND NOT (r.panne LIKE 'Devis DV-%' AND r.en_magasin IS NOT TRUE)
       AND r.statut NOT IN ('prêt', 'récupéré') AND (r.statut IN ('à faire', 'diagnostic') OR r.repday = true OR r.rdv_statut IN ('attente', 'propose', 'confirme'))
       AND r.debut + (COALESCE(r.duree_min, 60) || ' minutes')::interval < now()
       AND COALESCE(r.magasin, ${magasinUtilisateur}) = ${magasin}
