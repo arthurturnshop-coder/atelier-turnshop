@@ -239,16 +239,41 @@ export async function activeRdvPayes(forceRepId = 0) {
   }
 }
 
+// Une commande de paiement en ligne d'un dossier atelier n'a rien à faire sur le lieu « Online » : on la range dans la boutique du dossier et on la marque traitée (rien à expédier).
+export async function rangerCommandeAtelier(orderId: string, magasin: string) {
+  try {
+    const L = await shopifyMutate(`query { locations(first: 20) { nodes { id name } } }`, {});
+    const mots = /rouen/i.test(magasin) ? ["rouen"] : [magasin.toLowerCase()];
+    const loc = (L.locations?.nodes ?? []).find((n: any) => mots.some((m) => String(n.name).toLowerCase().includes(m)));
+    if (!loc) return;
+    const o = await shopifyMutate(`query($id: ID!) { order(id: $id) { fulfillmentOrders(first: 5) { nodes { id status assignedLocation { location { id } } } } } }`, { id: orderId });
+    for (const fo of o.order?.fulfillmentOrders?.nodes ?? []) {
+      if (fo.status !== "OPEN") continue;
+      let foId = fo.id;
+      if (fo.assignedLocation?.location?.id !== loc.id) {
+        const m = await shopifyMutate(`mutation($id: ID!, $loc: ID!) { fulfillmentOrderMove(id: $id, newLocationId: $loc) { movedFulfillmentOrder { id } userErrors { message } } }`, { id: fo.id, loc: loc.id });
+        if (m.fulfillmentOrderMove?.userErrors?.length) { console.log(JSON.stringify({ event: "range-commande-atelier", message: m.fulfillmentOrderMove.userErrors[0].message })); continue; }
+        foId = m.fulfillmentOrderMove?.movedFulfillmentOrder?.id ?? fo.id;
+      }
+      const f = await shopifyMutate(`mutation($f: FulfillmentInput!) { fulfillmentCreate(fulfillment: $f) { userErrors { message } } }`, { f: { notifyCustomer: false, lineItemsByFulfillmentOrder: [{ fulfillmentOrderId: foId }] } });
+      if (f.fulfillmentCreate?.userErrors?.length) console.log(JSON.stringify({ event: "range-commande-atelier", message: f.fulfillmentCreate.userErrors[0].message }));
+    }
+  } catch (e: any) { console.log(JSON.stringify({ event: "range-commande-atelier", message: String(e?.message ?? e).slice(0, 300) })); }
+}
+
 export async function enregistrePaiementWeb(pid: number, orderId: string) {
   const [p] = (await sql`SELECT * FROM paiements_web WHERE id = ${pid} AND statut = 'attente'`) as any[];
   if (!p) return;
+  const [rm] = (await sql`SELECT magasin FROM reparations WHERE id = ${p.reparation_id}`) as any[];
+  const magasinRep = MAGASINS.includes(rm?.magasin) ? rm.magasin : "Amiens";
   await sql.begin(async (tx: any) => {
-    const [v] = (await tx`INSERT INTO ventes (client_id, reparation_id, magasin, vendeur, total_cents, points_gagnes, type) VALUES (${p.client_id}, ${p.reparation_id}, 'Amiens', 'En ligne', ${p.montant_cents}, 0, 'acompte') RETURNING id`) as any[];
+    const [v] = (await tx`INSERT INTO ventes (client_id, reparation_id, magasin, vendeur, total_cents, points_gagnes, type) VALUES (${p.client_id}, ${p.reparation_id}, ${magasinRep}, 'En ligne', ${p.montant_cents}, 0, 'acompte') RETURNING id`) as any[];
     await tx`INSERT INTO vente_lignes (vente_id, libelle, quantite, prix_unitaire_cents, type) VALUES (${v.id}, ${"Paiement en ligne " + pcn(p.reparation_id)}, 1, ${p.montant_cents}, 'article')`;
     await tx`INSERT INTO vente_paiements (vente_id, moyen, montant_cents) VALUES (${v.id}, 'en_ligne', ${p.montant_cents})`;
     await tx`UPDATE paiements_web SET statut = 'paye', order_id = ${orderId}, vente_id = ${v.id} WHERE id = ${pid}`;
   });
   try { await activeRdvPayes(); } catch (e) { console.error("activeRdvPayes", e); }
+  await rangerCommandeAtelier(orderId, magasinRep);
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${p.reparation_id}, 'caisse', ${`Paiement en ligne reçu : ${(p.montant_cents / 100).toFixed(2)} € (Shopify)`})`;
   await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Paiement en ligne reçu ${pcn(p.reparation_id)} : ${(p.montant_cents / 100).toFixed(2)} €`}, (now() AT TIME ZONE 'Europe/Paris')::date, false, 'Espace client', ${p.reparation_id})`;
 }
