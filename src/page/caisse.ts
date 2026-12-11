@@ -2,7 +2,9 @@ export const CAISSE = `// ---------- Caisse (colonne de droite du Dashboard) ---
 var CMODE="paiement";
 function modeBar(){return"<div class='modebar'><button class='"+(CMODE==="acompte"?"on":"")+"' data-act='cMode' data-m='acompte'>1 · Acompte</button><button class='"+(CMODE==="paiement"?"on":"")+"' data-act='cMode' data-m='paiement'>2 · Paiement (facture)</button></div>"}
 var PAN=[],CCLI=null,CFID=null,CUSE=false,CPAY={carte:"",especes:"",virement:"",bon_achat:""},CREP=null,CMSG="",CAFF=[],CRAFF=[];
-function affBanner(a){return a&&a.length?"<div class='card avbox' style='border:2px solid #b00'><b>🎒 À rendre au client : "+esc(a.join(", "))+"</b></div>":""}
+function affIco(a){return a==="Casque"?"🪖":a==="Clés"?"🔑":a==="Chargeur"?"🔌":"🎒"}
+function affItems(a,autre){return(a||[]).map(function(x){return x==="Autre"&&autre?affIco(x)+" "+autre:affIco(x)+" "+x})}
+function affBanner(a){var au=(typeof FICHE!=="undefined"&&FICHE)?(FICHE.affairesAutre||""):"";return a&&a.length?"<div class='card avbox' style='border:3px solid #b00;background:#fff0f0'><div style='font-size:13px;font-weight:800;color:#b00'>À RENDRE AU CLIENT</div><div style='font-size:24px;font-weight:800;margin-top:4px'>"+affItems(a,au).map(esc).join(" &nbsp; ")+"</div></div>":""}
 var CVEH=false;
 var CAV=null,CAVBUSY=false,CAVOFF=[],CREC=null,CHIST=null,CHOPEN=0;
 var PRESTA=null,PRESBUSY=false,DEVHINT="",CACO=0,DEVOPT=0;
