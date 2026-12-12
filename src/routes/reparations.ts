@@ -283,6 +283,19 @@ app.post("/api/reparations/arrivee", async (c) => {
   return c.json({ message: "Trottinette arrivée en magasin." });
 });
 
+// Le client n'a finalement pas laissé la trottinette : retour en « pas encore en magasin » (colonne Rendez-vous).
+app.post("/api/reparations/pas-arrivee", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.repairId);
+  const [r] = await sql`SELECT id, en_magasin, statut FROM reparations WHERE id = ${id} AND supprime_le IS NULL`;
+  if (!r) throw new AppError(404, "Réparation introuvable.");
+  if (r.en_magasin === false) throw new AppError(400, "Cette trottinette est déjà notée « pas en magasin ».");
+  if (!["reçu", "diagnostic", "à faire"].includes(r.statut)) throw new AppError(400, "Statut incompatible : repasse d'abord le dossier en « reçu » ou « diagnostic ».");
+  await sql`UPDATE reparations SET en_magasin = false, statut = 'reçu', repday = false, maj_le = now() WHERE id = ${id}`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'statut', ${"Trottinette finalement pas laissée : en attente d'arrivée (rendez-vous)" + signature(c)})`;
+  return c.json({ message: "Dossier sorti du diagnostic : en attente de la trottinette (colonne Rendez-vous)." });
+});
+
 // Mise à jour : statut, note, commentaire interne, garantie, panne. Tout est optionnel.
 app.post("/api/reparations/maj", async (c) => {
   const b = await c.req.json().catch(() => ({}));
