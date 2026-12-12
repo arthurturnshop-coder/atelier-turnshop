@@ -52,8 +52,14 @@ function cclHtml(){
   var h="<div class='card'><div class='step'>Commandes clients"+(CCL&&enc.length?" ("+enc.length+")":"")+"</div>";
   if(!CCL)return h+"<div class='muted'>Chargement…</div></div>";
   if(!enc.length)h+="<div class='muted'>Aucune commande client en cours. Depuis la caisse : « 📦 Commander pour le client ».</div>";
-  (CCARCH?enc.concat(arch):enc).forEach(function(l){var st=CCST[l.statut]||[l.statut,""];if(l.statut==="recue"&&!l.pourClient)st=["Arrivée : pour la réparation","ok"];
-    h+="<div class='hrow' style='padding:6px 0;border-bottom:1px solid #eee'><b>"+esc(l.libelle)+"</b> × "+l.quantite+" <span class='tag "+st[1]+"'>"+st[0]+"</span><div class='muted'>"+esc(l.client)+" · "+esc(l.numero)+(l.fournisseur?" · "+esc(l.fournisseur):"")+(l.commandeeLe&&l.statut==="commandee"?" · commandée le "+esc(dateLongue(l.commandeeLe)):"")+(l.recueLe&&l.statut==="recue"?" · arrivée le "+esc(dateLongue(l.recueLe)):"")+(l.boite?" · 📦 case "+esc(l.boite):"")+(l.remiseLe?" · remise le "+esc(dateLongue(l.remiseLe)):"")+"</div></div>"});
+  var cclRow=function(l){var st=CCST[l.statut]||[l.statut,""];if(l.statut==="recue"&&!l.pourClient)st=["Arrivée : pour la réparation","ok"];
+    return"<div class='hrow' style='padding:6px 0;border-bottom:1px solid #eee'><b>"+esc(l.libelle)+"</b> × "+l.quantite+" <span class='tag "+st[1]+"'>"+st[0]+"</span><div class='muted'>"+esc(l.client)+" · "+esc(l.numero)+(l.fournisseur?" · "+esc(l.fournisseur):"")+(l.commandeeLe&&l.statut==="commandee"?" · commandée le "+esc(dateLongue(l.commandeeLe)):"")+(l.recueLe&&l.statut==="recue"?" · arrivée le "+esc(dateLongue(l.recueLe)):"")+(l.boite?" · 📦 case "+esc(l.boite):"")+(l.remiseLe?" · remise le "+esc(dateLongue(l.remiseLe)):"")+"</div></div>"};
+  [["panier","🛒 À commander (panier fournisseur)"],["commandee","📦 Commandées, en attente"],["recue","✅ Arrivées"]].forEach(function(g){
+    var L=enc.filter(function(l){return l.statut===g[0]});if(!L.length)return;
+    h+="<details style='margin:6px 0'"+(ACCO["ccl-"+g[0]]?" open":"")+" data-acc='ccl-"+g[0]+"'><summary style='cursor:pointer;font-weight:700;padding:6px 0'>"+g[1]+" ("+L.length+")</summary>"+L.map(cclRow).join("")+"</details>"});
+  var autres=enc.filter(function(l){return !CCST[l.statut]||(l.statut!=="panier"&&l.statut!=="commandee"&&l.statut!=="recue")});
+  if(autres.length)h+=autres.map(cclRow).join("");
+  if(CCARCH)h+=arch.map(cclRow).join("");
   if(arch.length)h+="<div style='margin-top:8px'><button class='link' data-act='cclArch'>"+(CCARCH?"Masquer":"📁 Voir")+" les commandes remises au client ("+arch.length+", 30 derniers jours)</button></div>";
   return h+"</div>"}
 ACTS.cclArch=function(){CCARCH=!CCARCH;render()};
