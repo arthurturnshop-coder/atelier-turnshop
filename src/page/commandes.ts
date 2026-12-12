@@ -97,11 +97,24 @@ var ACCO={};
 document.addEventListener('toggle',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.acc)ACCO[t.dataset.acc]=t.open},true);
 var TINTS=[["#eef6ff","#4a90d9"],["#effaf0","#4caf50"],["#fff6e6","#f5a623"],["#f6f0ff","#9b6fd6"],["#fff0f0","#e57373"]];
 function cmdAjoutRapide(ctx,msg){var y=window.scrollY;return api("/achats").then(function(d){CMD=d;CMDF=null;CMDMSG=msg||"";render();window.scrollTo(0,y);var i=document.querySelector("input[data-ps='"+ctx+"']");if(i)i.focus()})}
+var CAC=null;
+function acHtml(){
+  var h="<div class='card' style='background:#fff8e1;border-left:5px solid #f5a623'><div class='step'>⚡ Ajout rapide : pièce à commander</div><div class='sub'>Note la pièce ici, sans choisir de fournisseur. Celui qui commande la rangera dans le bon panier.</div>"
+    +"<div class='dl' style='margin-top:6px'><input id='ac-l' class='lb' placeholder='Pièce à commander (nom, référence, modèle…)'><input id='ac-q' class='q' type='number' min='1' value='1'><button data-act='acAjoute'>Ajouter</button></div>";
+  if(!CAC)return h+"<div class='muted'>Chargement…</div></div>";
+  if(CAC.length){h+="<div class='step' style='margin-top:10px'>À classer ("+CAC.length+")</div>";
+    CAC.forEach(function(l){h+="<div class='hrow' style='padding:6px 0;border-bottom:1px solid #eee;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center'><b>"+esc(l.libelle)+"</b> × "+l.quantite+" <span class='muted'>"+esc(l.par||"")+(l.magasin?" · "+esc(l.magasin):"")+"</span>"
+      +"<select id='acf-"+l.id+"' style='max-width:170px'><option value=''>Choisir le panier…</option>"+((CMD&&CMD.fournisseurs)||[]).map(function(f){return"<option value='"+f.id+"'>"+esc(f.nom)+"</option>"}).join("")+"</select><button class='sec' data-act='acRange' data-id='"+l.id+"'>→ Ranger dans ce panier</button><button class='link' data-act='acDel' data-id='"+l.id+"'>Retirer</button></div>"})}
+  return h+"</div>"}
+ACTS.acAjoute=function(){var t=v("ac-l");if(!t||!t.trim()){alert("Écris ce qu'il faut commander.");return}api("/achats/a-classer",{libelle:t,quantite:v("ac-q")}).then(function(d){CMDMSG=d.message;CAC=null;render()}).catch(function(e){alert(e.message)})};
+ACTS.acRange=function(b){var f=v("acf-"+b.dataset.id);if(!f){alert("Choisis d'abord le panier.");return}api("/achats/a-classer/ranger",{id:+b.dataset.id,fournisseurId:+f}).then(function(d){CMDMSG=d.message;CAC=null;CMD=null;CMDF=null;render()}).catch(function(e){alert(e.message)})};
+ACTS.acDel=function(b){api("/achats/a-classer/supprimer",{id:+b.dataset.id}).then(function(){CAC=null;render()}).catch(function(e){alert(e.message)})};
 function vCmd(){
   if(!CMD){app.innerHTML="<div class='card'>Chargement…</div>";api("/achats").then(function(d){return api("/stock/reappro?magasin="+encodeURIComponent(MAG||"")).then(function(r){RE=r;return d}).catch(function(){RE=null;return d})}).then(function(d){return api("/achats/reparations-ouvertes").then(function(r){REPS=r;return d}).catch(function(){REPS=[];return d})}).then(function(d){CMD=d;render()}).catch(function(e){app.innerHTML="<div class='card'>"+esc(e.message)+"</div>"});return}
   if(CMDF===null){CMDF=undefined;api("/achats/feuille").then(function(d){CMDF=d.fournisseurs;render()}).catch(function(){CMDF=[];render()})}
+  if(CAC===null){CAC=undefined;api("/achats/a-classer").then(function(d){CAC=d.lignes;render()}).catch(function(){CAC=[];render()})}
   if(CCL===null){CCL=undefined;api("/commandes-clients").then(function(d){CCL=d.commandes;render()}).catch(function(){CCL=[];render()})}
-  var h="<div class='pmsg'>"+esc(CMDMSG)+"</div>"+cclHtml()+"<div class='card'><div class='step'>🛒 Remplir le panier fournisseur</div><div class='sub'>Clique sur « 🛒 Remplir le panier eWheel » sous le panier : un onglet eWheel s'ouvre avec les produits déjà dans le panier (connecte-toi d'abord à eWheel). Tu vérifies puis tu valides toi-même.<br>Option : <a class='btn' href='/favori' target='_blank'>installer le favori « Remplir panier »</a> (ancienne méthode, pas nécessaire).</div></div><div class='actions'><button class='sec' data-act='cmdFeuille' data-id=''>🖨 Imprimer toutes les commandes (A4)</button></div>";
+  var h="<div class='pmsg'>"+esc(CMDMSG)+"</div>"+acHtml()+cclHtml()+"<div class='card'><div class='step'>🛒 Remplir le panier fournisseur</div><div class='sub'>Clique sur « 🛒 Remplir le panier eWheel » sous le panier : un onglet eWheel s'ouvre avec les produits déjà dans le panier (connecte-toi d'abord à eWheel). Tu vérifies puis tu valides toi-même.<br>Option : <a class='btn' href='/favori' target='_blank'>installer le favori « Remplir panier »</a> (ancienne méthode, pas nécessaire).</div></div><div class='actions'><button class='sec' data-act='cmdFeuille' data-id=''>🖨 Imprimer toutes les commandes (A4)</button></div>";
   if(RE&&RE.produits.length){
     h+="<div class='card'><div class='step'>À recommander : stock minimum atteint ("+RE.produits.length+")</div><div class='muted'>Suggestion pour "+esc(RE.magasin)+". Choisis le fournisseur et ajoute au panier.</div>";
     RE.produits.forEach(function(p){

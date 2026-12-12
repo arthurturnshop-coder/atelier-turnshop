@@ -426,6 +426,31 @@ app.post("/api/reparations/valider-piece", async (c) => {
 const BOITES_P = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"];
 const pcnP = (id: number) => "PC-" + String(id).padStart(4, "0");
 
+// Ajout rapide : pièces notées en vrac (« à classer »). La personne qui commande les range ensuite dans le bon panier fournisseur.
+await sql`CREATE TABLE IF NOT EXISTS commande_a_classer (id SERIAL PRIMARY KEY, libelle TEXT NOT NULL, quantite INT NOT NULL DEFAULT 1, par TEXT, magasin TEXT, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
+app.get("/api/achats/a-classer", async (c) => c.json({ lignes: await sql`SELECT id, libelle, quantite, par, magasin, cree_le AS "creeLe" FROM commande_a_classer ORDER BY id` }));
+app.post("/api/achats/a-classer", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const libelle = clean(b.libelle, 200);
+  if (!libelle) throw new AppError(400, "Écris ce qu'il faut commander.");
+  await sql`INSERT INTO commande_a_classer (libelle, quantite, par, magasin) VALUES (${libelle}, ${nettoyerQte(b.quantite)}, ${c.get("user")?.prenom ?? null}, ${magasinDe(c)})`;
+  return c.json({ message: "Ajouté à la liste « à classer »." });
+});
+app.post("/api/achats/a-classer/ranger", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [f] = await sql`SELECT id, nom FROM fournisseurs WHERE id = ${Number(b.fournisseurId)} AND actif = true`;
+  if (!f) throw new AppError(400, "Choisis le panier (fournisseur).");
+  const [l] = (await sql`DELETE FROM commande_a_classer WHERE id = ${Number(b.id)} RETURNING libelle, quantite`) as any[];
+  if (!l) throw new AppError(404, "Cette ligne n'est plus dans la liste.");
+  await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, quantite) VALUES (${f.id}, ${l.libelle}, ${l.quantite})`;
+  return c.json({ message: `« ${l.libelle} » rangée dans le panier ${f.nom}.` });
+});
+app.post("/api/achats/a-classer/supprimer", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  await sql`DELETE FROM commande_a_classer WHERE id = ${Number(b.id)}`;
+  return c.json({ message: "Ligne retirée." });
+});
+
 app.get("/api/commandes-clients", async (c) => {
   const rows = (await sql`SELECT l.id, l.libelle, l.quantite, l.statut, l.commandee_le, l.recue_le, l.remise_le, l.boite, l.reparation_id, COALESCE(dl.remise_client, false) AS pour_client, f.nom AS fournisseur, cl.prenom, cl.nom
     FROM commande_lignes l LEFT JOIN devis_lignes dl ON dl.id = l.devis_ligne_id JOIN reparations r ON r.id = l.reparation_id JOIN clients cl ON cl.id = r.client_id LEFT JOIN fournisseurs f ON f.id = l.fournisseur_id
