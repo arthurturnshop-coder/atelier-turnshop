@@ -73,7 +73,7 @@ async function ouvrirFiche(id){ACS=[];
   SVF=null;TAB="enc";ATSUB="liste";CUR=null;render()}
 var DVENV={id:0,list:null,msg:""};
 function dvEnvHtml(f){
-  if(DVENV.id!==f.id){DVENV={id:f.id,list:null,msg:DVENV.msg};api("/devis/envois?repairId="+f.id).then(function(l){DVENV.list=l;render()}).catch(function(){})}
+  if(DVENV.id!==f.id){var rid=f.id;DVENV={id:rid,list:null,msg:(DVENV.id===0?DVENV.msg:"")};api("/devis/envois?repairId="+rid).then(function(l){if(DVENV.id===rid){DVENV.list=l;render()}}).catch(function(){})}
   var h=DVENV.msg?"<div class='muted'><b>"+esc(DVENV.msg)+"</b></div>":"";
   var L=DVENV.id===f.id&&DVENV.list||[];
   var libs={envoye:"Envoyé, en attente de réponse",accepte:"Accepté par le client",refuse:"Refusé par le client",expire:"Lien expiré",remplace:"Remplacé par un devis plus récent"};
