@@ -21,6 +21,28 @@ const DEPART: [string, string, string, string][] = [
 const [{ n }] = (await sql`SELECT count(*)::int AS n FROM process_pages`) as any[];
 if (!n) { let o = 10; for (const [t, c, ct] of DEPART) await sql`INSERT INTO process_pages (titre, categorie, contenu, ordre, maj_par) VALUES (${t}, ${c}, ${ct}, ${o += 10}, 'Départ')`; }
 
+await sql`INSERT INTO process_pages (titre, categorie, contenu, ordre, maj_par) SELECT ${"Installer l'imprimante à tickets de caisse"}, 'Installation', ${`# Avant de commencer
+- Brancher l'imprimante à tickets (USB, ou réseau si elle a un câble Ethernet) et l'allumer. Mettre un rouleau de papier thermique 80 mm.
+- Noter la marque et le modèle (étiquette sous l'imprimante) : Epson TM-T20 / T88, Star, Xprinter, etc.
+- Ne pas brancher en USB avant d'avoir installé le driver si la notice le demande.
+# Windows
+1. Télécharger le driver sur le site de la marque (Epson : « Epson Advanced Printer Driver » ; Star : « Star TSP100 / Star Printer Software » ; Xprinter : driver « XP-80 » ou équivalent), en choisissant Windows.
+2. Lancer l'installateur, puis brancher l'imprimante quand il le demande. Choisir le port USB (ou l'adresse IP en réseau).
+3. Paramètres > Bluetooth et appareils > Imprimantes : vérifier qu'elle apparaît, puis « Imprimer une page de test ».
+4. Clic droit sur l'imprimante > Options d'impression : papier 80 mm (rouleau), marges à 0, coupe du papier « en fin de document ».
+5. La mettre en imprimante par défaut sur ce poste pour que le ticket sorte direct.
+# Apple (Mac)
+1. Télécharger le driver macOS de la marque (même sites que ci-dessus, onglet macOS) et l'installer.
+2. Réglages Système > Imprimantes et scanners > « + » : choisir l'imprimante dans la liste (USB ou IP). Si le driver de la marque n'apparaît pas, sélectionner dans « Utiliser » le driver installé.
+3. Imprimer une page de test depuis TextEdit pour vérifier.
+4. Dans les réglages de l'imprimante : format de papier 80 mm, marges à 0.
+# Utiliser avec FS by TURN Shop
+- Le ticket de caisse et le ticket de prise en charge sortent en 80 mm. Dans la fenêtre d'impression du navigateur, choisir l'imprimante à tickets, échelle 100 %, marges « Aucune », en-têtes et pieds de page décochés.
+- Pour ne plus changer d'imprimante à chaque fois : la mettre par défaut sur le poste.
+# En cas de problème
+- Rien ne sort : vérifier le câble, le papier, le capot bien fermé, et que l'imprimante choisie n'est pas « Enregistrer en PDF ».
+- Ticket coupé ou trop petit : refaire les réglages papier 80 mm, marges à 0, échelle 100 %.
+- Caractères bizarres : réinstaller le driver de la marque (et pas un driver « générique »).`}, 5, 'Départ' WHERE NOT EXISTS (SELECT 1 FROM process_pages WHERE titre = ${"Installer l'imprimante à tickets de caisse"})`;
 await sql`CREATE TABLE IF NOT EXISTS process_pj (id SERIAL PRIMARY KEY, page_id INT NOT NULL, nom TEXT NOT NULL, mime TEXT NOT NULL, data BYTEA NOT NULL, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 const PJ_MIMES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"];
 
