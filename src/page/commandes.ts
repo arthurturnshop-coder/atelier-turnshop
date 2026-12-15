@@ -135,16 +135,17 @@ function vCmd(){
   if(CMDF===null){CMDF=undefined;api("/achats/feuille").then(function(d){CMDF=d.fournisseurs;render()}).catch(function(){CMDF=[];render()})}
   if(CAC===null){CAC=undefined;api("/achats/a-classer").then(function(d){CAC=d.lignes;render()}).catch(function(){CAC=[];render()})}
   if(CCL===null){CCL=undefined;api("/commandes-clients").then(function(d){CCL=d.commandes;render()}).catch(function(){CCL=[];render()})}
-  var h="<div class='pmsg'>"+esc(CMDMSG)+"</div>"+acHtml()+cclHtml()+"<div class='card'><div class='step'>🛒 Remplir le panier fournisseur</div><div class='sub'>Clique sur « 🛒 Remplir le panier eWheel » sous le panier : un onglet eWheel s'ouvre avec les produits déjà dans le panier (connecte-toi d'abord à eWheel). Tu vérifies puis tu valides toi-même.<br>Option : <a class='btn' href='/favori' target='_blank'>installer le favori « Remplir panier »</a> (ancienne méthode, pas nécessaire).</div></div><div class='actions'><button class='sec' data-act='cmdFeuille' data-id=''>🖨 Imprimer toutes les commandes (A4)</button></div>";
-  h+=minHtml();
+  var h="<div class='pmsg'>"+esc(CMDMSG)+"</div>";
+  var rh="<div class='actions' style='justify-content:flex-end;margin:0 0 6px'><button class='sec' data-act='cmdAide' style='font-size:13px;padding:5px 10px' title='Comment envoyer un panier à un fournisseur'>🛒 Remplir le panier fournisseur ⓘ</button></div>"+minHtml();
   if(RE&&RE.produits.length){
-    h+="<div class='card'><div class='step'>À recommander : stock minimum atteint ("+RE.produits.length+")</div><div class='muted'>Suggestion pour "+esc(RE.magasin)+". Choisis le fournisseur et ajoute au panier.</div>";
+    rh+="<div class='card'><div class='step'>À recommander : stock minimum atteint ("+RE.produits.length+")</div><div class='muted'>Suggestion pour "+esc(RE.magasin)+". Choisis le fournisseur et ajoute au panier.</div>";
     RE.produits.forEach(function(p){
-      h+="<div class='dl' style='margin-top:6px;align-items:center'><div class='lb'><b>"+esc(p.nom)+"</b><div class='muted'>"+p.qte+" en stock / minimum "+p.min+(p.enCommande?" · "+p.enCommande+" déjà en commande":"")+(p.emplacement?" · "+esc(p.emplacement):"")+"</div></div>"
+      rh+="<div class='dl' style='margin-top:6px;align-items:center'><div class='lb'><b>"+esc(p.nom)+"</b><div class='muted'>"+p.qte+" en stock / minimum "+p.min+(p.enCommande?" · "+p.enCommande+" déjà en commande":"")+(p.emplacement?" · "+esc(p.emplacement):"")+"</div></div>"
         +"<input id='rq-"+p.id+"' class='q' type='number' min='1' value='"+p.aCommander+"' title='Quantité à commander'>"
         +"<select id='rf-"+p.id+"'>"+CMD.fournisseurs.map(function(f){return"<option value='"+f.id+"'>"+esc(f.nom)+"</option>"}).join("")+"</select>"
         +"<button data-act='cmdReappro' data-id='"+p.id+"'>Ajouter au panier</button></div>"});
-    h+="</div>"}
+    rh+="</div>"}
+  h+="<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:12px;align-items:start'><div>"+acHtml()+cclHtml()+"</div><div>"+rh+"</div></div><div class='actions'><button class='sec' data-act='cmdFeuille' data-id=''>🖨 Imprimer toutes les commandes (A4)</button></div>";
   if(!CMD.fournisseurs.length)h+="<div class='card'>Ajoute ton premier fournisseur ci-dessus (eWheel, ...). Chaque fournisseur a son panier.</div>";
   CMD.fournisseurs.forEach(function(f,fi){
     var tc=TINTS[fi%TINTS.length];
@@ -169,6 +170,15 @@ function vCmd(){
     h+="<div class='card' style='background:"+tc[0]+";border-left:5px solid "+tc[1]+"'><button class='sec' style='width:100%;text-align:left;margin:0;font-size:18px' data-act='fToggle' data-id='"+f.id+"'>"+(ouv?"▾ ":"▸ ")+"<b>"+esc(f.nom)+"</b> <span class='muted'>· panier "+f.panier.length+" · commandé "+f.commandees.length+"</span></button>"+(ouv?"<div style='margin-top:8px'>"+b+"</div>":"")+"</div>"});
   app.innerHTML=h}
 function cmdRun(p,msg){return p.then(function(d){HISTC=null;CCL=null;CMDF=null;CMDMSG=(d&&d.message)||msg||"";CMD=null;render()}).catch(function(e){CMDMSG=e.message;render()})}
+ACTS.cmdAide=function(){var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:9600;display:flex;align-items:center;justify-content:center;padding:16px";
+  o.innerHTML="<div class='card' style='max-width:620px;max-height:90vh;overflow:auto;padding:24px 28px'><div style='font-size:22px;font-weight:800;margin-bottom:8px'>🛒 Envoyer un panier à un fournisseur</div>"
+  +"<div class='step'>1. Créer le fournisseur</div><div class='muted'>Plus bas dans la page, « Ajouter un fournisseur » : son nom + son email de commande. Chaque fournisseur a son propre panier.</div>"
+  +"<div class='step' style='margin-top:10px'>2. Remplir son panier</div><div class='muted'>Ouvre la carte du fournisseur, cherche la pièce (ou saisie libre) et ajoute-la avec la quantité. Les pièces de « À recommander » et de « À classer » se rangent aussi dans un panier.</div>"
+  +"<div class='step' style='margin-top:10px'>3. Choisir comment l'envoyer</div><div class='muted'><b>Par email</b> : bouton « Envoyer par email » (il faut l'email du fournisseur enregistré). Ton mail s'ouvre avec la commande déjà écrite, tu cliques sur envoyer.<br><b>Copier la commande</b> : tu colles le texte dans le site du fournisseur, WhatsApp ou un message.<br><b>🛒 Remplir le panier eWheel</b> : un onglet eWheel s'ouvre avec les produits déjà dans le panier. Connecte-toi d'abord à eWheel, vérifie, puis valide toi-même.<br><b>🖨 Imprimer (A4)</b> : toutes les commandes sur une feuille.</div>"
+  +"<div class='step' style='margin-top:10px'>4. Marquer comme commandé</div><div class='muted'>Une fois envoyé, clique « Marquer comme commandé » (tu peux noter le n° de commande du fournisseur). Les pièces passent en « Commandé, en attente de réception ». À l'arrivée : « Réceptionner (scan) ».</div>"
+  +"<div class='step' style='margin-top:10px'>Remplissage automatique pour un autre fournisseur</div><div class='muted'>Aujourd'hui seul eWheel sait remplir son panier tout seul. Pour un autre fournisseur dont le site est sous Shopify, c'est faisable : il faut que les références (SKU) du panier soient celles de son site. Donne-moi son site et je l'ajoute. Sinon, utilise l'email ou la copie.</div>"
+  +"<div class='actions' style='justify-content:flex-end;margin-top:16px'><button id='ca-ok'>Fermer</button></div></div>";
+  document.body.appendChild(o);o.onclick=function(e){if(e.target===o)o.remove()};document.getElementById("ca-ok").onclick=function(){o.remove()}};
 ACTS.cmdReappro=function(b){var id=+b.dataset.id,f=document.getElementById("rf-"+id);if(!f||!f.value){CMDMSG="Ajoute d'abord un fournisseur.";render();return}cmdRun(api("/stock/reappro/ajouter",{id:id,fournisseurId:+f.value,quantite:v("rq-"+id)}))};
 ACTS.fAdd=function(){FOURNP=null;cmdRun(api("/achats/fournisseur",{nom:v("fn"),email:v("fe")}))};
 ACTS.fMail=function(b){cmdRun(api("/achats/fournisseur/modifier",{id:+b.dataset.id,email:v("fe-"+b.dataset.id)}))};
