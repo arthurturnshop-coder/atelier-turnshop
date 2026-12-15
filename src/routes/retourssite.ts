@@ -17,6 +17,7 @@ await sql`CREATE TABLE IF NOT EXISTS retours_site (
 await sql`ALTER TABLE retours_site ADD COLUMN IF NOT EXISTS livre_le DATE`;
 await sql`ALTER TABLE retours_site ADD COLUMN IF NOT EXISTS colis TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS reparation_id INT`;
 await sql`CREATE TABLE IF NOT EXISTS retours_pj (id SERIAL PRIMARY KEY, retour_id INT NOT NULL, nom TEXT NOT NULL, mime TEXT NOT NULL, data BYTEA NOT NULL, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
+await sql`ALTER TABLE retours_site ADD COLUMN IF NOT EXISTS relance_le TIMESTAMPTZ`;
 await sql`CREATE TABLE IF NOT EXISTS retours_notes (id SERIAL PRIMARY KEY, retour_id INT NOT NULL, texte TEXT NOT NULL, par TEXT NOT NULL DEFAULT '', statut TEXT NOT NULL DEFAULT '', cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 await sql`CREATE TABLE IF NOT EXISTS retours_echanges (id SERIAL PRIMARY KEY, retour_id INT NOT NULL, sujet TEXT NOT NULL DEFAULT '', texte TEXT NOT NULL, par TEXT NOT NULL DEFAULT '', cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 const PJ_OK = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
@@ -62,7 +63,7 @@ async function modele(): Promise<string> {
   return r?.valeur || MODELE_DEFAUT;
 }
 
-const vue = (r: any) => ({ id: r.id, type: r.type, statut: r.statut, nom: r.nom, email: r.email, telephone: r.telephone, commande: r.commande, produit: r.produit, motif: r.motif, note: r.note, fournisseur: r.fournisseur, montantCents: r.montant_cents, par: r.par, magasin: r.magasin, cree: r.cree_le, mail: r.mail_le, livre: r.livre ?? null, joursRestants: r.jours_restants ?? null, colis: r.colis ?? "", pc: r.reparation_id ?? null, rattache: r.rattache ?? "", recu: r.recu_le, teste: r.teste_le, clos: r.clos_le });
+const vue = (r: any) => ({ id: r.id, type: r.type, statut: r.statut, nom: r.nom, email: r.email, telephone: r.telephone, commande: r.commande, produit: r.produit, motif: r.motif, note: r.note, fournisseur: r.fournisseur, montantCents: r.montant_cents, par: r.par, magasin: r.magasin, cree: r.cree_le, mail: r.mail_le, livre: r.livre ?? null, joursRestants: r.jours_restants ?? null, colis: r.colis ?? "", pc: r.reparation_id ?? null, rattache: r.rattache ?? "", recu: r.recu_le, teste: r.teste_le, clos: r.clos_le, relanceLe: r.relance_le ?? null });
 
 app.get("/api/retours-site", async (c) => {
   const mag = magDe(c);
@@ -89,6 +90,23 @@ app.post("/api/retours-site", async (c) => {
   }
   const [r] = await sql`INSERT INTO retours_site (magasin, type, nom, email, telephone, commande, produit, motif, fournisseur, montant_cents, livre_le, par) VALUES (${u?.magasin ?? ""}, ${type}, ${nom}, ${email}, ${clean(b.telephone, 40)}, ${clean(b.commande, 40)}, ${clean(b.produit, 200)}, ${clean(b.motif, 1000)}, ${clean(b.fournisseur, 120)}, ${Math.max(0, Math.round(Number(b.montantCents) || 0))}, ${livre}, ${u?.prenom ?? ""}) RETURNING id`;
   return c.json({ id: r.id, message: "Retour enregistré." });
+});
+
+// « Demande faite » : le dossier est mis de côté 7 jours, puis revient dans « À traiter » pour relancer. annuler = le remettre tout de suite.
+app.post("/api/retours-site/demande-faite", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.id);
+  const [r] = (await sql`SELECT id, statut FROM retours_site WHERE id = ${id}`) as any[];
+  if (!r) throw new AppError(404, "Retour introuvable.");
+  const par = (c.get("user") as any)?.prenom ?? "";
+  if (b.annuler === true) {
+    await sql`UPDATE retours_site SET relance_le = NULL WHERE id = ${id}`;
+    await sql`INSERT INTO retours_notes (retour_id, texte, par, statut) VALUES (${id}, 'Remis dans « À traiter »', ${par}, ${r.statut})`;
+    return c.json({ message: "Remis dans « À traiter »." });
+  }
+  await sql`UPDATE retours_site SET relance_le = now() + interval '7 days' WHERE id = ${id}`;
+  await sql`INSERT INTO retours_notes (retour_id, texte, par, statut) VALUES (${id}, 'Demande faite : mis de côté 7 jours', ${par}, ${r.statut})`;
+  return c.json({ message: "Demande faite : le dossier revient dans 7 jours." });
 });
 
 app.post("/api/retours-site/maj", async (c) => {

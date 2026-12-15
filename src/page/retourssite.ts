@@ -8,8 +8,9 @@ function rsDelai(r){
   if(!r.livre)return rsFerme(r)?"":"<div class='actions'><span class='muted'>Livré le :</span><input type='date' id='rs-l"+r.id+"'><button class='sec' data-act='rsLiv' data-id='"+r.id+"'>Enregistrer (délai de rétractation 14 j)</button></div>";
   var j=r.joursRestants,t=j>=0?"Rétractation : il reste "+j+" jour"+(j>1?"s":"")+" (livré le "+r.livre.split("-").reverse().join("/")+")":"Hors délai de rétractation : dépassé de "+(-j)+" jour"+(j<-1?"s":"")+" (livré le "+r.livre.split("-").reverse().join("/")+")";
   return "<div style='margin-top:4px'><span class='tag"+(j<0?" warn":"")+"'>"+esc(t)+"</span></div>"}
-function rsRetard(r){return !rsFerme(r)&&r.cree&&(Date.now()-new Date(r.cree).getTime())>7*86400000}
-function rsCouleur(r){return rsFerme(r)?"background:#eaf2fb;border-left:5px solid #2e6da4":rsRetard(r)?"background:#fdecea;border-left:5px solid #c0392b":"background:#eef8f1;border-left:5px solid #1e8449"}
+function rsAttend(r){return !rsFerme(r)&&r.relanceLe&&new Date(r.relanceLe).getTime()>Date.now()}
+function rsRetard(r){return !rsFerme(r)&&!rsAttend(r)&&!r.relanceLe&&r.cree&&(Date.now()-new Date(r.cree).getTime())>7*86400000}
+function rsCouleur(r){return rsFerme(r)?"background:#eaf2fb;border-left:5px solid #2e6da4":rsAttend(r)?"background:#fff8e6;border-left:5px solid #e0a200":rsRetard(r)?"background:#fdecea;border-left:5px solid #c0392b":"background:#eef8f1;border-left:5px solid #1e8449"}
 function rsCarte(r){
   var h="<div class='card' style='"+rsCouleur(r)+"'><div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'><b>R"+r.id+"</b> <span class='tag"+(r.type==="garantie"?" warn":"")+"'>"+(r.type==="garantie"?"SAV garantie":r.type==="fournisseur"?"Fournisseur":"Retour client")+"</span> <span class='tag'>"+esc(r.type==="fournisseur"?({demande:"À renvoyer",fournisseur:"Renvoyé, en attente",rembourse:"Avoir / remboursement reçu",clos:"Terminé",refuse:"Annulé"}[r.statut]||r.statut):(RSTAT[r.statut]||r.statut))+"</span>"+(rsRetard(r)?"<span class='tag warn'>⚠ en retard</span>":"")+"<span class='muted'>"+esc(dateLongue(r.cree))+(r.par?" · "+esc(r.par):"")+"</span></div>"
     +"<div style='margin-top:4px'><b>"+esc(r.produit)+"</b>"+(r.commande?" · commande "+esc(r.commande):"")+"</div>"
@@ -19,6 +20,9 @@ function rsCarte(r){
     +(r.mail?"<div class='muted'>Mail d instructions envoyé le "+esc(dateLongue(r.mail))+"</div>":"")
     +(r.fournisseur?"<div class='muted'>Fournisseur : "+esc(r.fournisseur)+"</div>":"")
     +(r.montantCents?"<div class='muted'>Montant : "+eur(r.montantCents)+"</div>":"");
+  if(!rsFerme(r)){
+    if(rsAttend(r))h+="<div class='actions' style='margin-top:6px'><span class='tag'>⏳ Demande faite : revient le "+esc(dateLongue(r.relanceLe))+"</span><button class='sec' data-act='rsDemande' data-id='"+r.id+"' data-a='1'>↩ Remettre dans À traiter</button></div>";
+    else h+="<div class='actions' style='margin-top:6px'>"+(r.relanceLe?"<span class='tag warn'>⏰ À relancer</span>":"")+"<button class='sec' data-act='rsDemande' data-id='"+r.id+"'>✅ Demande faite (met de côté 7 jours)</button></div>"}
   if(!rsFerme(r)&&r.type==="fournisseur"){
     var a2="";
     if(r.statut==="demande")a2+="<input id='rs-f"+r.id+"' class='lb' placeholder='Fournisseur' value='"+esc(r.fournisseur||"")+"' style='max-width:200px'>"+rsBtn(r.id,"fournisseur","Colis renvoyé au fournisseur")+rsBtn(r.id,"refuse","Annuler","sec");
@@ -55,6 +59,7 @@ function rsEdit(r){
    +"<div class='actions'><button data-act='rsEditSave' data-id='"+r.id+"'>Enregistrer</button><button class='sec' data-act='rsEditFerme'>Annuler</button></div></div>"}
 function rsEchanges(r){
   var h="";
+  if(r.pc)h+="<div class='actions' style='margin-top:4px'><button class='sec' data-act='rsVoirPc' data-id='"+r.pc+"'>🔧 Voir la prise en charge "+pcn(r.pc)+"</button></div>";
   if(r.colis||r.rattache)h+="<div class='muted' style='margin-top:4px'>"+(r.colis?"📦 Colis retour : <b>"+esc(r.colis)+"</b>":"")+(r.colis&&r.rattache?" · ":"")+(r.rattache?"Client concerné : <b>"+esc(r.rattache)+"</b>":"")+"</div>";
   h+="<div class='actions'><button class='sec' data-act='rsEdit' data-id='"+r.id+"'>✏️ Modifier</button></div>"+(RS.edit===r.id?rsEdit(r):"");
   if((r.pjs||[]).length)h+="<div style='margin-top:8px'>"+r.pjs.map(function(p){return"<button class='link' data-act='rsPjVoir' data-id='"+p.id+"'>📎 "+esc(p.nom)+"</button> "}).join("")+"</div>";
@@ -80,7 +85,9 @@ function vRsite(){
     +"<textarea id='rs-motif' rows='3' style='width:100%' placeholder='"+(fo?"Motif (défectueuse, mauvaise référence, erreur de commande...)":"Motif indiqué par le client (formulaire du site)")+"'></textarea>"
     +"<div class='actions'><button data-act='rsCree'>Enregistrer</button></div></div>"}
   if(RS.filtre!=="fournisseur"&&SAV&&SAV.length)h+=blocGaranties(true);
-  h+="<div class='step' style='margin-top:12px'>À traiter ("+ouv.length+")</div>"+(ouv.length?ouv.map(rsCarte).join(""):"<div class='card muted'>Aucun retour en cours.</div>");
+  var att=ouv.filter(rsAttend);ouv=ouv.filter(function(r){return !rsAttend(r)});
+  h+="<div class='step' style='margin-top:12px'>À traiter ("+ouv.length+")</div>"+(ouv.length?ouv.map(rsCarte).join(""):"<div class='card muted'>Aucun retour à traiter.</div>");
+  if(att.length)h+="<details style='margin:12px 0'"+(ACCO["rs-att"]?" open":"")+" data-acc='rs-att'><summary style='cursor:pointer;font-weight:700;padding:6px 0'>⏳ Demande faite, en attente ("+att.length+")</summary>"+att.map(rsCarte).join("")+"</details>";
   if(fer.length)h+="<div class='step' style='margin-top:12px'>Terminés ("+fer.length+")</div>"+fer.slice(0,20).map(rsCarte).join("");
   app.innerHTML=h+"</div>"}
 ACTS.rsLiv=async function(b){var id=Number(b.dataset.id),d=v('rs-l'+id);if(!d){alert('Choisis la date de livraison.');return}try{await api('/retours-site/maj',{id:id,livreLe:d});RS.d=null;render()}catch(e){alert(e.message)}};
@@ -115,4 +122,6 @@ ACTS.rsEditSave=async function(b){var id=+b.dataset.id;try{var fo=((RS.d.retours
   var fi=document.getElementById("re-f2"),fs=fi&&fi.files?Array.prototype.slice.call(fi.files):[],err="";for(var i=0;i<fs.length;i++){try{await rsUp(fs[i],id)}catch(e2){err=e2.message}}
   RS.edit=0;RS.msg=err||"Retour modifié.";RS.d=null;render()}catch(e){alert(e.message)}};
 ACTS.rsPjDel=function(b){if(!confirm("Retirer cette pièce jointe ?"))return;api("/retours-site/pj/supprimer",{id:+b.dataset.id}).then(function(){RS.d=null;render()}).catch(function(e){alert(e.message)})};
+ACTS.rsDemande=async function(b){try{var d=await api("/retours-site/demande-faite",{id:Number(b.dataset.id),annuler:b.dataset.a==="1"});RS.msg=d.message;RS.d=null;render()}catch(e){alert(e.message)}};
+ACTS.rsVoirPc=function(b){ouvrirFiche(Number(b.dataset.id))};
 `;
