@@ -148,11 +148,23 @@ app.get("/api/code", async (c) => {
       }
     } catch (e: any) {
       console.log(JSON.stringify({ event: "scan-produit", message: String(e?.message ?? e).slice(0, 200) }));
-      return c.json({ erreurProduit: true });
+      const lp = await produitLocalCaisse(q, c);
+      return c.json(lp ? { produit: lp } : { erreurProduit: true });
     }
+    // Pas dans Shopify : peut-être une pièce du stock maison (rayon) — elle se vend quand même en caisse.
+    const lp = await produitLocalCaisse(q, c);
+    if (lp) return c.json({ produit: lp });
   }
   return c.json({});
 });
+
+async function produitLocalCaisse(q: string, c: any) {
+  const { produitParCode } = await import("./stock");
+  const mg = (c.get("user") as any)?.magasin === "Rouen" ? "Rouen" : "Amiens";
+  const p = await produitParCode(q.replace(/\s+/g, ""), mg);
+  if (!p || p.archive_le) return null;
+  return { libelle: String(p.nom).slice(0, 200), prix: ((p.prix_cents ?? 0) / 100).toFixed(2), variantId: "", sku: "", barcode: p.code, marque: "", stock: p.qte, emplacement: p.emplacement ?? "", local: true };
+}
 
 // Recherche de ventes / factures de caisse : par nom, n°, montant, produit, date ; avec ou sans compte client.
 app.get("/api/ventes/recherche", async (c) => {
@@ -401,6 +413,20 @@ app.post("/api/caisse/encaisser", async (c) => {
       const mots = String(l.libelle).split(" ");
       await sql`INSERT INTO trottinettes (client_id, marque, modele, serie) VALUES (${clientId}, ${mots[0] || "Trottinette"}, ${String(l.libelle).slice(0, 80)}, ${serie}) ON CONFLICT (client_id, serie) DO NOTHING`;
     }
+  }
+  // Pièces du stock maison vendues sans fiche Shopify : le stock commun (toutes références fusionnées) est débité.
+  for (const l of nettoyees as any[]) {
+    if (l.variantId || !l.barcode) continue;
+    try {
+      const { produitParCode } = await import("./stock");
+      const mg2 = (c.get("user") as any)?.magasin === "Rouen" ? "Rouen" : "Amiens";
+      const sp = await produitParCode(l.barcode, mg2);
+      if (!sp || sp.archive_le) continue;
+      const q2 = Math.min(l.quantite, Math.max(0, sp.qte));
+      if (q2 <= 0) continue;
+      await sql`UPDATE stock_produits SET qte = qte - ${q2}, maj_le = now() WHERE id = ${sp.id}`;
+      await sql`INSERT INTO stock_mouvements (produit_id, delta, motif) VALUES (${sp.id}, ${-q2}, ${"Vente caisse #" + v.id})`;
+    } catch (e: any) { console.log(JSON.stringify({ event: "vente-stock-local", message: String(e?.message ?? e).slice(0, 200) })); }
   }
   for (const d of deduits) {
     await sql`INSERT INTO vente_acomptes (vente_id, acompte_id, montant_cents) VALUES (${v.id}, ${d.id}, ${d.cents})`;
