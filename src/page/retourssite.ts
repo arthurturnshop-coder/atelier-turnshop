@@ -35,7 +35,11 @@ function rsCarte(r){
     h+="<div class='actions' style='margin-top:8px'>"+a+"</div>";
   }
   h+=rsEchanges(r);
-  h+="<textarea id='rs-n"+r.id+"' rows='2' style='width:100%;margin-top:8px' placeholder='Notes (test, état du produit, échanges avec le client...)'>"+esc(r.note||"")+"</textarea><div class='actions'><button class='sec' data-act='rsNote' data-id='"+r.id+"'>Enregistrer la note</button></div></div>";
+  h+="<div class='step' style='margin-top:8px'>📝 Notes</div><textarea id='rs-n"+r.id+"' rows='2' style='width:100%' placeholder='Nouvelle note (test, état du produit, échanges avec le client...)'></textarea><div class='actions'><button class='sec' data-act='rsNote' data-id='"+r.id+"'>Ajouter la note</button></div>";
+  (r.notes||[]).forEach(function(n){h+="<div class='muted' style='margin-top:6px;border-left:3px solid #d3dbd5;padding-left:8px'><b>"+esc(dateLongue(n.le))+"</b>"+(n.par?" · "+esc(n.par):"")+(n.statut?" · <i>"+esc(r.type==="fournisseur"?({demande:"À renvoyer",fournisseur:"Renvoyé, en attente",rembourse:"Avoir reçu",clos:"Terminé",refuse:"Annulé"}[n.statut]||n.statut):(RSTAT[n.statut]||n.statut))+"</i>":"")+"<br>"+esc(n.texte).split(String.fromCharCode(10)).join("<br>")+"</div>"});
+  var an=String(r.note||"").replace(/\\[ref:[^\\]]*\\]/g,"").trim();
+  if(an)h+="<div class='muted' style='margin-top:6px;border-left:3px solid #d3dbd5;padding-left:8px'><b>Ancienne note</b><br>"+esc(an).split(String.fromCharCode(10)).join("<br>")+"</div>";
+  h+="</div>";
   return h}
 function rsVars(t,r){var pr=String(r.nom||"").split(" ")[0]||"";return String(t||"").split("{prenom}").join(pr).split("{commande}").join(r.commande||"—").split("{produit}").join(r.produit||"").split("{numero}").join("R"+r.id)}
 function rsEdit(r){
@@ -87,7 +91,7 @@ ACTS.rsFiltre=function(b){RS.filtre=b.dataset.f;render()};
 ACTS.rsCree=async function(){try{var d=await api("/retours-site",{type:RS.type||"retour",nom:v("rs-nom"),email:v("rs-em"),telephone:v("rs-tel"),commande:v("rs-cmd"),produit:v("rs-prod"),motif:v("rs-motif"),livreLe:RS.type==="fournisseur"?"":v("rs-liv"),fournisseur:RS.type==="fournisseur"?v("rs-fou"):"",montantCents:RS.type==="fournisseur"?Math.round(parseFloat((v("rs-mt")||"0").replace(",","."))*100)||0:0});RS.msg=d.message;RS.nouv=false;RS.d=null;render()}catch(e){alert(e.message)}};
 ACTS.rsModeleSave=async function(){try{var d=await api("/retours-site/modele",{texte:v("rs-modele")});RS.msg=d.message;RS.modele=false;RS.d=null;render()}catch(e){alert(e.message)}};
 ACTS.rsMail=async function(b){try{var d=await api("/retours-site/mail",{id:Number(b.dataset.id)});RS.msg=d.message;RS.d=null;render()}catch(e){alert(e.message)}};
-ACTS.rsNote=async function(b){try{await api("/retours-site/maj",{id:Number(b.dataset.id),note:v("rs-n"+b.dataset.id)});RS.msg="Note enregistrée.";toastOk("Note enregistrée");RS.d=null;render()}catch(e){alert(e.message)}};
+ACTS.rsNote=async function(b){try{await api("/retours-site/maj",{id:Number(b.dataset.id),note:v("rs-n"+b.dataset.id)});RS.msg="Note ajoutée.";toastOk("Note ajoutée à l historique");RS.d=null;render()}catch(e){alert(e.message)}};
 ACTS.rsEtat=async function(b){var id=Number(b.dataset.id),o={id:id,statut:b.dataset.etat,note:v("rs-n"+id)};
   var m=document.getElementById("rs-m"+id);if(m&&m.value)o.montantCents=Math.round(parseFloat(m.value.replace(",","."))*100)||0;
   var f=document.getElementById("rs-f"+id);if(f)o.fournisseur=f.value;

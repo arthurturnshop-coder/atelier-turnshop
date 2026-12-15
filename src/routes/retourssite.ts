@@ -17,6 +17,7 @@ await sql`CREATE TABLE IF NOT EXISTS retours_site (
 await sql`ALTER TABLE retours_site ADD COLUMN IF NOT EXISTS livre_le DATE`;
 await sql`ALTER TABLE retours_site ADD COLUMN IF NOT EXISTS colis TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS reparation_id INT`;
 await sql`CREATE TABLE IF NOT EXISTS retours_pj (id SERIAL PRIMARY KEY, retour_id INT NOT NULL, nom TEXT NOT NULL, mime TEXT NOT NULL, data BYTEA NOT NULL, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
+await sql`CREATE TABLE IF NOT EXISTS retours_notes (id SERIAL PRIMARY KEY, retour_id INT NOT NULL, texte TEXT NOT NULL, par TEXT NOT NULL DEFAULT '', statut TEXT NOT NULL DEFAULT '', cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 await sql`CREATE TABLE IF NOT EXISTS retours_echanges (id SERIAL PRIMARY KEY, retour_id INT NOT NULL, sujet TEXT NOT NULL DEFAULT '', texte TEXT NOT NULL, par TEXT NOT NULL DEFAULT '', cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 const PJ_OK = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 async function ajoutePj(retourId: number, pj: any) {
@@ -68,8 +69,9 @@ app.get("/api/retours-site", async (c) => {
   const rows = (await sql`SELECT retours_site.*, (SELECT 'PC-' || lpad(rp.id::text, 4, '0') || ' · ' || trim(COALESCE(cl.prenom, '') || ' ' || COALESCE(cl.nom, '')) FROM reparations rp LEFT JOIN clients cl ON cl.id = rp.client_id WHERE rp.id = retours_site.reparation_id) AS rattache, to_char(livre_le, 'YYYY-MM-DD') AS livre, (livre_le + 14 - (now() AT TIME ZONE 'Europe/Paris')::date)::int AS jours_restants FROM retours_site WHERE (${mag}::text IS NULL OR magasin = ${mag}::text OR magasin = '') ORDER BY (statut IN ('rembourse','refuse','clos')), id DESC LIMIT 300`) as any[];
   const ids = rows.map((r) => r.id);
   const pjs = ids.length ? ((await sql`SELECT id, retour_id, nom FROM retours_pj WHERE retour_id = ANY(${ids}) ORDER BY id`) as any[]) : [];
+  const nts = ids.length ? ((await sql`SELECT retour_id, texte, par, statut, cree_le FROM retours_notes WHERE retour_id = ANY(${ids}) ORDER BY id DESC`) as any[]) : [];
   const ech = ids.length ? ((await sql`SELECT retour_id, sujet, texte, par, cree_le FROM retours_echanges WHERE retour_id = ANY(${ids}) ORDER BY id`) as any[]) : [];
-  return c.json({ retours: rows.map((r) => ({ ...vue(r), pjs: pjs.filter((p) => p.retour_id === r.id).map((p) => ({ id: p.id, nom: p.nom })), echanges: ech.filter((e) => e.retour_id === r.id).map((e) => ({ sujet: e.sujet, texte: e.texte, par: e.par, le: e.cree_le })) })), modele: await modele(), reponses: await reponses(), emailOk: brevoConfigure() });
+  return c.json({ retours: rows.map((r) => ({ ...vue(r), pjs: pjs.filter((p) => p.retour_id === r.id).map((p) => ({ id: p.id, nom: p.nom })), notes: nts.filter((n) => n.retour_id === r.id).map((n) => ({ texte: n.texte, par: n.par, statut: n.statut, le: n.cree_le })), echanges: ech.filter((e) => e.retour_id === r.id).map((e) => ({ sujet: e.sujet, texte: e.texte, par: e.par, le: e.cree_le })) })), modele: await modele(), reponses: await reponses(), emailOk: brevoConfigure() });
 });
 
 app.post("/api/retours-site", async (c) => {
@@ -96,7 +98,10 @@ app.post("/api/retours-site/maj", async (c) => {
   if (!r) throw new AppError(404, "Retour introuvable.");
   const statut = b.statut === undefined ? r.statut : String(b.statut);
   if (!STATUTS.includes(statut)) throw new AppError(400, "Statut inconnu.");
-  const note = b.note === undefined ? r.note : clean(b.note, 2000);
+  // Les notes ne s'écrasent plus : chaque note enregistrée s'ajoute à l'historique (date, auteur, étape). L'ancien champ « note » est conservé tel quel.
+  const note = r.note;
+  const texteNote = b.note === undefined ? "" : clean(b.note, 2000).trim();
+  if (texteNote) await sql`INSERT INTO retours_notes (retour_id, texte, par, statut) VALUES (${id}, ${texteNote}, ${(c.get("user") as any)?.prenom ?? ""}, ${statut})`;
   const fournisseur = b.fournisseur === undefined ? r.fournisseur : clean(b.fournisseur, 120);
   const montant = b.montantCents === undefined ? r.montant_cents : Math.max(0, Math.round(Number(b.montantCents) || 0));
   if (statut === "fournisseur" && !fournisseur) throw new AppError(400, "Indique le fournisseur.");
