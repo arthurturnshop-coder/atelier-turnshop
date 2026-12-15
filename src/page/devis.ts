@@ -1,5 +1,5 @@
 export const DEVIS = `// ---------- Devis simples (sans prise en charge) ----------
-var DV={list:null,ed:null,res:null,msg:"",hint:""};
+var DV={list:null,ed:null,res:null,msg:"",hint:"",fin:false};
 function dvNum(id){return"DV-"+("0000"+id).slice(-4)}
 function dvVide(){return{id:0,clientId:0,nom:"",telephone:"",email:"",trottinette:"",objet:"",reparationId:null,lignes:[{libelle:"",quantite:1,prixCents:0}]}}
 function dvTotal(l){return l.reduce(function(t,x){return t+(x.quantite||1)*(x.prixCents||0)},0)}
@@ -14,7 +14,7 @@ function vDevisEd(){
   dvLire();
   var d=DV.ed,rat=!!d.reparationId;
   var sc0=document.getElementById('dvpopbox'),sct=sc0?sc0.scrollTop:0;
-  var h=subHtml()+"<div class='cpop' style='z-index:700'><div class='cpbox' id='dvpopbox'><button class='cpx' data-act='dvRetour' title='Fermer'>✕</button>"+(DV.msg?"<div class='pmsg'>"+esc(DV.msg)+"</div>":"")+"<div class='card'><div class='step'>"+(d.id?"Devis "+dvNum(d.id):"Nouveau devis")+(d.commandeClient?" · commande client":rat?" · rattaché à "+pcn(d.reparationId):"")+"</div>";
+  var h=subHtml()+"<div class='cpop' style='z-index:700'><div class='cpbox' id='dvpopbox'><button class='cpx' data-act='dvRetour' title='Fermer'>✕</button>"+(DV.msg?"<div class='pmsg'"+(DV.fin?" style='background:#e1f3e8;border-left:5px solid #1e8449;font-weight:700'":"")+">"+(DV.fin?"✅ Devis fait. ":"")+esc(DV.msg)+"</div>":"")+"<div class='card'><div class='step'>"+(d.id?"Devis "+dvNum(d.id):"Nouveau devis")+(d.commandeClient?" · commande client":rat?" · rattaché à "+pcn(d.reparationId):"")+"</div>";
   h+="<div class='dl'><input id='dq' class='lb' placeholder='Retrouver un client existant (nom, téléphone, email)'><button class='sec' data-act='dvChercher'>Chercher</button></div>";
   if(DV.res)h+=DV.res.length?DV.res.map(function(c,i){return"<button class='sec hrow' data-act='dvChoisir' data-i='"+i+"'><b>"+esc(c.name)+"</b> <span class='muted'>"+esc((c.phone||c.telephone||""))+" "+esc(c.email||"")+"</span></button>"}).join(""):"<div class='muted'>Aucun client trouvé.</div>";
   h+="<div class='muted'>Client : choisis un client existant ci-dessus, ou laisse vide (devis sans nom), ou renseigne nom + téléphone ou email (sa fiche client sera créée ou retrouvée).</div><div class='dl'><input id='dn' placeholder='Nom du client' value='"+esc(d.nom)+"'><input id='dt' placeholder='Téléphone' value='"+esc(d.telephone)+"'><input id='de' placeholder='Email' value='"+esc(d.email)+"'></div>"
@@ -22,7 +22,7 @@ function vDevisEd(){
     +""+dvPrestaBox()+"<div class='step' style='margin-top:10px'>Lignes (prix TTC)</div><div class='muted'>Une pièce du catalogue turnshop.fr ? Cherche-la ou scanne-la ici :</div>"+prodBox("dvs")+(DV.hint?"<div class='pmsg'>"+esc(DV.hint)+"</div>":"");
   d.lignes.forEach(function(l,i){h+="<div class='dl'><input id='dl"+i+"' class='lb' placeholder='Pièce ou main d oeuvre' value='"+esc(l.libelle)+"'><input id='dq"+i+"' class='q' type='number' min='1' value='"+(l.quantite||1)+"'><input id='dp"+i+"' class='p' placeholder='Prix €' value='"+(l.prixCents?(l.prixCents/100).toFixed(2).replace(".",","):"")+"'><label style='white-space:nowrap'><input type='checkbox' id='dc"+i+"'"+(l.cmd?" checked":"")+"> 🛒 À commander</label><button class='link' data-act='dvDelL' data-i='"+i+"'>Suppr.</button></div>"+((l.barcode||l.sku)?"<div class='muted' style='font-size:12px;margin:-4px 0 4px'>"+(l.barcode?"EAN "+esc(l.barcode):"")+(l.barcode&&l.sku?" · ":"")+(l.sku?"sku "+esc(l.sku):"")+"</div>":"")+"<div class='dl' style='margin:-4px 0 6px'><input id='ds"+i+"' class='lb' placeholder='🛴 N° de série (si trottinette ; plusieurs : sépare par une virgule)' value='"+esc(l.series||"")+"'></div>"});
   h+="<div class='actions'><button class='sec' data-act='dvAddL'>+ Ligne</button></div><div style='font-size:20px;margin:8px 0'><b>Total TTC : "+eur(dvTotal(d.lignes))+"</b></div>"
-    +"<div class='actions'>"+(rat?"":"<button data-act='dvSave'>Enregistrer</button>")+(d.id?"<button class='sec' data-act='dvPrint'>Imprimer</button><button class='sec' data-act='dvMail'>✉ Envoyer par e-mail</button>":"")
+    +"<div class='actions'>"+((d.commandeClient||rat||DV.fin)&&d.id?"<button data-act='dvTermine' style='background:#1e8449;color:#fff;font-weight:800;font-size:18px'>✅ Terminer : fermer le devis</button>":"")+(rat?"":"<button data-act='dvSave'>Enregistrer</button>")+(d.id?"<button class='sec' data-act='dvPrint'>Imprimer</button><button class='sec' data-act='dvMail'>✉ Envoyer par e-mail</button>":"")
     +(d.id&&!rat?"<button data-act='dvFact'>Facturer (passer en caisse)</button><button class='sec' data-act='dvRatt'>Créer une prise en charge</button>":"")+(rat?"<button data-act='dvSerieSave'>Enregistrer les n° de série</button>":"")+(d.commandeClient?"<button data-act='dvFactCC'>💶 Facturer (encaisser le solde)</button>":"")+(d.commandeClient?"<button class='sec' data-act='dvConvPC'>Créer une prise en charge</button>":rat?"<button class='sec' data-act='dvVoirPC'>Ouvrir "+pcn(d.reparationId)+"</button>":"")
     +(d.id&&!rat?"<button class='danger' data-act='dvSuppr'>Supprimer</button>":"")+"<button class='sec' data-act='dvRetour'>Retour à la liste</button></div></div></div></div>";
   app.innerHTML=h;var sc1=document.getElementById('dvpopbox');if(sc1&&sct)sc1.scrollTop=sct}
@@ -33,7 +33,8 @@ function dvLire(){
 function dvPayload(){var d=DV.ed;return{id:d.id,clientId:d.clientId,nom:d.nom,telephone:d.telephone,email:d.email,trottinette:d.trottinette,objet:d.objet,lignes:d.lignes.map(function(l){return{libelle:l.libelle,quantite:l.quantite,prix:(l.prixCents/100).toFixed(2),series:l.series||"",variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||""}})}}
 ACTS.dvNouveau=function(){DV.hint="";DV.ed=dvVide();DV.res=null;DV.msg="";FICHE=null;TAB="enc";ATSUB="devis";render()};
 ACTS.dvOuvre=function(b){DV.hint="";var d=DV.list[+b.dataset.i];DV.ed=JSON.parse(JSON.stringify(d));if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes;DV.res=null;DV.msg="";render()};
-ACTS.dvRetour=function(){DV.ed=null;DV.list=null;DV.msg="";render()};
+ACTS.dvRetour=function(){DV.ed=null;DV.list=null;DV.msg="";DV.fin=false;render()};
+ACTS.dvTermine=function(){var n=DV.ed&&DV.ed.id?dvNum(DV.ed.id):"";DV.ed=null;DV.list=null;DV.fin=false;DV.msg="✅ Devis "+n+" terminé et enregistré."+(DV.msg&&/Acompte|soldé/.test(DV.msg)?" "+DV.msg:"");render()};
 ACTS.cLivOn=async function(){if(livIdx()<0)PAN.push({libelle:"Livraison à domicile",quantite:1,prix:"4,95",type:"article",variantId:"",sku:""});
   if(CCLI&&!CLIV.adresse){try{var a=await api("/client-adresse?id="+CCLI.id);CLIV={adresse:a.adresse,cp:a.cp,ville:a.ville}}catch(e){}}render()};
 ACTS.cLivOff=function(){var i=livIdx();if(i>=0)PAN.splice(i,1);CDROP=false;render()};
@@ -141,7 +142,7 @@ async function cCmdClient0(){
     CPOP=false;CCMD=false;cartVide();CMD=null;CCL=null;FICHE=null;CUR=null;TAB="enc";ATSUB="devis";DV.list=null;DV.ed=null;DV.res=null;DV.hint="";
     DV.msg="Commande client créée ("+(dom?"livraison à domicile":"retrait en boutique")+") : "+m+" Acompte de "+eur(sum)+" encaissé"+(du>0?", reste à payer "+eur(du):", soldé")+".";
     try{var ls=await api("/devis-simples");DV.list=ls.devis;var d=ls.devis.filter(function(x){return x.id===r.id})[0];if(d){DV.ed=JSON.parse(JSON.stringify(d));if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes}}catch(e2){}
-    render()}catch(e){alert(e.message)}}
+    DV.fin=true;render()}catch(e){alert(e.message)}}
 ACTS.cSepOk=function(){};
 ACTS.cEnPec=async function(){
   if(!PAN.length){alert("Le panier est vide.");return}
