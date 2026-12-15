@@ -368,7 +368,7 @@ app.post("/api/stock/fusionner", async (c) => {
   const codes = [a.code, ...((await sql`SELECT code FROM stock_codes WHERE produit_id = ${a.id}`) as any[]).map((x) => x.code)];
   await sql`DELETE FROM stock_codes WHERE produit_id = ${a.id}`;
   await sql`UPDATE stock_produits SET code = ${"FUS" + a.id + "-" + a.code}, archive_le = now(), qte = 0, maj_le = now() WHERE id = ${a.id}`;
-  for (const code of codes) if (code !== k.code && /^\d{8,14}$/.test(code)) await sql`INSERT INTO stock_codes (produit_id, code) VALUES (${k.id}, ${code}) ON CONFLICT DO NOTHING`;
+  for (const code of codes) if (code !== k.code && /^[A-Za-z0-9._\/-]{3,60}$/.test(code)) await sql`INSERT INTO stock_codes (produit_id, code) VALUES (${k.id}, ${code}) ON CONFLICT DO NOTHING`;
   await sql`UPDATE stock_produits SET qte = qte + ${a.qte}, achat_ht_cents = COALESCE(achat_ht_cents, ${a.achat_ht_cents}), emplacement = CASE WHEN emplacement = '' THEN ${a.emplacement} ELSE emplacement END, stock_min = GREATEST(stock_min, ${a.stock_min}), maj_le = now() WHERE id = ${k.id}`;
   if (a.qte) {
     await sql`INSERT INTO stock_mouvements (produit_id, delta, motif) VALUES (${a.id}, ${-a.qte}, ${"Fusionné dans " + k.nom})`;

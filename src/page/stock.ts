@@ -21,6 +21,7 @@ function vStock(){
     +""+stbHtml()+"<div class='actions'><button class='sec' data-act='stCodesFourn'>Récupérer les codes-barres fournisseurs (Ewheel)</button><button class='sec' data-act='stCodesShopify'>Créer des codes internes pour le reste</button></div></div>";
   if(!stRO())h+="<div class='card'><div class='step'>Associer un code-barres fournisseur à un produit Shopify</div><div class='muted'>1) Scanne le code-barres du carton. 2) Cherche le produit (ex : pneu plein Xiaomi) et clique la bonne variante : le code est écrit dans Shopify.</div>"
     +"<div class='dl' style='margin-top:6px'><input id='asc' class='lb' placeholder='Scanne le code-barres du fournisseur' value='"+esc(STAS)+"'></div>"+prodBox("assoc")+"</div>";
+  if(!stRO())h+=fusHtml();
   h+="<div class='card'><div class='head'><div class='step'>Stock "+esc(STK.magasin||"")+" : "+STK.nb+" produit"+(STK.nb>1?"s":"")+" en stock"+(STK.valeurAchatHtCents?" · valeur d'achat HT "+eur(STK.valeurAchatHtCents):"")+"</div><input id='stq' class='lb' placeholder='Chercher (nom, code, emplacement)' value='"+esc(STQ)+"'></div>"+(STK.produits.length&&/^[a-zA-Z]{1,2}[0-9]{0,3}$/.test(STQ.trim())&&STK.produits.every(function(p){return String(p.emplacement||"").toUpperCase().indexOf(STQ.trim().toUpperCase())===0})?"<div class='actions' style='margin:6px 0'><button data-act='stEtqTous'>🏷 Mettre les "+STK.produits.length+" produits de « "+esc(STQ.trim().toUpperCase())+" » dans le panier d'étiquettes</button></div>":"");
   if(!STK.produits.length&&!(STK.occasions||[]).length)h+="<div class='muted'>Aucun produit.</div>";
   else h+="<table class='devis' style='width:100%'><tr><th>Produit</th><th>Empl.</th><th class='n'>Achat HT</th><th class='n'>Vente</th><th class='n'>Qté</th><th class='n'>Min</th><th></th></tr>"+STK.produits.map(function(p){
@@ -29,7 +30,31 @@ function vStock(){
       +"<td class='n'><button class='sec' data-act='stDelta' data-id='"+p.id+"' data-d='-1'>-</button> <b>"+p.qte+"</b> <button class='sec' data-act='stDelta' data-id='"+p.id+"' data-d='1'>+</button></td>"
       +"<td class='n'>"+(p.min?(p.qte<p.min?"<span class='tag warn'>"+p.min+"</span>":p.min):"-")+"</td><td class='n'><span class='ico-row'><button class='ico icw' data-act='stSortie' data-id='"+p.id+"' title='Sortir du stock (casse, perte...)'>➖</button><button class='ico' data-act='stEtq' data-id='"+p.id+"' title='Ajouter aux étiquettes'>🏷️</button><button class='ico' data-act='stCodeAdd' data-id='"+p.id+"' title='Ajouter un code-barres'>🔢</button><button class='ico' data-act='stFus' data-id='"+p.id+"' title='Fusionner avec un autre produit'>🔀</button><button class='ico' data-act='stEdit' data-id='"+p.id+"' title='Modifier'>✏️</button><button class='ico icr' data-act='stDel' data-id='"+p.id+"' title='Retirer du stock'>🗑️</button></span></td></tr>"}).join("")+stOccRows()+"</table>";
   app.innerHTML="<div class='"+(stRO()?"stro":"")+"'>"+h+"</div></div>";
-  if(STEDIT){stFocus("e_nom")}else if(!STQ)stFocus("sk")}
+  if(STEDIT){stFocus("e_nom")}else if(FUSL.length&&!STQ)stFocus("fuscan");else if(!STQ)stFocus("sk")}
+// ----- Fusionner des produits (scan de plusieurs références du même produit) -----
+var FUSL=[];
+function fusHtml(){
+  var h="<div class='card' style='background:#f3eefb;border-left:5px solid #7a4fc2'><div class='step'>🔗 Fusionner des produits</div><div class='muted'>Scanne les références du même produit (codes-barres différents), puis clique « Fusionner » : le stock devient commun. Ensuite, quel que soit le code scanné, ça débite le même stock. Le premier scanné est la fiche conservée.</div>"
+    +"<div class='dl' style='margin-top:6px'><input id='fuscan' class='lb' autocomplete='off' placeholder='Scanne un produit (ou tape son code puis Entrée)'></div>";
+  if(FUSL.length){
+    var tot=FUSL.reduce(function(s,x){return s+x.qte},0);
+    h+="<table class='devis' style='width:100%;margin-top:8px'><tr><th>Produit</th><th class='n'>En stock</th><th></th></tr>"+FUSL.map(function(x,i){return"<tr><td>"+esc(x.nom)+(i===0?" <span class='tag'>conservée</span>":"")+"<div class='muted'>"+esc(x.code)+"</div></td><td class='n'><b>"+x.qte+"</b></td><td class='n'><button class='link' data-act='fusDel' data-i='"+i+"'>✕</button></td></tr>"}).join("")+"</table>"
+      +"<div class='muted' style='margin-top:6px'>Après fusion : <b>"+tot+"</b> en stock sur la fiche « "+esc(FUSL[0].nom)+" ».</div>"
+      +"<div class='actions'>"+(FUSL.length>1?"<button data-act='fusGo'>🔗 Fusionner ("+FUSL.length+" produits)</button>":"<span class='muted'>Scanne au moins un 2e produit.</span>")+"<button class='sec' data-act='fusVider'>Vider</button></div>"}
+  return h+"</div>"}
+document.addEventListener("keydown",function(e){var t=e.target;if(!t||t.id!=="fuscan"||e.key!=="Enter")return;e.preventDefault();var c=t.value.trim();t.value="";if(!c)return;
+  api("/stock/scan",{magasin:stVoit()||MAG||"",code:c,local:true}).then(function(d){var p=d.produit;
+    if(!p){bipKo();STMSG="Code inconnu dans le stock : "+c;render();return}
+    if(FUSL.some(function(x){return x.id===p.id})){bipKo();STMSG="« "+p.nom+" » est déjà dans la liste (même fiche).";render();return}
+    FUSL.push({id:p.id,code:p.code,nom:p.nom,qte:p.qte});bipOk();STMSG="";render()}).catch(function(err){STMSG=err.message;render()})});
+ACTS.fusDel=function(b){FUSL.splice(+b.dataset.i,1);render()};
+ACTS.fusVider=function(){FUSL=[];render()};
+ACTS.fusGo=async function(){
+  if(FUSL.length<2)return;var k=FUSL[0];
+  if(!confirm("Fusionner "+FUSL.length+" produits dans « "+k.nom+" » ? Le stock sera commun ("+FUSL.reduce(function(s,x){return s+x.qte},0)+" pièces) et chaque code scanné débitera ce stock."))return;
+  var ok=0,ko=[];
+  for(var i=1;i<FUSL.length;i++){try{await api("/stock/fusionner",{id:k.id,autre:FUSL[i].code});ok++}catch(e){ko.push(FUSL[i].nom+" : "+e.message)}}
+  FUSL=[];STK=null;STMSG=ok+" produit"+(ok>1?"s":"")+" fusionné"+(ok>1?"s":"")+" dans « "+k.nom+" »."+(ko.length?" Non fusionnés : "+ko.join(" · "):"");render()};
 function stProd(id){return(STK&&STK.produits||[]).filter(function(p){return p.id===id})[0]}
 var STY=0;
 function stRun(p,msg){var y0=window.scrollY||0;return p.then(function(d){STMSG=(d&&d.message)||msg||"";STY=y0;STK=null;render()}).catch(function(e){STMSG=e.message;render()})}
