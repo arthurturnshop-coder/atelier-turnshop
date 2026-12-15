@@ -45,8 +45,8 @@ function vCreer(){
     +(m==="prise"?"<div style='display:flex;align-items:center;gap:10px'><span class='muted'>Nombre de tickets</span>"+pecNbSelect("cr")+"</div>":"")+"</div>";
   h+="</div>";
   if(m==="prise")h+=creDevisHtml()+creAcompteHtml();
-  if(m==="prise")h+="<div class='cre-bar'><button data-act='crePay'"+(CRE.busy?" disabled":"")+" style='min-width:320px;min-height:56px;font-size:18px'>💶 Encaisser l acompte et créer la prise en charge</button><button class='sec' data-act='creOk'"+(CRE.busy?" disabled":"")+">Créer sans acompte (pas de ticket)</button><button class='sec' data-act='creAnnule'>Annuler</button></div>";
-  else h+="<div class='cre-bar'><button data-act='creOk'"+(CRE.busy?" disabled":"")+" style='min-width:260px'>"+(m==="devis"?"Créer le devis":(m==="rdv"?"Créer le rendez-vous":"Créer la prise en charge"))+"</button><button class='sec' data-act='creAnnule'>Annuler</button></div>";
+  if(m==="prise")h+="<div class='cre-bar'><button data-act='crePay'"+(CRE.busy?" disabled":"")+" style='min-width:320px;min-height:56px;font-size:18px'>💶 Encaisser l acompte et créer la prise en charge</button><button class='sec' data-act='creOk'"+(CRE.busy?" disabled":"")+">Créer sans acompte (pas de ticket)</button><button class='sec' data-act='creRap'"+(CRE.busy?" disabled":"")+">⚡ Créer et compléter sur la fiche</button><button class='sec' data-act='creAnnule'>Annuler</button></div>";
+  else h+="<div class='cre-bar'><button data-act='creOk'"+(CRE.busy?" disabled":"")+" style='min-width:260px'>"+(m==="devis"?"Créer le devis":(m==="rdv"?"Créer le rendez-vous":"Créer la prise en charge"))+"</button><button class='sec' data-act='creRap'"+(CRE.busy?" disabled":"")+">⚡ Créer et compléter sur la fiche</button><button class='sec' data-act='creAnnule'>Annuler</button></div>";
   app.innerHTML=h;creRestore()}
 function creTot(){var t=0,nb=0;(CRE.lns||[]).forEach(function(l){t+=l.quantite*pxCents(l.prix);if(l.presta)nb+=1});var r=0;if(PRESTA&&PRESTA.multi&&PRESTA.multi.remiseCents&&nb>=PRESTA.multi.seuil)r=PRESTA.multi.remiseCents;return{brut:t,remise:r,net:Math.max(0,t-r)}}
 function creDevisHtml(){
@@ -87,9 +87,10 @@ ACTS.creChercher=function(){CRE.q=v("cre-q");if(!CRE.q)return;api("/search?q="+e
 ACTS.creChoisir=function(b){var c0=CRE.res[+b.dataset.i];CRE.cli=c0;CRE.res=null;render();api("/customer?id="+c0.id).then(function(c){if(CRE.cli&&CRE.cli.id===c0.id){CRE.cli.trottinettes=c.trottinettes||[];render()}}).catch(function(){})};
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="cre-q"){e.preventDefault();ACTS.creChercher()}});
 document.addEventListener("change",function(e){if(e.target&&e.target.id==="ct-sel"){var n=document.getElementById("ct-new");if(n)n.style.display=e.target.value==="new"?"":"none"}});
-async function creRun(payer){
+async function creRun(payer,rapide){
   if(CRE.busy)return;
   var m=CRE.mode,pn=v("cr-p");
+  if(!pn&&rapide)pn="À préciser";
   if(!pn){alert(m==="devis"?"Indique l objet du devis.":"La panne est obligatoire.");return}
   var nbp=pecNb("cr"),abs=document.getElementById("cr-abs"),gar=document.getElementById("cr-gar"),pec=document.getElementById("cr-pec"),sel=document.getElementById("ct-sel");
   if(!CRE.cli&&!v("cn-nm")){alert("Choisis un client ou renseigne au moins le nom du nouveau client.");return}
@@ -124,7 +125,7 @@ async function creRun(payer){
     await ouvrirFiche(d.id);
     if(m==="prise"&&pec&&pec.checked&&!(abs&&abs.checked)){if(payer)await imprimerPEC(d.id,nbp);else PECPEND={id:d.id,nb:nbp}}
   }catch(e){CRE.busy=false;CRE.msg=e.message;render();alert(e.message)}}
-ACTS.creOk=function(){return creRun(false)};ACTS.crePay=function(){return creRun(true)};
+ACTS.creOk=function(){return creRun(false)};ACTS.creRap=function(){return creRun(false,true)};ACTS.crePay=function(){return creRun(true)};
 var MARQ_BASE=["Xiaomi","Ninebot","Segway","Dualtron","Minimotors","Kaabo","Inokim","Zero","Vsett","Kuickwheel","Joyor","Cecotec","Navee","Hiboy","Apollo","Emove","Urbanglide","Wattiz","Teverun","Speedway","Aprilia","Pure","Decathlon","Oxelo","Nami","Yadea","Mercane","Ewheel","Eskuta","Bird","Lime","Dott","Autre"];
 var MARQ=null,MARQBUSY=false;
 function marqLoad(){if(MARQ===null&&!MARQBUSY){MARQBUSY=true;api("/marques").then(function(d){MARQ=(d.marques||[]).map(function(m){return m.marque});MARQBUSY=false;var e=document.getElementById("dl-marques");if(e)e.innerHTML=marqOpts()}).catch(function(){MARQ=[];MARQBUSY=false})}}
