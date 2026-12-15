@@ -13,6 +13,8 @@ function facturesAchatHtml(f){
     +"<div class='step' style='margin-top:10px'>Facture d'achat du client</div>"+(cl.length?cl.map(pdfLigne).join(""):"<div class='muted'>Aucune.</div>")+"<div class='dl'><input type='file' id='gar-file-facture_client' accept='application/pdf'></div>"
     +"<div class='step' style='margin-top:10px'>Facture d'achat fournisseur</div>"+(fo.length?fo.map(pdfLigne).join(""):"<div class='muted'>Aucune.</div>")+"<div class='dl'><input type='file' id='gar-file-facture_fournisseur' accept='application/pdf'></div>";
   if(au.length)h+="<div class='step' style='margin-top:10px'>Autres PDF</div>"+au.map(pdfLigne).join("");
+  if(d.collecte)h+="<div style='margin-top:8px'><span class='tag warn'>🚚 Le fournisseur doit venir la récupérer</span></div><div class='actions'><button class='sec' data-act='garDemande' data-id='"+f.id+"' data-e='collecte_ok'>Récupérée par le fournisseur</button></div>";
+  else if(!d.close)h+="<div class='actions'><button class='sec' data-act='garDemande' data-id='"+f.id+"' data-e='collecte'>🚚 Fournisseur doit la récupérer</button></div><div class='muted'>La trottinette est en magasin et le fournisseur viendra la chercher : étiquette visible + relances lancées.</div>";
   if(GAR.msg)h+="<div class='muted'>"+esc(GAR.msg)+"</div>";
   return h+"</div>"}
 function garantieHtml(f){

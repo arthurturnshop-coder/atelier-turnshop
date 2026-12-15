@@ -8,6 +8,7 @@ await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_rma TEXT NOT
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_demande_le TIMESTAMPTZ`;
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_relance_le DATE`;
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_close BOOLEAN NOT NULL DEFAULT false`;
+await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_collecte BOOLEAN NOT NULL DEFAULT false`;
 await sql`CREATE TABLE IF NOT EXISTS reparation_pdfs (
   id SERIAL PRIMARY KEY, reparation_id INT NOT NULL, nom TEXT NOT NULL, taille INT NOT NULL, data BYTEA NOT NULL, par TEXT NOT NULL DEFAULT '', cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 await sql`ALTER TABLE reparation_pdfs ADD COLUMN IF NOT EXISTS type TEXT NOT NULL DEFAULT 'autre'`;
@@ -42,7 +43,7 @@ app.get("/api/garantie/:id", async (c) => {
   const [rl] = (await sql`SELECT to_char(garantie_relance_le, 'YYYY-MM-DD') AS d FROM reparations WHERE id = ${id}`) as any[];
   const pdfs = (await sql`SELECT id, nom, taille, par, cree_le, type FROM reparation_pdfs WHERE reparation_id = ${id} ORDER BY id`) as any[];
   return c.json({
-    rma: r.garantie_rma ?? "", demandeLe: jour(r.garantie_demande_le), close: r.garantie_close === true,
+    rma: r.garantie_rma ?? "", collecte: r.garantie_collecte === true, demandeLe: jour(r.garantie_demande_le), close: r.garantie_close === true,
     relanceLe: rl?.d ?? null, delai: await delaiRelance(),
     pdfs: pdfs.map((p) => ({ id: p.id, nom: p.nom, taille: p.taille, par: p.par, le: p.cree_le, type: p.type })),
   });
@@ -68,12 +69,19 @@ app.post("/api/garantie/demande", async (c) => {
   if (etat === "faite") {
     await sql`UPDATE reparations SET garantie_demande_le = now(), garantie_close = false, garantie_relance_le = ((now() AT TIME ZONE 'Europe/Paris')::date + ${jours}::int), maj_le = now() WHERE id = ${id}`;
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${`Demande de garantie faite au fournisseur (relance tous les ${jours} jours)` + signature(c)})`;
+  } else if (etat === "collecte") {
+    // Le fournisseur doit venir chercher la trottinette (déjà en magasin) : on note la collecte et on lance la demande/relances si ce n'est pas fait.
+    await sql`UPDATE reparations SET garantie_collecte = true, garantie_demande_le = COALESCE(garantie_demande_le, now()), garantie_close = false, garantie_relance_le = COALESCE(garantie_relance_le, (now() AT TIME ZONE 'Europe/Paris')::date + ${jours}::int), maj_le = now() WHERE id = ${id}`;
+    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${`Garantie : le fournisseur doit venir récupérer la trottinette (relance tous les ${jours} jours)` + signature(c)})`;
+  } else if (etat === "collecte_ok") {
+    await sql`UPDATE reparations SET garantie_collecte = false, maj_le = now() WHERE id = ${id}`;
+    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${"Garantie : trottinette récupérée par le fournisseur (ou collecte annulée)" + signature(c)})`;
   } else if (etat === "close") {
     await sql`UPDATE reparations SET garantie_close = true, maj_le = now() WHERE id = ${id}`;
     await sql`UPDATE taches SET fait = true, fait_le = now() WHERE reparation_id = ${id} AND cree_par = 'Relance garantie' AND fait = false`;
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${"Garantie : réponse reçue, relances arrêtées" + signature(c)})`;
   } else {
-    await sql`UPDATE reparations SET garantie_demande_le = NULL, garantie_relance_le = NULL, garantie_close = false, maj_le = now() WHERE id = ${id}`;
+    await sql`UPDATE reparations SET garantie_demande_le = NULL, garantie_relance_le = NULL, garantie_close = false, garantie_collecte = false, maj_le = now() WHERE id = ${id}`;
     await sql`DELETE FROM taches WHERE reparation_id = ${id} AND cree_par = 'Relance garantie' AND fait = false`;
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${"Demande de garantie annulée" + signature(c)})`;
   }
