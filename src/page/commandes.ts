@@ -109,18 +109,26 @@ function acHtml(){
 ACTS.acAjoute=function(){var t=v("ac-l");if(!t||!t.trim()){alert("Écris ce qu'il faut commander.");return}api("/achats/a-classer",{libelle:t,quantite:v("ac-q")}).then(function(d){CMDMSG=d.message;CAC=null;render()}).catch(function(e){alert(e.message)})};
 ACTS.acRange=function(b){var f=v("acf-"+b.dataset.id);if(!f){alert("Choisis d'abord le panier.");return}api("/achats/a-classer/ranger",{id:+b.dataset.id,fournisseurId:+f}).then(function(d){CMDMSG=d.message;CAC=null;CMD=null;CMDF=null;render()}).catch(function(e){alert(e.message)})};
 ACTS.acDel=function(b){api("/achats/a-classer/supprimer",{id:+b.dataset.id}).then(function(){CAC=null;render()}).catch(function(e){alert(e.message)})};
-var MINQ="",MINR=null;
+var MINQ="",MINR=null,MINSEL={};
 function minHtml(){
   var h="<div class='card' style='background:#eef6ff;border-left:5px solid #4a90d9'><div class='step'>📉 Stock minimum par pièce</div><div class='sub'>Cherche une pièce (nom, code ou code-barres) et fixe son minimum : dès que le stock passe dessous, elle apparaît dans « À recommander ». Pas besoin d'ajouter une pièce puis de la fusionner.</div>"
     +"<div class='dl' style='margin-top:6px'><input id='mn-q' class='lb' placeholder='Pièce (nom, code, code-barres)' value='"+esc(MINQ)+"'><button class='sec' data-act='mnCherche'>Chercher</button></div>";
   if(MINR===undefined)return h+"<div class='muted'>Recherche…</div></div>";
   if(MINR){
-    MINR.forEach(function(p){h+="<div class='dl' style='margin-top:6px;align-items:center'><div class='lb'><b>"+esc(p.nom)+"</b><div class='muted'>"+esc(p.code)+" · "+p.qte+" en stock · minimum actuel "+(p.min||0)+"</div></div><input id='mn-"+p.id+"' class='q' type='number' min='0' value='"+(p.min||0)+"' title='Stock minimum'><button data-act='mnSave' data-id='"+p.id+"'>Enregistrer</button></div>"});
+    MINR.forEach(function(p){h+="<div class='dl' style='margin-top:6px;align-items:center'><input type='checkbox' data-act='mnSel' data-id='"+p.id+"'"+(MINSEL[p.id]?" checked":"")+" style='width:auto' title='Cocher pour fusionner'><div class='lb'><b>"+esc(p.nom)+"</b><div class='muted'>"+esc(p.code)+" · "+p.qte+" en stock · minimum actuel "+(p.min||0)+"</div></div><input id='mn-"+p.id+"' class='q' type='number' min='0' value='"+(p.min||0)+"' title='Stock minimum'><button data-act='mnSave' data-id='"+p.id+"'>Enregistrer</button></div>"});
+    var sel=MINR.filter(function(p){return MINSEL[p.id]});
+    if(MINR.length>1)h+="<div class='muted' style='margin-top:6px'>Pièces presque identiques avec des codes-barres différents ? Coche-les puis fusionne : le stock est additionné, les codes pointent vers la même fiche (la fiche du haut est gardée, le plus grand minimum aussi).</div>";
+    if(sel.length>1)h+="<div class='actions'><button data-act='mnFusion'>🔗 Fusionner les "+sel.length+" cochées (stock total : "+sel.reduce(function(t,p){return t+p.qte},0)+")</button></div>";
     if(!MINR.length)h+="<div class='muted' style='margin-top:6px'>Aucune pièce trouvée.</div>";
     if(MINQ.trim())h+="<div class='dl' style='margin-top:8px;align-items:center'><div class='lb'><b>Pas dans la liste ?</b> Créer « "+esc(MINQ.trim())+" » (stock 0)</div><input id='mn-new' class='q' type='number' min='1' value='1' title='Minimum'><button class='sec' data-act='mnNew'>Créer avec ce minimum</button></div>"}
   return h+"</div>"}
 ACTS.mnCherche=function(){MINQ=v("mn-q");if(!MINQ.trim()){MINR=null;render();return}MINR=undefined;render();api("/stock?q="+encodeURIComponent(MINQ.trim())).then(function(d){MINR=d.produits.slice(0,8);render()}).catch(function(e){MINR=null;alert(e.message);render()})};
 ACTS.mnSave=function(b){api("/stock/maj",{id:+b.dataset.id,min:v("mn-"+b.dataset.id)||0}).then(function(){CMDMSG="Minimum enregistré.";RE=null;CMD=null;ACTS.mnCherche()}).catch(function(e){alert(e.message)})};
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.act==="mnSel"){MINSEL[t.dataset.id]=t.checked;render()}});
+ACTS.mnFusion=async function(){
+  var sel=(MINR||[]).filter(function(p){return MINSEL[p.id]});if(sel.length<2)return;
+  var k=sel[0];if(!confirm("Fusionner "+(sel.length-1)+" fiche(s) dans « "+k.nom+" » ? Leur stock est ajouté à celle-ci et leurs codes-barres pointent vers elle."))return;
+  try{for(var i=1;i<sel.length;i++)await api("/stock/fusionner",{id:k.id,autre:sel[i].code});MINSEL={};RE=null;CMD=null;CMDMSG="Fiches fusionnées.";ACTS.mnCherche()}catch(e){alert(e.message);MINSEL={};ACTS.mnCherche()}};
 ACTS.mnNew=function(){api("/stock/minimum-nouvelle",{nom:MINQ,code:/^[0-9A-Za-z._\\/-]{4,}$/.test(MINQ.trim())?MINQ.trim():"",min:v("mn-new")}).then(function(d){CMDMSG=d.message;RE=null;CMD=null;MINR=null;MINQ="";render()}).catch(function(e){alert(e.message)})};
 function vCmd(){
   if(!CMD){app.innerHTML="<div class='card'>Chargement…</div>";api("/achats").then(function(d){return api("/stock/reappro?magasin="+encodeURIComponent(MAG||"")).then(function(r){RE=r;return d}).catch(function(){RE=null;return d})}).then(function(d){return api("/achats/reparations-ouvertes").then(function(r){REPS=r;return d}).catch(function(){REPS=[];return d})}).then(function(d){CMD=d;render()}).catch(function(e){app.innerHTML="<div class='card'>"+esc(e.message)+"</div>"});return}
