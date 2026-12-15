@@ -105,7 +105,15 @@ function cPopRender(pst){
   if(!o){o=document.createElement("div");o.id="cpop";o.className="cpop";document.body.appendChild(o)}
   o.innerHTML="<div class='cpbox'><button class='cpx' data-act='cpFerme' title='Fermer'>✕</button>"+(CDEV?"<div class='card avbox'><b>📝 Devis</b><div class='muted'>1. Cherche le client (ou laisse vide et donne juste son nom à l'enregistrement) · 2. Ajoute les pièces et prestations · 3. « Enregistrer le devis ». Le véhicule est facultatif : bouton « 🛴 Enregistrer un véhicule » sous le panier.</div></div>":"")+(CCMD?"<div class='card avbox'><b>📦 Commande client</b><div class='muted'>1. Cherche ou scanne le client · 2. Ajoute les produits · 3. Saisis ce que le client paie · 4. « 📦 Commander pour le client ».</div></div>":"")+caisseHtml()+"</div>";
   caisseBind();if(pst&&o.firstChild)o.firstChild.scrollTop=pst}
+// Même écran (onglet, fiche, sous-onglet) avant et après : on garde la position de défilement au lieu de remonter en haut.
+var LASTSIG="";
+function viewSig(){
+  var x="";try{x=[TAB,ATSUB,FICHE&&FICHE.id,CUR&&CUR.id,typeof STSUB!=="undefined"?STSUB:"",typeof COMPSUB!=="undefined"?COMPSUB:"",typeof ETQTAB!=="undefined"?ETQTAB:"",typeof PTAB!=="undefined"?PTAB:"",typeof PSEC!=="undefined"?PSEC:"",typeof TTAB!=="undefined"?TTAB:"",typeof SVF!=="undefined"&&SVF?SVF.id:"",typeof VUE!=="undefined"?VUE:""].join("|")}catch(e){}
+  return x}
 function render(){
+  var sy0=window.scrollY||0,sig0=viewSig(),meme=sig0===LASTSIG;LASTSIG=sig0;
+  try{render1()}finally{if(meme&&sy0>0&&Math.abs((window.scrollY||0)-sy0)>2){window.scrollTo(0,sy0)}}}
+function render1(){
   var dr0=document.querySelector(".dright"),st0=dr0?dr0.scrollTop:0;
   // Le champ de scan garde le curseur et ce qui y est tape, meme si un rendu le recree (ex : emplacements charges apres un scan).
   var ae=document.activeElement,fps=ae&&ae.dataset&&ae.dataset.ps?ae.dataset.ps:"",fid=!fps&&ae&&ae.id==="cq"?"cq":"",fval=ae&&(fps||fid)?ae.value:"";
