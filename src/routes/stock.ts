@@ -103,15 +103,19 @@ const vue = (p: any, codes: any[] = []) => ({ destock: !!p.destock_le, prixAvant
 
 // Création / entrée en stock : un seul geste. Code vide = code interne généré (TS-000123).
 // Si le code existe déjà (même archivé), on ajoute la quantité et on met à jour les infos renseignées.
+const nomCode = (n: any) => /^[0-9A-Za-z._/-]+$/.test(String(n ?? "").trim());
 export async function entreeStock(b: { min?: any; code?: any; nom?: any; prix?: any; achat?: any; qte?: any; emplacement?: any }, motif = "Entrée en stock", magasin = "Amiens") {
-  const nom = clean(b.nom, 200);
+  let nom = clean(b.nom, 200);
   const code = codeNet(b.code);
+  // Nom vide ou qui n'est qu'un code : on le prend dans le catalogue Shopify s'il y est.
+  if (code && (!nom || nomCode(nom))) { const sh = await shopifyParCode(code); if (sh?.nom) nom = sh.nom; }
   const qte = Math.max(1, Math.min(9999, Math.round(Number(b.qte) || 1)));
   const prix = cents(b.prix), achat = cents(b.achat), lieu = emp(b.emplacement);
   const min = b.min === undefined || String(b.min).trim() === "" ? null : Math.max(0, Math.min(9999, Math.round(Number(b.min) || 0)));
   let p: any;
   if (code) p = await produitParCode(code, magasin);
   if (p) {
+    if (nomCode(nom) && !nomCode(p.nom)) nom = "";
     [p] = (await sql`UPDATE stock_produits SET qte = qte + ${qte}, archive_le = NULL, nom = ${nom || p.nom}, prix_cents = ${prix ?? p.prix_cents}, achat_ht_cents = ${achat ?? p.achat_ht_cents}, emplacement = ${lieu || p.emplacement}, stock_min = ${min ?? p.stock_min}, maj_le = now() WHERE id = ${p.id} RETURNING *`) as any[];
   } else {
     if (!nom) throw new AppError(400, "Indique le nom du produit.");
