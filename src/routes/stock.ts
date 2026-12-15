@@ -123,7 +123,7 @@ export async function entreeStock(b: { min?: any; code?: any; nom?: any; prix?: 
 }
 
 // Chaque boutique peut VOIR le stock de l'autre, mais ne modifie que le sien (admins : les deux).
-const ECRITURES = ["/api/stock/sortie", "/api/stock/rapide", "/api/stock/maj", "/api/stock/archiver", "/api/stock/inventaire", "/api/stock/code-ajouter", "/api/stock/code-retirer", "/api/stock/fusionner", "/api/stock/reappro/ajouter", "/api/stock/destocker", "/api/stock/destock-annuler"];
+const ECRITURES = ["/api/stock/sortie", "/api/stock/rapide", "/api/stock/maj", "/api/stock/archiver", "/api/stock/inventaire", "/api/stock/code-ajouter", "/api/stock/code-retirer", "/api/stock/fusionner", "/api/stock/reappro/ajouter", "/api/stock/minimum-nouvelle", "/api/stock/destocker", "/api/stock/destock-annuler"];
 app.use("/api/stock/*", async (c, next) => {
   if (c.req.method !== "POST" || !ECRITURES.includes(c.req.path)) return next();
   const u = c.get("user") as any;
@@ -388,6 +388,23 @@ app.get("/api/stock/reappro", async (c) => {
   return c.json({ magasin: m, produits: out.filter((x) => x.aCommander > 0), dejaCouverts: out.filter((x) => x.aCommander <= 0).length });
 });
 
+// Fixe un minimum sur une pièce qui n'est pas encore en stock (quantité 0). Si le code existe déjà (ou un code lié), on met juste le minimum dessus : pas de doublon.
+app.post("/api/stock/minimum-nouvelle", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const m = mag(c, b);
+  const nom = clean(b.nom, 200);
+  const min = Math.max(1, Math.min(9999, Math.round(Number(b.min) || 0)));
+  const code = codeNet(b.code);
+  if (!nom) throw new AppError(400, "Indique le nom de la pièce.");
+  let p: any = code ? await produitParCode(code, m) : null;
+  if (p) {
+    await sql`UPDATE stock_produits SET stock_min = ${min}, archive_le = NULL, maj_le = now() WHERE id = ${p.id}`;
+    return c.json({ message: `Minimum de « ${p.nom} » fixé à ${min}.` });
+  }
+  [p] = (await sql`INSERT INTO stock_produits (code, nom, prix_cents, qte, emplacement, magasin, stock_min) VALUES (${code || "tmp" + Date.now() + Math.random()}, ${nom}, 0, 0, '', ${m}, ${min}) RETURNING *`) as any[];
+  if (!code) await sql`UPDATE stock_produits SET code = ${eanInterne(p.id)} WHERE id = ${p.id}`;
+  return c.json({ message: `« ${nom} » ajoutée avec un minimum de ${min} (stock 0).` });
+});
 app.post("/api/stock/reappro/ajouter", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const [p] = (await sql`SELECT * FROM stock_produits WHERE id = ${Number(b.id)}`) as any[];

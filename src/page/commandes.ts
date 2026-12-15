@@ -109,12 +109,26 @@ function acHtml(){
 ACTS.acAjoute=function(){var t=v("ac-l");if(!t||!t.trim()){alert("Écris ce qu'il faut commander.");return}api("/achats/a-classer",{libelle:t,quantite:v("ac-q")}).then(function(d){CMDMSG=d.message;CAC=null;render()}).catch(function(e){alert(e.message)})};
 ACTS.acRange=function(b){var f=v("acf-"+b.dataset.id);if(!f){alert("Choisis d'abord le panier.");return}api("/achats/a-classer/ranger",{id:+b.dataset.id,fournisseurId:+f}).then(function(d){CMDMSG=d.message;CAC=null;CMD=null;CMDF=null;render()}).catch(function(e){alert(e.message)})};
 ACTS.acDel=function(b){api("/achats/a-classer/supprimer",{id:+b.dataset.id}).then(function(){CAC=null;render()}).catch(function(e){alert(e.message)})};
+var MINQ="",MINR=null;
+function minHtml(){
+  var h="<div class='card' style='background:#eef6ff;border-left:5px solid #4a90d9'><div class='step'>📉 Stock minimum par pièce</div><div class='sub'>Cherche une pièce (nom, code ou code-barres) et fixe son minimum : dès que le stock passe dessous, elle apparaît dans « À recommander ». Pas besoin d'ajouter une pièce puis de la fusionner.</div>"
+    +"<div class='dl' style='margin-top:6px'><input id='mn-q' class='lb' placeholder='Pièce (nom, code, code-barres)' value='"+esc(MINQ)+"'><button class='sec' data-act='mnCherche'>Chercher</button></div>";
+  if(MINR===undefined)return h+"<div class='muted'>Recherche…</div></div>";
+  if(MINR){
+    MINR.forEach(function(p){h+="<div class='dl' style='margin-top:6px;align-items:center'><div class='lb'><b>"+esc(p.nom)+"</b><div class='muted'>"+esc(p.code)+" · "+p.qte+" en stock · minimum actuel "+(p.min||0)+"</div></div><input id='mn-"+p.id+"' class='q' type='number' min='0' value='"+(p.min||0)+"' title='Stock minimum'><button data-act='mnSave' data-id='"+p.id+"'>Enregistrer</button></div>"});
+    if(!MINR.length)h+="<div class='muted' style='margin-top:6px'>Aucune pièce trouvée.</div>";
+    if(MINQ.trim())h+="<div class='dl' style='margin-top:8px;align-items:center'><div class='lb'><b>Pas dans la liste ?</b> Créer « "+esc(MINQ.trim())+" » (stock 0)</div><input id='mn-new' class='q' type='number' min='1' value='1' title='Minimum'><button class='sec' data-act='mnNew'>Créer avec ce minimum</button></div>"}
+  return h+"</div>"}
+ACTS.mnCherche=function(){MINQ=v("mn-q");if(!MINQ.trim()){MINR=null;render();return}MINR=undefined;render();api("/stock?q="+encodeURIComponent(MINQ.trim())).then(function(d){MINR=d.produits.slice(0,8);render()}).catch(function(e){MINR=null;alert(e.message);render()})};
+ACTS.mnSave=function(b){api("/stock/maj",{id:+b.dataset.id,min:v("mn-"+b.dataset.id)||0}).then(function(){CMDMSG="Minimum enregistré.";RE=null;CMD=null;ACTS.mnCherche()}).catch(function(e){alert(e.message)})};
+ACTS.mnNew=function(){api("/stock/minimum-nouvelle",{nom:MINQ,code:/^[0-9A-Za-z._\\/-]{4,}$/.test(MINQ.trim())?MINQ.trim():"",min:v("mn-new")}).then(function(d){CMDMSG=d.message;RE=null;CMD=null;MINR=null;MINQ="";render()}).catch(function(e){alert(e.message)})};
 function vCmd(){
   if(!CMD){app.innerHTML="<div class='card'>Chargement…</div>";api("/achats").then(function(d){return api("/stock/reappro?magasin="+encodeURIComponent(MAG||"")).then(function(r){RE=r;return d}).catch(function(){RE=null;return d})}).then(function(d){return api("/achats/reparations-ouvertes").then(function(r){REPS=r;return d}).catch(function(){REPS=[];return d})}).then(function(d){CMD=d;render()}).catch(function(e){app.innerHTML="<div class='card'>"+esc(e.message)+"</div>"});return}
   if(CMDF===null){CMDF=undefined;api("/achats/feuille").then(function(d){CMDF=d.fournisseurs;render()}).catch(function(){CMDF=[];render()})}
   if(CAC===null){CAC=undefined;api("/achats/a-classer").then(function(d){CAC=d.lignes;render()}).catch(function(){CAC=[];render()})}
   if(CCL===null){CCL=undefined;api("/commandes-clients").then(function(d){CCL=d.commandes;render()}).catch(function(){CCL=[];render()})}
   var h="<div class='pmsg'>"+esc(CMDMSG)+"</div>"+acHtml()+cclHtml()+"<div class='card'><div class='step'>🛒 Remplir le panier fournisseur</div><div class='sub'>Clique sur « 🛒 Remplir le panier eWheel » sous le panier : un onglet eWheel s'ouvre avec les produits déjà dans le panier (connecte-toi d'abord à eWheel). Tu vérifies puis tu valides toi-même.<br>Option : <a class='btn' href='/favori' target='_blank'>installer le favori « Remplir panier »</a> (ancienne méthode, pas nécessaire).</div></div><div class='actions'><button class='sec' data-act='cmdFeuille' data-id=''>🖨 Imprimer toutes les commandes (A4)</button></div>";
+  h+=minHtml();
   if(RE&&RE.produits.length){
     h+="<div class='card'><div class='step'>À recommander : stock minimum atteint ("+RE.produits.length+")</div><div class='muted'>Suggestion pour "+esc(RE.magasin)+". Choisis le fournisseur et ajoute au panier.</div>";
     RE.produits.forEach(function(p){
