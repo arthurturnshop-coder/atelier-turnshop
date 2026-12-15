@@ -8,6 +8,7 @@ import { entreeStock, alertesSoeurs, produitParCode, eanValide } from "./stock";
 import { AppError, clean, signature, magDe } from "../util";
 
 await sql`ALTER TABLE commande_lignes ADD COLUMN IF NOT EXISTS suivi TEXT`;
+await sql`ALTER TABLE commande_lignes ADD COLUMN IF NOT EXISTS lien TEXT`;
 await sql`ALTER TABLE commande_lignes ADD COLUMN IF NOT EXISTS boite TEXT`;
 await sql`ALTER TABLE devis_lignes ADD COLUMN IF NOT EXISTS remise_client BOOLEAN NOT NULL DEFAULT false`;
 await sql`ALTER TABLE commande_lignes ADD COLUMN IF NOT EXISTS remise_le TIMESTAMPTZ`;
@@ -202,6 +203,16 @@ app.post("/api/achats/depuis-devis", async (c) => {
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${d.reparation_id}, 'note', ${`Pièce à commander chez ${f.nom} : ${d.quantite} × ${d.libelle}${signature(c)}`})`;
   const avertissements = await alertesSoeurs({ ref: d.barcode || d.sku, fournisseurId: f.id, magasin: magasinDe(c) });
   return c.json({ message: [`Ajouté au panier ${f.nom}${raison ? ` (${raison})` : ""}.`, ...avertissements].join(" "), avertissements });
+});
+
+// Lien (page produit) pour commander la pièce d'une commande client.
+app.post("/api/achats/ligne/lien", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  let lien = clean(b.lien, 600);
+  if (lien && !/^https?:\/\//i.test(lien)) lien = "https://" + lien;
+  if (lien && !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(lien)) throw new AppError(400, "Ce lien n'a pas l'air valide.");
+  await sql`UPDATE commande_lignes SET lien = ${lien || null} WHERE id = ${Number(b.id)}`;
+  return c.json({ message: lien ? "Lien enregistré." : "Lien retiré." });
 });
 
 app.post("/api/achats/ligne/maj", async (c) => {
@@ -452,10 +463,10 @@ app.post("/api/achats/a-classer/supprimer", async (c) => {
 });
 
 app.get("/api/commandes-clients", async (c) => {
-  const rows = (await sql`SELECT l.id, l.libelle, l.quantite, l.statut, l.commandee_le, l.recue_le, l.remise_le, l.boite, l.reparation_id, COALESCE(dl.remise_client, false) AS pour_client, f.nom AS fournisseur, cl.prenom, cl.nom
+  const rows = (await sql`SELECT l.id, l.libelle, l.quantite, l.statut, l.lien, l.commandee_le, l.recue_le, l.remise_le, l.boite, l.reparation_id, COALESCE(dl.remise_client, false) AS pour_client, f.nom AS fournisseur, cl.prenom, cl.nom
     FROM commande_lignes l LEFT JOIN devis_lignes dl ON dl.id = l.devis_ligne_id JOIN reparations r ON r.id = l.reparation_id JOIN clients cl ON cl.id = r.client_id LEFT JOIN fournisseurs f ON f.id = l.fournisseur_id
     WHERE r.supprime_le IS NULL AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) AND (l.remise_le IS NULL OR l.remise_le > now() - interval '30 days') ORDER BY (l.remise_le IS NOT NULL), l.id DESC LIMIT 200`) as any[];
-  return c.json({ commandes: rows.map((l) => ({ id: l.id, libelle: l.libelle, quantite: l.quantite, statut: l.remise_le ? "remise" : l.statut, fournisseur: l.fournisseur ?? "", commandeeLe: l.commandee_le, recueLe: l.recue_le, remiseLe: l.remise_le, boite: l.boite ?? "", pourClient: l.pour_client === true, repairId: l.reparation_id, numero: pcnP(l.reparation_id), client: `${l.prenom} ${l.nom}`.trim() })) });
+  return c.json({ commandes: rows.map((l) => ({ id: l.id, lien: l.lien ?? "", libelle: l.libelle, quantite: l.quantite, statut: l.remise_le ? "remise" : l.statut, fournisseur: l.fournisseur ?? "", commandeeLe: l.commandee_le, recueLe: l.recue_le, remiseLe: l.remise_le, boite: l.boite ?? "", pourClient: l.pour_client === true, repairId: l.reparation_id, numero: pcnP(l.reparation_id), client: `${l.prenom} ${l.nom}`.trim() })) });
 });
 
 app.post("/api/devis-lignes/remise-client", async (c) => {

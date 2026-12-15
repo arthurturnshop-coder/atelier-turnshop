@@ -53,7 +53,7 @@ function cclHtml(){
   if(!CCL)return h+"<div class='muted'>Chargement…</div></div>";
   if(!enc.length)h+="<div class='muted'>Aucune commande client en cours. Depuis la caisse : « 📦 Commander pour le client ».</div>";
   var cclRow=function(l){var st=CCST[l.statut]||[l.statut,""];if(l.statut==="recue"&&!l.pourClient)st=["Arrivée : pour la réparation","ok"];
-    return"<div class='hrow' style='padding:6px 0;border-bottom:1px solid #eee'><b>"+esc(l.libelle)+"</b> × "+l.quantite+" <span class='tag "+st[1]+"'>"+st[0]+"</span><div class='muted'>"+esc(l.client)+" · "+esc(l.numero)+(l.fournisseur?" · "+esc(l.fournisseur):"")+(l.commandeeLe&&l.statut==="commandee"?" · commandée le "+esc(dateLongue(l.commandeeLe)):"")+(l.recueLe&&l.statut==="recue"?" · arrivée le "+esc(dateLongue(l.recueLe)):"")+(l.boite?" · 📦 case "+esc(l.boite):"")+(l.remiseLe?" · remise le "+esc(dateLongue(l.remiseLe)):"")+"</div></div>"};
+    return"<div class='hrow' style='padding:6px 0;border-bottom:1px solid #eee'><b>"+esc(l.libelle)+"</b> × "+l.quantite+" <span class='tag "+st[1]+"'>"+st[0]+"</span><div class='muted'>"+esc(l.client)+" · "+esc(l.numero)+(l.fournisseur?" · "+esc(l.fournisseur):"")+(l.commandeeLe&&l.statut==="commandee"?" · commandée le "+esc(dateLongue(l.commandeeLe)):"")+(l.recueLe&&l.statut==="recue"?" · arrivée le "+esc(dateLongue(l.recueLe)):"")+(l.boite?" · 📦 case "+esc(l.boite):"")+(l.remiseLe?" · remise le "+esc(dateLongue(l.remiseLe)):"")+"</div>"+(l.statut!=="remise"?"<div style='margin-top:4px'>"+(l.lien?"<a href='"+esc(l.lien)+"' target='_blank' rel='noopener'><button type='button'>🔗 Commander ↗</button></a> <button class='sec' data-act='cclLien' data-id='"+l.id+"' title='Modifier ou retirer le lien'>✏️ Lien</button>":"<button class='sec' data-act='cclLien' data-id='"+l.id+"'>🔗 Ajouter un lien pour commander</button>")+"</div>":"")+"</div>"};
   [["panier","🛒 À commander (panier fournisseur)"],["commandee","📦 Commandées, en attente"],["recue","✅ Arrivées"]].forEach(function(g){
     var L=enc.filter(function(l){return l.statut===g[0]});if(!L.length)return;
     h+="<details style='margin:6px 0'"+(ACCO["ccl-"+g[0]]?" open":"")+" data-acc='ccl-"+g[0]+"'><summary style='cursor:pointer;font-weight:700;padding:6px 0'>"+g[1]+" ("+L.length+")</summary>"+L.map(cclRow).join("")+"</details>"});
@@ -362,4 +362,7 @@ ACTS.recXPlus=function(b){if(REC&&REC.extra[+b.dataset.i]){REC.extra[+b.dataset.
 ACTS.recXMoins=function(b){if(!REC||!REC.extra[+b.dataset.i])return;var x=REC.extra[+b.dataset.i];x.quantite-=1;if(x.quantite<=0)REC.extra.splice(+b.dataset.i,1);recRender()};
 document.addEventListener("keydown",function(e){var t=e.target;if(t&&t.id==="rc"&&e.key==="Enter"){var c=t.value.trim();t.value="";if(c)recepScan(c)}});
 ACTS.clientPrevenu=function(b){api("/reparations/client-prevenu",{repairId:+b.dataset.id}).then(function(){return recharger(+b.dataset.id)}).catch(function(e){alert(e.message)})};
+ACTS.cclLien=function(b){var l=(CCL||[]).filter(function(x){return x.id===+b.dataset.id})[0];if(!l)return;
+  var u=prompt("Lien pour commander « "+l.libelle+" » (colle l adresse de la page produit). Vide = retirer le lien :",l.lien||"");if(u===null)return;
+  api("/achats/ligne/lien",{id:l.id,lien:u.trim()}).then(function(){CCL=null;render()}).catch(function(e){alert(e.message)})};
 `;
