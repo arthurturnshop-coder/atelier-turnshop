@@ -1,7 +1,7 @@
 import { app } from "../app";
 import { sql } from "../db";
 import "./auth";
-import { AppError, clean, exigeAdmin, signature } from "../util";
+import { AppError, clean, exigeAdmin, magDe, signature } from "../util";
 
 // Garantie fournisseur : n° RMA, PDF de la demande, "demande faite" + relance hebdomadaire dans la to-do.
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_rma TEXT NOT NULL DEFAULT ''`;
@@ -36,6 +36,17 @@ async function rep(id: number) {
   return r;
 }
 const jour = (d: any) => (d ? new Date(d).toISOString() : null);
+
+// Prises en charge sous garantie encore ouvertes (pour l'onglet Retours SAV).
+app.get("/api/garantie-reparations", async (c) => {
+  const mag = magDe(c);
+  const rows = (await sql`SELECT r.id, r.statut, r.panne, r.en_magasin, r.garantie_rma, r.garantie_collecte, r.garantie_demande_le, to_char(r.garantie_relance_le, 'YYYY-MM-DD') AS relance, trim(c.prenom || ' ' || c.nom) AS client, t.marque, t.modele
+    FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id
+    WHERE r.supprime_le IS NULL AND r.sous_garantie = true AND r.garantie_close = false AND r.statut <> 'récupéré'
+      AND (${mag}::text IS NULL OR r.magasin = ${mag} OR COALESCE(r.magasin, '') = '')
+    ORDER BY (r.garantie_demande_le IS NOT NULL), r.id DESC`) as any[];
+  return c.json({ reparations: rows.map((r) => ({ id: r.id, statut: r.statut, panne: r.panne ?? "", enMagasin: r.en_magasin !== false, client: r.client, trott: `${r.marque ?? ""} ${r.modele ?? ""}`.trim(), rma: r.garantie_rma ?? "", collecte: r.garantie_collecte === true, demandeLe: jour(r.garantie_demande_le), relanceLe: r.relance ?? null })) });
+});
 
 app.get("/api/garantie/:id", async (c) => {
   const id = Number(c.req.param("id"));
