@@ -47,8 +47,8 @@ app.post("/api/chat/envoyer", async (c) => {
 // Messages non lus : total + par conversation (pastille dans l'en-tête).
 app.get("/api/chat/non-lus", async (c) => {
   const me = moi(c);
-  const eq = (await sql`SELECT count(*)::int AS n FROM chat_messages m WHERE m.a IS NULL AND m.de <> ${me} AND m.id > COALESCE((SELECT dernier_id FROM chat_lus WHERE prenom = ${me} AND conv = 'equipe'), 0)`) as any[];
-  const dm = (await sql`SELECT m.de AS conv, count(*)::int AS n FROM chat_messages m WHERE m.a = ${me} AND m.id > COALESCE((SELECT dernier_id FROM chat_lus WHERE prenom = ${me} AND conv = m.de), 0) GROUP BY m.de`) as any[];
+  const eq = (await sql`SELECT count(*)::int AS n FROM chat_messages m WHERE m.a IS NULL AND m.de <> ${me} AND m.de IN (SELECT prenom FROM utilisateurs WHERE actif = true) AND m.id > COALESCE((SELECT dernier_id FROM chat_lus WHERE prenom = ${me} AND conv = 'equipe'), 0)`) as any[];
+  const dm = (await sql`SELECT m.de AS conv, count(*)::int AS n FROM chat_messages m WHERE m.a = ${me} AND m.de IN (SELECT prenom FROM utilisateurs WHERE actif = true) AND m.id > COALESCE((SELECT dernier_id FROM chat_lus WHERE prenom = ${me} AND conv = m.de), 0) GROUP BY m.de`) as any[];
   const par: Record<string, number> = { equipe: eq[0]?.n ?? 0 };
   for (const r of dm) par[r.conv] = r.n;
   return c.json({ total: Object.values(par).reduce((s, n) => s + n, 0), par });
