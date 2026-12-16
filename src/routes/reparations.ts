@@ -362,8 +362,16 @@ app.post("/api/reparations/maj", async (c) => {
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${note + signature(c)})`;
     touche = true;
   }
+  if (b.libererCases === true) {
+    const lib = (await sql`UPDATE commande_lignes SET remise_le = now() WHERE reparation_id = ${id} AND remise_le IS NULL AND boite IS NOT NULL AND boite <> '' AND NOT EXISTS (SELECT 1 FROM devis_lignes dl WHERE dl.id = commande_lignes.devis_ligne_id AND dl.remise_client) RETURNING boite`) as any[];
+    const noms = [...new Set(lib.map((x) => x.boite))].join(", ");
+    if (noms) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${`Casier libéré (${noms}) : pièces utilisées dans la réparation${signature(c)}`})`;
+    touche = true;
+  }
   if (!touche) throw new AppError(400, "Rien à enregistrer.");
-  return c.json({ message: "Réparation mise à jour." });
+  let cases: string[] = [];
+  if (changed && statut === "prêt") cases = ((await sql`SELECT DISTINCT boite FROM commande_lignes WHERE reparation_id = ${id} AND remise_le IS NULL AND boite IS NOT NULL AND boite <> '' AND NOT EXISTS (SELECT 1 FROM devis_lignes dl WHERE dl.id = commande_lignes.devis_ligne_id AND dl.remise_client)`) as any[]).map((x) => x.boite);
+  return c.json({ message: "Réparation mise à jour.", cases });
 });
 
 // Lignes de devis : ajouter / modifier / supprimer.
