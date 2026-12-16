@@ -129,6 +129,35 @@ app.post("/api/depots/maj", async (c) => {
   return c.json({ message: "Enregistré." });
 });
 
+// Une prise en charge déjà faite (trottinette terminée) devient un dépôt-vente, SANS créer de nouvelle révision :
+// vendue, la remise en état (total du devis) + 50 € + 10 % sont déduits du reversement ; non vendue, on facture la prestation + 50 € de préparation.
+app.post("/api/depots/depuis-reparation", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const rid = Number(b.repairId);
+  const prix = cents(b.prix);
+  if (prix <= 0) throw new AppError(400, "Indique le prix de vente souhaité.");
+  const [r] = (await sql`SELECT r.id, r.client_id, r.trottinette_id, r.magasin, t.marque, t.modele FROM reparations r LEFT JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.id = ${rid} AND r.supprime_le IS NULL`) as any[];
+  if (!r) throw new AppError(404, "Prise en charge introuvable.");
+  const [deja] = (await sql`SELECT id FROM depots_vente WHERE reparation_id = ${rid} AND statut IN ('revision','en_vente','vendu')`) as any[];
+  if (deja) throw new AppError(400, `Cette prise en charge est déjà en dépôt-vente (DV-${deja.id}).`);
+  const [d] = (await sql`INSERT INTO depots_vente (client_id, trottinette_id, reparation_id, marque, modele, prix_cents, statut, cree_par, magasin) VALUES (${r.client_id}, ${r.trottinette_id}, ${rid}, ${r.marque ?? ""}, ${r.modele ?? ""}, ${prix}, 'en_vente', ${c.get("user")?.prenom ?? ""}, ${r.magasin ?? magasinDe(c)}) RETURNING id`) as any[];
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${rid}, 'note', ${`Mise en dépôt-vente DV-${d.id} au prix de ${(prix / 100).toFixed(2)} €. Vendue : la remise en état est déduite du reversement. Non vendue : on facture la prestation + 50 € de préparation${signature(c)}`})`;
+  return c.json({ message: `Dépôt-vente DV-${d.id} créé à partir de ${pcn(rid)}.`, id: d.id });
+});
+
+// Dépôt non vendu : on ajoute la préparation (commission fixe) au devis de la prise en charge, qui se facture normalement.
+app.post("/api/depots/non-vendu", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [d] = (await sql`SELECT * FROM depots_vente WHERE id = ${Number(b.id)}`) as any[];
+  if (!d || !["revision", "en_vente"].includes(d.statut)) throw new AppError(400, "Ce dépôt n'est plus en vente.");
+  if (!d.reparation_id) throw new AppError(400, "Pas de prise en charge liée.");
+  const [deja] = (await sql`SELECT id FROM devis_lignes WHERE reparation_id = ${d.reparation_id} AND libelle LIKE ${"Préparation dépôt-vente DV-" + d.id + "%"}`) as any[];
+  if (!deja) await sql`INSERT INTO devis_lignes (reparation_id, type, libelle, quantite, prix_unitaire_cents) VALUES (${d.reparation_id}, 'main_oeuvre', ${"Préparation dépôt-vente DV-" + d.id}, 1, ${d.commission_fixe_cents})`;
+  await sql`UPDATE depots_vente SET statut = 'retire' WHERE id = ${d.id}`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${d.reparation_id}, 'note', ${`Dépôt-vente DV-${d.id} non vendu : préparation ${(d.commission_fixe_cents / 100).toFixed(2)} € ajoutée au devis, à facturer avec la prestation${signature(c)}`})`;
+  return c.json({ message: "Préparation ajoutée à la prise en charge : à facturer avec la prestation.", repairId: d.reparation_id });
+});
+
 // Marque un dépôt comme vendu (appelé par la caisse quand une ligne « DV#id » est encaissée).
 export async function depotVendu(depotId: number, venteId: number, prixCents: number) {
   await sql`UPDATE depots_vente SET statut = 'vendu', vente_id = ${venteId}, prix_vendu_cents = ${prixCents}, vendu_le = now() WHERE id = ${depotId} AND statut IN ('revision','en_vente')`;

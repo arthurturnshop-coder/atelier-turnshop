@@ -23,6 +23,7 @@ function depCarte(d){
   if(d.statut==="revision")h+="<button data-act='depStatut' data-id='"+d.id+"' data-s='en_vente'>✅ Révision faite : mettre en vente</button>";
   if(d.statut==="en_vente"){h+="<button data-act='depVendre' data-id='"+d.id+"'>🛒 Vendre en caisse</button><button class='sec' data-act='depStatut' data-id='"+d.id+"' data-s='retire'>Retirer de la vente</button>"}
   if(d.statut==="revision")h+="<button class='sec' data-act='depVendre' data-id='"+d.id+"'>🛒 Vendre en caisse</button>";
+  if(d.repairId&&(d.statut==="revision"||d.statut==="en_vente"))h+="<button class='sec' data-act='depNonVendu' data-id='"+d.id+"' title='Facturer la prestation + la préparation au déposant'>💶 Pas vendue : facturer prestation + préparation</button>";
   if(d.shopifyUrl)h+="<a class='sec' style='display:inline-block;padding:12px 16px' target='_blank' href='"+esc(d.shopifyUrl)+"'>🛍 Fiche Shopify</a>";
   else if(d.statut!=="vendu")h+="<button class='sec' data-act='depShopify' data-id='"+d.id+"'>🛍 Créer la fiche Shopify</button>";
   if(vendu)h+="<span class='muted'>Reverser par :</span><div class='seg' style='flex:0 1 auto'><button data-act='depReverse' data-id='"+d.id+"' data-m='virement'>🏦 Virement</button><button data-act='depReverse' data-id='"+d.id+"' data-m='especes'>💶 Espèces</button><button data-act='depReverse' data-id='"+d.id+"' data-m='cheque'>Chèque</button></div>";
@@ -68,4 +69,9 @@ ACTS.depVendre=function(b){var d=DEP.list.filter(function(x){return x.id===+b.da
   if(PAN.length&&!confirm("Le panier de la caisse n'est pas vide : il sera remplacé."))return;
   cReset();PAN.push({libelle:"Trottinette dépôt-vente DV#"+d.id+" : "+d.marque+" "+d.modele,quantite:1,prix:String(d.prixCents/100).replace(".",",")});
   CUR=null;FICHE=null;CPOP=false;TAB="accueil";render()};
+ACTS.depNonVendu=async function(b){var d=DEP.list.filter(function(x){return x.id===+b.dataset.id})[0];if(!d)return;
+  if(!confirm("Dépôt non vendu : on ajoute "+depEur(d.fixeCents)+" de préparation à la prise en charge "+d.numero+" pour la facturer avec la prestation. Continuer ?"))return;
+  try{var r=await api("/depots/non-vendu",{id:d.id});DEP.list=null;ouvrirFiche(r.repairId)}catch(e){alert(e.message)}};
+ACTS.depDepuisPC=async function(b){var px=prompt("Prix de vente souhaité (€) ?","");if(px===null||!px.trim())return;
+  try{var r=await api("/depots/depuis-reparation",{repairId:+b.dataset.id,prix:px});DEP.msg=r.message;DEP.list=null;FICHE=null;TAB="enc";ATSUB="depot";render()}catch(e){alert(e.message)}};
 `;
