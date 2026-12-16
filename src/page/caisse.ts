@@ -1,6 +1,18 @@
 export const CAISSE = `// ---------- Caisse (colonne de droite du Dashboard) ----------
 var CMODE="paiement";
 function modeBar(){return"<div class='modebar'><button class='"+(CMODE==="acompte"?"on":"")+"' data-act='cMode' data-m='acompte'>1 · Acompte</button><button class='"+(CMODE==="paiement"?"on":"")+"' data-act='cMode' data-m='paiement'>2 · Paiement (facture)</button></div>"}
+var CUPSNO={};
+function cUpsMatch(){
+  upsLoad();if(!UPS||!PAN.length)return[];
+  var noms=PAN.map(function(l){return(l.libelle||"").toLowerCase()});
+  return UPS.filter(function(u){
+    if(!u.actif||CUPSNO[u.id]||noms.indexOf((u.nom||"").toLowerCase())>=0)return false;
+    if(u.sourceType==="prestation"){var sn=(u.sourceNom||"").toLowerCase();return !!sn&&PAN.some(function(l){return(l.libelle||"").toLowerCase()===sn})}
+    var k=(u.motcle||"").toLowerCase();
+    return !!k&&PAN.some(function(l){return((l.libelle||"")+" "+(l.sku||"")).toLowerCase().indexOf(k)>=0})})}
+function cUpsHtml(){
+  var m=cUpsMatch();if(!m.length)return"";
+  return"<div class='card' style='background:#e8f5ec;border:1px solid #1f8f4e;margin:10px 0'><div class='step'>💡 À proposer au client</div>"+m.map(function(u){return"<div class='avrow'><div><b>"+esc(u.nom)+"</b> · "+eur(u.prixCents)+(u.message?"<div class='muted'>"+esc(u.message)+"</div>":"")+"</div><div class='actions'><button data-act='cUpsAdd' data-id='"+u.id+"'>+ Ajouter</button><button class='sec' data-act='cUpsNon' data-id='"+u.id+"'>Non merci</button></div></div>"}).join("")+"</div>"}
 var PAN=[],CCLI=null,CFID=null,CUSE=false,CPAY={carte:"",especes:"",virement:"",bon_achat:""},CREP=null,CMSG="",CAFF=[],CRAFF=[];
 function affIco(a){return a==="Casque"?"🪖":a==="Clés"?"🔑":a==="Chargeur"?"🔌":"🎒"}
 function affItems(a,autre){return(a||[]).map(function(x){return x==="Autre"&&autre?affIco(x)+" "+autre:affIco(x)+" "+x})}
@@ -200,6 +212,7 @@ function caisseHtml(){
   h+="<div class='card'><div class='step'>Panier</div>";
   if(!PAN.length)h+="<div class='muted'>Panier vide. Ajoute un article ci-dessous.</div>";
   else h+="<table class='panier' style='width:100%;border-collapse:collapse'><tr><th style='text-align:left'>Article</th><th>Qté</th><th>Prix €</th><th></th></tr>"+PAN.map(function(l,i){return"<tr><td>"+esc(l.libelle)+" <span class='tag warn pmtag' style='"+((l.prix0!==undefined&&l.prix0!==l.prix)?"":"display:none")+"'>Prix manuel</span>"+((l.barcode||l.sku)?"<div class='muted' style='font-size:12px'>"+(l.barcode?"EAN "+esc(l.barcode):"")+(l.barcode&&l.sku?" · ":"")+(l.sku?"sku "+esc(l.sku):"")+"</div>":"")+(l.emplacement?"<div style='font-size:13px'><b>📍 "+esc(l.emplacement)+"</b></div>":"")+(l.trott?"":"<input data-remln='"+i+"' value='"+esc(l.rem||"")+"' placeholder='% ou € de remise' style='display:block;margin-top:4px;width:150px;font-size:13px'>")+serieHtml(l,i)+(CREP?"":"<label class='muted' style='font-size:13px;display:block'><input type='checkbox' style='width:auto;margin:0 6px 0 0' data-cmdln='"+i+"'"+(l.cmd?" checked":"")+"> 🛒 À commander (pas en stock)</label>")+"</td><td><input type='number' min='1' value='"+l.quantite+"' data-act='cQte' data-i='"+i+"'></td><td><input value='"+esc(l.prix)+"' data-act='cPrix' data-i='"+i+"'></td><td><button class='link' data-act='cDel' data-i='"+i+"'>Retirer</button></td></tr>"}).join("")+"</table>";
+  h+=cUpsHtml();
   var nonT=PAN.map(function(l,i){return{l:l,i:i}}).filter(function(x){return !x.l.trott});
   if(PAN.length&&nonT.length){
     if(CVEH)h+="<div class='dl' style='margin-top:6px'><select id='cveh-l'>"+nonT.map(function(x){return"<option value='"+x.i+"'>"+esc(x.l.libelle)+"</option>"}).join("")+"</select><button data-act='cVehOk'>Enregistrer le véhicule</button><button class='link' data-act='cVehNon'>Annuler</button></div>";
