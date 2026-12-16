@@ -183,7 +183,7 @@ function vCmd(){
     var ouv=!!FOPEN[f.id]||(REC&&REC.fid===f.id)||(ECMD&&ECMD.fid===f.id);
     h+="<div class='card' style='background:"+tc[0]+";border-left:5px solid "+tc[1]+"'><button class='sec' style='width:100%;text-align:left;margin:0;font-size:18px' data-act='fToggle' data-id='"+f.id+"'>"+(ouv?"▾ ":"▸ ")+"<b>"+esc(f.nom)+"</b> <span class='muted'>· panier "+f.panier.length+" · commandé "+f.commandees.length+"</span></button>"+(ouv?"<div style='margin-top:8px'>"+b+"</div>":"")+"</div>"});
   app.innerHTML=h}
-function cmdRun(p,msg){return p.then(function(d){HISTC=null;CCL=null;CMDF=null;CMDMSG=(d&&d.message)||msg||"";CMD=null;render()}).catch(function(e){CMDMSG=e.message;render()})}
+function cmdRun(p,msg){return p.then(function(d){HISTC=null;CCL=null;CMDF=null;CMDMSG=(d&&d.message)||msg||"";if(CMDMSG)toastOk(CMDMSG);CMD=null;render()}).catch(function(e){CMDMSG=e.message;toastKo(e.message);render()})}
 ACTS.cmdAide=function(){var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:9600;display:flex;align-items:center;justify-content:center;padding:16px";
   o.innerHTML="<div class='card' style='max-width:620px;max-height:90vh;overflow:auto;padding:24px 28px'><div style='font-size:22px;font-weight:800;margin-bottom:8px'>🛒 Envoyer un panier à un fournisseur</div>"
   +"<div class='step'>1. Créer le fournisseur</div><div class='muted'>Dans Paramètres, section Fournisseurs, « Nouveau fournisseur » : son nom + son email de commande. Chaque fournisseur a son propre panier.</div>"
