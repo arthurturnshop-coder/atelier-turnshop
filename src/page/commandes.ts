@@ -206,7 +206,30 @@ ACTS.cmdRatt=function(b){var s=document.getElementById("rt-"+b.dataset.id);if(!s
 ACTS.cmdDetach=function(b){cmdRun(api("/achats/ligne/rattacher",{id:+b.dataset.id,repairId:null}))};
 ACTS.cmdSuivi=function(b){var i=document.getElementById("sv-"+b.dataset.id);api("/achats/ligne/suivi",{id:+b.dataset.id,suivi:i?i.value:""}).then(function(){btnFlash(b,"✓");CMD=null;render()}).catch(function(e){alert(e.message)})};
 function demandeCases(lignes){var bo={};for(var i=0;i<lignes.length;i++){var l=lignes[i];if(!l.reparationId||l.pourClient)continue;var c=prompt("Dans quelle case est rangée la pièce « "+l.libelle+" » ? (ex : C3)","");if(c===null)return null;c=c.trim();if(!c){alert("La case de rangement est obligatoire.");return null}bo[l.id]=c}return bo}
-ACTS.cmdRecevoir=function(b){var id=+b.dataset.id,f=(CMD&&CMD.fournisseurs||[]).reduce(function(a,x){return a.concat(x.panier,x.commandees)},[]).filter(function(l){return l.id===id})[0];var bo=f?demandeCases([f]):{};if(bo===null)return;cmdRun(api("/achats/recevoir",{id:id,boites:bo}))};
+function recPop(l,fin){
+  var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:9600;display:flex;align-items:center;justify-content:center;padding:16px";
+  var atelier=!!l.reparationId;
+  function draw(B){
+    var h="<div class='card' style='max-width:560px;max-height:90vh;overflow:auto;padding:16px 20px'><b>Où ranger « "+esc(l.libelle)+" » ?</b>";
+    if(atelier){
+      h+="<div class='muted' style='margin:6px 0'>Choisis un casier libre (🔓 = libérer un casier occupé).</div><div style='display:flex;flex-wrap:wrap;gap:6px'>"+(B||[]).map(function(x){
+        var pris=x.repairId&&x.repairId!==l.reparationId;
+        return pris?"<span style='display:inline-flex;gap:2px'><button class='sec' disabled style='opacity:.55;padding:4px 8px'>"+esc(x.nom)+"<br><span style='font-size:10px'>"+esc((x.client||"").slice(0,14))+"</span></button><button class='sec' data-k='lib' data-b='"+esc(x.nom)+"' data-c='"+esc(x.client||"")+"' style='padding:4px 6px' title='Libérer ce casier'>🔓</button></span>":"<button data-k='case' data-b='"+esc(x.nom)+"' style='padding:4px 10px'>"+esc(x.nom)+"</button>"}).join("")+"</div>"}
+    else h+="<div class='muted' style='margin:6px 0'>Pièce pour le stock : emplacement (facultatif).</div><input id='rp-emp' placeholder='Emplacement (ex : étagère B2)'><div class='actions'><button data-k='stock'>📦 Ranger en stock</button></div>";
+    h+="<div class='actions' style='margin-top:10px'><button class='sec' data-k='non'>Annuler</button></div></div>";
+    o.innerHTML=h}
+  draw([]);document.body.appendChild(o);
+  var charge=function(){api("/boites").then(function(d){draw(d.boites)}).catch(function(){})};
+  if(atelier)charge();
+  o.onclick=function(e){var t=e.target;while(t&&t!==o&&!(t.dataset&&t.dataset.k))t=t.parentNode;if(!t||t===o)return;var k=t.dataset.k;
+    if(k==="non"){o.remove();return}
+    if(k==="lib"){if(!confirm("Libérer le casier "+t.dataset.b+(t.dataset.c?" (pièces de "+t.dataset.c+")":"")+" ?"))return;api("/boites/liberer",{nom:t.dataset.b}).then(charge).catch(function(er){alert(er.message)});return}
+    if(k==="case"){var bo={};bo[l.id]=t.dataset.b;o.remove();fin({boites:bo});return}
+    if(k==="stock"){var em={};em[l.id]=(document.getElementById("rp-emp")||{}).value||"";o.remove();fin({emplacements:em})}}}
+ACTS.cmdRecevoir=function(b){var id=+b.dataset.id,f=(CMD&&CMD.fournisseurs||[]).reduce(function(a,x){return a.concat(x.panier,x.commandees)},[]).filter(function(l){return l.id===id})[0];
+  var go=function(extra){var body={id:id};for(var k in extra)body[k]=extra[k];cmdRun(api("/achats/recevoir",body))};
+  if(f&&(!f.reparationId||!f.pourClient)){recPop(f,go);return}
+  var bo=f?demandeCases([f]):{};if(bo===null)return;go({boites:bo})};
 ACTS.cmdRecevoirTout=function(b){var f=trouveF(+b.dataset.id);if(!f)return;var bo=demandeCases(f.commandees);if(bo===null)return;cmdRun(api("/achats/recevoir",{ids:f.commandees.map(function(l){return l.id}),boites:bo}))};
 ACTS.cmdCopy=function(b){var f=trouveF(+b.dataset.id);if(!f)return;var t=texteCommande(f);
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){CMDMSG="Commande copiée.";render()},function(){alert(t)});else alert(t)};

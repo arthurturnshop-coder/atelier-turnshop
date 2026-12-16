@@ -428,13 +428,13 @@ app.post("/api/achats/recevoir", async (c) => {
     if (await caseOccupee(nv, l.reparation_id, c)) throw new AppError(400, `La case ${nv} est déjà utilisée par un autre client.`);
     boites[l.id] = nv;
   }
-  const rows = (await sql`UPDATE commande_lignes SET statut = 'recue', recue_le = now() WHERE id = ANY(${ids}) AND statut IN ('commandee', 'panier') RETURNING reparation_id, variant_id, sku, barcode, libelle, quantite, devis_ligne_id, prix_vente_cents`) as any[];
+  const rows = (await sql`UPDATE commande_lignes SET statut = 'recue', recue_le = now() WHERE id = ANY(${ids}) AND statut IN ('commandee', 'panier') RETURNING id, reparation_id, variant_id, sku, barcode, libelle, quantite, devis_ligne_id, prix_vente_cents`) as any[];
   // Produit hors catalogue (saisie libre, AliExpress…) commandé pour le stock : il entre dans le stock maison à la réception.
   // Si la ligne porte un code-barres déjà connu d'une fiche (code principal ou supplémentaire), c'est cette fiche qui est créditée,
   // sans la renommer avec le libellé du fournisseur.
   for (const l of rows) if (!l.reparation_id && !l.variant_id) {
     const fiche = l.barcode ? await produitParCode(l.barcode, magasinDe(c)) : undefined;
-    await entreeStock({ code: fiche ? l.barcode : (l.barcode && eanValide(l.barcode) ? l.barcode : l.sku), nom: fiche ? "" : l.libelle, qte: l.quantite, prix: l.prix_vente_cents != null ? l.prix_vente_cents / 100 : undefined }, "Réception commande", magasinDe(c));
+    await entreeStock({ code: fiche ? l.barcode : (l.barcode && eanValide(l.barcode) ? l.barcode : l.sku), nom: fiche ? "" : l.libelle, qte: l.quantite, prix: l.prix_vente_cents != null ? l.prix_vente_cents / 100 : undefined, emplacement: clean(b.emplacements?.[l.id], 40) }, "Réception commande", magasinDe(c));
   }
   for (const l of atelier) await sql`UPDATE commande_lignes SET boite = ${boites[l.id]} WHERE id = ${l.id}`;
   const reps = [...new Set(atelier.map((r) => r.reparation_id).filter((x) => x))] as number[];

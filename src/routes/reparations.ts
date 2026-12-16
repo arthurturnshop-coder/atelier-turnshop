@@ -547,6 +547,18 @@ app.get("/api/boites", async (c) => {
   return c.json({ boites: noms.map((nom) => { const r = rows.find((x) => x.boite === nom); return { nom, repairId: r?.id ?? null, clientId: r?.cid ?? null, client: r ? `${r.prenom} ${r.nom}`.trim() : "" }; }) });
 });
 
+// Libérer un casier : les pièces qui y sont rangées sont considérées comme sorties, et la trottinette n'y est plus notée.
+app.post("/api/boites/liberer", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const nom = clean(b.nom, 10).toUpperCase();
+  if (!nom) throw new AppError(400, "Casier manquant.");
+  const l1 = (await sql`UPDATE commande_lignes SET remise_le = now() WHERE boite = ${nom} AND remise_le IS NULL RETURNING reparation_id`) as any[];
+  const l2 = (await sql`UPDATE reparations SET boite = NULL WHERE boite = ${nom} AND statut <> 'récupéré' RETURNING id`) as any[];
+  const ids = [...new Set([...l1.map((x) => x.reparation_id), ...l2.map((x) => x.id)].filter((x) => x))];
+  for (const rid of ids) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${rid}, 'note', ${`Casier ${nom} libéré à la main${signature(c)}`})`;
+  return c.json({ message: `Casier ${nom} libéré.` });
+});
+
 // Pièce rangée à la main dans un casier (sans commande fournisseur) : toujours rattachée à une prise en charge, donc à un client.
 app.post("/api/casiers/piece", async (c) => {
   const b = await c.req.json().catch(() => ({}));
