@@ -6,11 +6,11 @@ header{background:#111;color:#fff;padding:12px 16px;font-weight:700;font-size:19
 header button{width:auto;min-height:0;margin:0;padding:6px 12px;font-size:14px;background:#fff;color:#111}
 header #who{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px;font-weight:400}
 nav{position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;gap:6px;background:#fff;border-bottom:1px solid #ddd;padding:8px}
-nav button{flex:1 1 120px;margin:0;background:#fff;color:#111;border:1px solid #111;border-radius:10px;font-size:16px;font-weight:600;padding:14px 8px;cursor:pointer}
+nav button{flex:1 1 120px;margin:0;background:#fff;color:#111;border:1px solid #111;border-radius:10px;font-size:15px;font-weight:600;padding:10px 8px;cursor:pointer}
 nav button.on{background:#111;color:#fff}
 main{padding:12px;max-width:1400px;margin:0 auto}
-input,select,textarea,button{font-size:17px;padding:12px;width:100%;margin:4px 0;border-radius:8px;border:1px solid #ccc}
-button{background:#111;color:#fff;border:0;cursor:pointer;min-height:48px}
+input,select,textarea,button{font-size:15px;padding:8px 10px;width:100%;margin:3px 0;border-radius:8px;border:1px solid #ccc}
+button{background:#111;color:#fff;border:0;cursor:pointer;min-height:36px}
 button.sec{background:#fff;color:#111;border:1px solid #111}
 button.danger{background:#fff;color:#b00020;border:1px solid #b00020}
 button.link{background:none;color:#111;border:0;text-decoration:underline;min-height:0;width:auto;padding:6px 0}
@@ -54,7 +54,7 @@ button.link{background:none;color:#111;border:0;text-decoration:underline;min-he
 .rep{border-top:1px solid #eee;margin-top:10px;padding-top:10px}
 .rep .st{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .actions{display:flex;gap:8px;margin-top:6px}
-.actions button{flex:1 1 0;margin:0}
+.actions button{flex:0 1 auto;width:auto;margin:0;padding:7px 14px}
 .newbtn{max-width:560px;margin:8px auto}
 .mags{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mags button{font-size:22px;min-height:90px}
@@ -78,7 +78,7 @@ button.link{background:none;color:#111;border:0;text-decoration:underline;min-he
 .rp-btns{flex:0 0 auto;display:flex;gap:4px}
 .rp-btns button{min-height:24px!important;padding:2px 8px!important;font-size:12px!important;margin:0!important}
 .sub{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
-.sub button{flex:1 1 90px;margin:0;min-height:48px}
+.sub button{flex:1 1 90px;margin:0;min-height:38px}
 .vues{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
 .vues button{flex:1 1 120px;margin:0;background:#fff;color:#111;border:1px solid var(--vert);font-size:15px;min-height:46px}
 .vues button.on{background:var(--vert);color:#fff;border-color:var(--vert)}

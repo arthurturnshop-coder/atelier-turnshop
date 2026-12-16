@@ -76,7 +76,20 @@ function viewSave(){
   var js=JSON.stringify({x:xs,t:TAB,a:ATSUB,v:VUE,f:(FICHE&&FICHE.id)||0,c:(CUR&&CUR.id)||0,k:{p:PAN,c:CCLI,u:CUSE,r:CREP,y:CPAY,o:CAVOFF}});
   try{sessionStorage.setItem("atelierView",js)}catch(e){}
   try{localStorage.setItem("atelierViewL",js)}catch(e){}
-  try{history.replaceState(null,"","#"+TAB+(TAB==="enc"?"/"+ATSUB:""))}catch(e){}}
+  try{var hs0=histState(),sg=histSig(hs0),url="#"+TAB+(TAB==="enc"?"/"+ATSUB:"");
+    if(HSIG&&sg!==HSIG)history.pushState(hs0,"",url);else history.replaceState(hs0,"",url);HSIG=sg}catch(e){}}
+// Bouton « retour » du navigateur : revient à l'écran d'avant (onglet, sous-onglet, fiche) au lieu de quitter l'app.
+var HSIG="";
+function histState(){var sv=0;try{if(typeof SVF!=="undefined"&&SVF)sv=SVF.id}catch(e){}return{t:TAB,a:ATSUB,f:(FICHE&&FICHE.id)||0,c:(CUR&&CUR.id)||0,sv:sv}}
+function histSig(h){return[h.t,h.a,h.f,h.c,h.sv].join("|")}
+window.addEventListener("popstate",function(e){
+  var st=e.state;if(!st||!st.t||(!TOK&&!PW))return;
+  HSIG=histSig(st);TAB=st.t;if(st.a)ATSUB=st.a;
+  if(st.sv){SVF={id:st.sv,d:null,msg:""};FICHE=null;render();if(typeof svLoad==="function")svLoad(st.sv);return}
+  try{SVF=null}catch(e2){}
+  if(st.c&&(!CUR||CUR.id!==st.c)){api("/customer?id="+st.c).then(function(c){CUR=c}).catch(function(){}).then(function(){if(st.f)ouvrirFiche(st.f);else{FICHE=null;render()}});return}
+  if(!st.c&&CUR&&TAB==="accueil")CUR=null;
+  if(st.f)ouvrirFiche(st.f);else{FICHE=null;render()}});
 function viewRestore(){
   if(!TOK&&!PW)return;
   var s=null;try{s=JSON.parse(sessionStorage.getItem("atelierView")||"null")}catch(e){}
