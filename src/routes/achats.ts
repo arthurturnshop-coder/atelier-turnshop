@@ -330,6 +330,29 @@ app.post("/api/achats/ligne/supprimer", async (c) => {
   return c.json({ ok: true });
 });
 
+// Raccourci : marquer UNE seule ligne du panier comme commandée (ex : commandée juste pour un client, hors panier groupé).
+app.post("/api/achats/ligne/commandee", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [l] = (await sql`SELECT l.id, l.libelle, l.reparation_id, l.statut, l.fournisseur_id, f.nom AS fnom FROM commande_lignes l LEFT JOIN fournisseurs f ON f.id = l.fournisseur_id WHERE l.id = ${Number(b.id)}`) as any[];
+  if (!l) throw new AppError(404, "Pièce introuvable.");
+  if (l.statut !== "panier") throw new AppError(400, "Cette pièce n'est plus dans le panier.");
+  let cmdId: number | null = null;
+  if (l.fournisseur_id) {
+    const [cmd] = (await sql`INSERT INTO commandes (fournisseur_id, numero) VALUES (${l.fournisseur_id}, ${null}) RETURNING id`) as any[];
+    cmdId = cmd.id;
+  }
+  await sql`UPDATE commande_lignes SET statut = 'commandee', commandee_le = now(), commande_id = ${cmdId} WHERE id = ${l.id}`;
+  if (l.reparation_id) {
+    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${l.reparation_id}, 'note', ${`Pièce commandée${l.fnom ? ` chez ${l.fnom}` : ""} : ${l.libelle}${signature(c)}`})`;
+    const [reste] = (await sql`SELECT count(*)::int AS n FROM commande_lignes WHERE reparation_id = ${l.reparation_id} AND statut = 'panier'`) as any[];
+    if (reste.n === 0) {
+      const u = (await sql`UPDATE reparations SET statut = 'en commande', maj_le = now() WHERE id = ${l.reparation_id} AND statut = 'en attente de pièce' RETURNING id`) as any[];
+      if (u.length) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${l.reparation_id}, 'statut', ${`Statut : en attente de pièce → en commande${signature(c)}`})`;
+    }
+  }
+  return c.json({ message: "Pièce marquée commandée." });
+});
+
 // Marquer le panier d'un fournisseur comme commandé.
 app.post("/api/achats/commander", async (c) => {
   const b = await c.req.json().catch(() => ({}));

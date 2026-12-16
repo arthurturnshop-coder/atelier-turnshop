@@ -39,9 +39,11 @@ ACTS.cmdLien=function(b){var u=prompt("Lien pour commander « "+b.dataset.n+" »
   api("/achats/ligne/lien",{id:+b.dataset.id,lien:u.trim()}).then(function(){CMD=null;CCL=null;render()}).catch(function(e){alert(e.message)})};
 function modBtns(l){if(l.statut==="recue"||l.statut==="remise")return"";
   var st="style='padding:1px 7px;font-size:11px;margin-left:6px;line-height:1.4'",a=" data-id='"+l.id+"' data-n='"+esc(l.libelle)+"' data-s='"+esc(l.sku||"")+"' data-c='"+(l.statut==="commandee"?"1":"")+"'";
-  return"<button class='sec' "+st+" data-act='cmdModif'"+a+" title='Changer le nom ou la référence de la pièce'>✏️ Modifier</button><button class='sec' "+st+" data-act='cmdAnnule'"+a+" title='Annuler cette pièce'>🚫 Annuler</button>"}
+  return(l.statut==="panier"?"<button "+st+" data-act='cmdFait' data-id='"+l.id+"' data-n='"+esc(l.libelle)+"' title='Je l ai déjà commandée'>✅ Commandé</button>":"")+"<button class='sec' "+st+" data-act='cmdModif'"+a+" title='Changer le nom ou la référence de la pièce'>✏️ Modifier</button><button class='sec' "+st+" data-act='cmdAnnule'"+a+" title='Annuler cette pièce'>🚫 Annuler</button>"}
 ACTS.cmdModif=function(b){var n=prompt("Nom de la pièce :",b.dataset.n);if(n===null)return;var r=prompt("Référence (SKU) de la pièce — vide = aucune :",b.dataset.s||"");if(r===null)return;
   api("/achats/ligne/modifier",{id:+b.dataset.id,libelle:n.trim(),sku:r.trim()}).then(function(){CMD=null;CCL=null;render()}).catch(function(e){alert(e.message)})};
+ACTS.cmdFait=function(b){if(!confirm("Marquer « "+b.dataset.n+" » comme commandée ?"))return;
+  api("/achats/ligne/commandee",{id:+b.dataset.id}).then(function(){CMD=null;CCL=null;render()}).catch(function(e){alert(e.message)})};
 ACTS.cmdAnnule=function(b){if(!confirm("Annuler la pièce « "+b.dataset.n+" » ?"+(b.dataset.c?" Elle est déjà commandée : pense à l annuler aussi chez le fournisseur.":"")))return;
   api("/achats/ligne/annuler",{id:+b.dataset.id}).then(function(){CMD=null;CCL=null;render()}).catch(function(e){alert(e.message)})};
 function ligneCmd(l,mode){
