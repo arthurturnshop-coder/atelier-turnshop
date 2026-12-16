@@ -299,6 +299,31 @@ app.post("/api/achats/ligne/rattacher", async (c) => {
   }
   return c.json({ message: rid ? "Rattaché à la prise en charge." : "Détaché." });
 });
+// Changer le nom / la référence d'une pièce déjà dans un panier ou commandée (ex : le client a changé d'avis, mauvaise pièce).
+app.post("/api/achats/ligne/modifier", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const libelle = clean(b.libelle, 200);
+  if (!libelle) throw new AppError(400, "Le nom de la pièce est obligatoire.");
+  const sku = clean(b.sku, 80) || null;
+  const [l] = (await sql`SELECT id, libelle, sku, reparation_id, statut FROM commande_lignes WHERE id = ${Number(b.id)}`) as any[];
+  if (!l) throw new AppError(404, "Ligne introuvable.");
+  if (!["panier", "commandee"].includes(l.statut)) throw new AppError(400, "Cette pièce est déjà reçue : elle ne se modifie plus.");
+  const refChange = (l.sku ?? null) !== sku;
+  if (refChange) await sql`UPDATE commande_lignes SET libelle = ${libelle}, sku = ${sku}, barcode = NULL, variant_id = NULL WHERE id = ${l.id}`;
+  else await sql`UPDATE commande_lignes SET libelle = ${libelle} WHERE id = ${l.id}`;
+  if (l.reparation_id) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${l.reparation_id}, 'note', ${`Pièce modifiée : « ${l.libelle} » → « ${libelle} »${sku ? " (réf. " + sku + ")" : ""}${signature(c)}`})`;
+  return c.json({ message: "Pièce modifiée." });
+});
+// Annuler une pièce (panier ou déjà commandée) : la ligne disparaît des listes, une note reste sur la prise en charge.
+app.post("/api/achats/ligne/annuler", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [l] = (await sql`SELECT id, libelle, reparation_id, statut FROM commande_lignes WHERE id = ${Number(b.id)}`) as any[];
+  if (!l) throw new AppError(404, "Ligne introuvable.");
+  if (!["panier", "commandee"].includes(l.statut)) throw new AppError(400, "Cette pièce est déjà reçue : elle ne s'annule plus ici.");
+  await sql`DELETE FROM commande_lignes WHERE id = ${l.id}`;
+  if (l.reparation_id) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${l.reparation_id}, 'note', ${`Pièce annulée : « ${l.libelle} »${l.statut === "commandee" ? " (elle était déjà commandée : penser à annuler chez le fournisseur)" : ""}${signature(c)}`})`;
+  return c.json({ message: l.statut === "commandee" ? "Pièce annulée. Pense à annuler aussi chez le fournisseur." : "Pièce annulée." });
+});
 app.post("/api/achats/ligne/supprimer", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   await sql`DELETE FROM commande_lignes WHERE id = ${Number(b.id)} AND statut = 'panier'`;
