@@ -202,7 +202,7 @@ app.post("/api/clients", async (c) => {
   b.telephone = normTel(clean(b.telephone, 40));
   await verifieDoublon(clean(b.email, 120), clean(b.telephone, 40), 0);
   const [row] = await sql`INSERT INTO clients (prenom, nom, telephone, email) VALUES (${clean(b.prenom, 80)}, ${nom}, ${clean(b.telephone, 40)}, ${clean(b.email, 120)}) RETURNING id`;
-  return c.json({ id: row.id, message: SYNC ? "Client créé." : "Client créé (synchro Shopify éteinte)." });
+  return c.json({ id: row.id, message: SYNC ? "Client créé." : "Client créé." });
 });
 
 app.post("/api/clients/modifier", async (c) => {
