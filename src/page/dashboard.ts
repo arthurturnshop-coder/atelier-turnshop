@@ -33,7 +33,7 @@ function blocTaches(){
   l.forEach(function(t){
     var late=!t.fait&&t.echeance&&t.echeance<auj;
     h+="<div class='tache"+(t.fait?" fait":"")+((t.priorite||t.epingle)&&!t.fait?" top":"")+"'>"
-      +"<button class='chk' data-act='tFait' data-id='"+t.id+"' data-v='"+(t.fait?"0":"1")+"'>"+(t.fait?"✓":"")+"</button>"
+      +"<button class='chk' data-act='tFait' data-id='"+t.id+"'"+(t.reparationId&&t.creePar==="Relance garantie"?" data-gar='"+t.reparationId+"'":"")+" data-v='"+(t.fait?"0":"1")+"'>"+(t.fait?"✓":"")+"</button>"
       +"<div class='tx'>"+(t.priorite&&!t.fait?"<span class='tag warn'>PRIORITÉ</span> ":"")+(t.epingle&&!t.fait?"<span class='tag'>Épinglée</span> ":"")+esc(t.texte)
       +(t.echeance?" <span class='tag"+(late?" warn":"")+"'>"+jourCourt(t.echeance)+"</span>":"")
       +"<div class='muted'>"+(t.fait&&t.faitPar?"Fait par "+esc(t.faitPar):(t.creePar?"Par "+esc(t.creePar):""))+"</div>"+(t.reparationId&&!t.fait&&(t.client||t.trott)?"<div><b>"+esc(t.client||"")+"</b>"+(t.trott?" · 🛴 "+esc(t.trott):"")+"</div>":"")
@@ -50,6 +50,11 @@ function blocTaches(){
     (TRECP||[]).forEach(function(r){h+="<div class='avrow'><div><b>"+esc(r.texte)+"</b>"+(r.actif?"":" <span class='tag'>désactivée</span>")+"<div class='muted'>"+esc(r.libelle)+" · prochaine fois : "+jourCourt(r.prochaine)+"</div></div><div class='actions'><button class='danger' data-act='rcpSuppr' data-id='"+r.id+"'>Supprimer</button></div></div>"});
     h+="<div class='dl' style='margin-top:6px'><input id='rp-txt' class='lb' placeholder='Ex : relevé de compte dans le logiciel' value='"+esc(PRF.txt)+"'><select id='rp-f'>"+rcOptions().map(function(o){return"<option value='"+o[0]+"'"+(o[0]===PRF.f?" selected":"")+">"+esc(o[1])+"</option>"}).join("")+"</select><button data-act='rcpAdd'>Ajouter</button></div>"}
   return h+"</div>"}
+function garPop(rid,tid){
+  var o=document.getElementById("garpop");if(o)o.remove();
+  o=document.createElement("div");o.id="garpop";o.className="cpop";
+  o.innerHTML="<div class='cpbox'><button class='cpx' data-act='garPopX' title='Fermer'>✕</button><b>Relance garantie fournisseur</b><div class='muted' style='margin:6px 0'>Qu'est-ce qui s'est passé ?</div><div class='actions'><button data-act='garPopGo' data-e='relance' data-id='"+rid+"'>📞 Relancé</button><button data-act='garPopGo' data-e='rembourse' data-id='"+rid+"'>💶 Remboursé</button><button class='sec' data-act='garPopGo' data-e='close' data-id='"+rid+"'>✅ Réponse reçue</button></div></div>";
+  document.body.appendChild(o)}
 var PCR=null,PCRB=false,PCRO=null,PCRPOP=false;
 function pPopRender(){
   var o=document.getElementById("ppop");
@@ -152,3 +157,4 @@ document.addEventListener("input",function(e){
     b2.innerHTML=d.length?d.slice(0,30).map(function(c,i){var n=0;(c.trottinettes||[]).forEach(function(tr){n+=tr.reparations.filter(function(r){return r.statut!=="récupéré"}).length});
       return"<div class='qrow'><button class='sec qline' data-act='cliCaisse' data-i='"+i+"' title='Mettre ce client dans la caisse'><b>"+esc(c.name||"Sans nom")+"</b> <span class='muted'>"+esc(c.phone||"")+(c.email?" · "+esc(c.email):"")+"</span>"+(n?" <span class='tag'>"+n+" en cours</span>":"")+"</button><button class='sec qprof' data-act='open' data-i='"+i+"' title='Ouvrir la fiche client'>Fiche</button></div>"}).join(""):"<div class='muted' style='padding:4px 8px'>Aucun client trouvé.</div>"}).catch(function(){})},250)});
 `;
+

@@ -100,9 +100,9 @@ function rsgHtml(){
       +"<div class='muted'>"+(dem?"Demande faite le "+esc(dateLongue(r.demandeLe))+(r.rma?" · RMA "+esc(r.rma):"")+(r.relanceLe?" · prochaine relance le "+esc(r.relanceLe.slice(8,10)+"/"+r.relanceLe.slice(5,7)):""):"<b>À traiter : demande au fournisseur à faire</b>")+"</div>"
       +"<div class='actions' style='margin-top:4px'><button class='sec' data-act='rsVoirPc' data-id='"+r.id+"'>🔧 Voir la prise en charge</button>"
       +(dem?"<button data-act='rsgAct' data-id='"+r.id+"' data-e='close'>✅ Réponse reçue : clôturer</button>":"<button data-act='rsgAct' data-id='"+r.id+"' data-e='faite'>✅ Demande faite au fournisseur</button>")
-      +(r.collecte?"":"<button class='sec' data-act='rsgAct' data-id='"+r.id+"' data-e='collecte'>🚚 Fournisseur doit la récupérer</button>")+"</div></div>"});
+      +(r.collecte?"":"<button class='sec' data-act='rsgAct' data-id='"+r.id+"' data-e='collecte'>🚚 Fournisseur doit la récupérer</button>")+"<button class='sec' data-act='rsgAct' data-id='"+r.id+"' data-e='archive'>🗄 Archiver</button></div></div>"});
   return h+"</div>"}
-ACTS.rsgAct=function(b){api("/garantie/demande",{repairId:+b.dataset.id,etat:b.dataset.e}).then(function(){RSG=null;rsgLoad();render()}).catch(function(e){alert(e.message)})};
+ACTS.rsgAct=function(b){var m="";if(b.dataset.e==="archive"){m=prompt("Motif de l archivage ?");if(!m||!m.trim())return}api("/garantie/demande",{repairId:+b.dataset.id,etat:b.dataset.e,motif:m}).then(function(){RSG=null;rsgLoad();render()}).catch(function(e){alert(e.message)})};
 function vRsite(){
   if(!RS.d){rsLoad();app.innerHTML="<div class='caisse'><div class='card'>Chargement…</div></div>";return}
   var L=(RS.d.retours||[]).filter(function(r){return RS.filtre==='tous'||(RS.filtre==='fournisseur'?r.type==='fournisseur':r.type!=='fournisseur')}),ouv=L.filter(function(r){return !rsFerme(r)}),fer=L.filter(rsFerme);
@@ -161,4 +161,6 @@ ACTS.rsEditSave=async function(b){var id=+b.dataset.id;try{var fo=((RS.d.retours
 ACTS.rsPjDel=function(b){if(!confirm("Retirer cette pièce jointe ?"))return;api("/retours-site/pj/supprimer",{id:+b.dataset.id}).then(function(){RS.d=null;render()}).catch(function(e){alert(e.message)})};
 ACTS.rsDemande=async function(b){try{var d=await api("/retours-site/demande-faite",{id:Number(b.dataset.id),annuler:b.dataset.a==="1"});RS.msg=d.message;RS.d=null;render()}catch(e){alert(e.message)}};
 ACTS.rsVoirPc=function(b){ouvrirFiche(Number(b.dataset.id))};
+ACTS.garPopX=function(){var o=document.getElementById("garpop");if(o)o.remove()};
+ACTS.garPopGo=function(b){var o=document.getElementById("garpop");if(o)o.remove();api("/garantie/demande",{repairId:+b.dataset.id,etat:b.dataset.e}).then(function(){tacheRecharge();RSG=null}).catch(function(e){alert(e.message)})};
 `;

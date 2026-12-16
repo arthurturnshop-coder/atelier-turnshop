@@ -7,6 +7,7 @@ import { AppError, clean, exigeAdmin, magDe, signature } from "../util";
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_rma TEXT NOT NULL DEFAULT ''`;
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_demande_le TIMESTAMPTZ`;
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_relance_le DATE`;
+await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_motif TEXT NOT NULL DEFAULT ''`;
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_close BOOLEAN NOT NULL DEFAULT false`;
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_collecte BOOLEAN NOT NULL DEFAULT false`;
 await sql`CREATE TABLE IF NOT EXISTS reparation_pdfs (
@@ -87,6 +88,20 @@ app.post("/api/garantie/demande", async (c) => {
   } else if (etat === "collecte_ok") {
     await sql`UPDATE reparations SET garantie_collecte = false, maj_le = now() WHERE id = ${id}`;
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${"Garantie : trottinette récupérée par le fournisseur (ou collecte annulée)" + signature(c)})`;
+  } else if (etat === "relance") {
+    await sql`UPDATE reparations SET garantie_relance_le = ((now() AT TIME ZONE 'Europe/Paris')::date + ${jours}::int), maj_le = now() WHERE id = ${id}`;
+    await sql`UPDATE taches SET fait = true, fait_le = now() WHERE reparation_id = ${id} AND cree_par = 'Relance garantie' AND fait = false`;
+    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${`Garantie : fournisseur relancé (prochaine relance dans ${jours} jours)` + signature(c)})`;
+  } else if (etat === "rembourse") {
+    await sql`UPDATE reparations SET garantie_close = true, garantie_motif = 'Remboursé par le fournisseur', maj_le = now() WHERE id = ${id}`;
+    await sql`UPDATE taches SET fait = true, fait_le = now() WHERE reparation_id = ${id} AND cree_par = 'Relance garantie' AND fait = false`;
+    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${"Garantie : remboursé par le fournisseur, dossier clos" + signature(c)})`;
+  } else if (etat === "archive") {
+    const motif = clean(String(b.motif ?? ""), 300);
+    if (!motif) throw new AppError(400, "Indique un motif pour archiver.");
+    await sql`UPDATE reparations SET garantie_close = true, garantie_motif = ${motif}, maj_le = now() WHERE id = ${id}`;
+    await sql`UPDATE taches SET fait = true, fait_le = now() WHERE reparation_id = ${id} AND cree_par = 'Relance garantie' AND fait = false`;
+    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${`Garantie archivée. Motif : ${motif}` + signature(c)})`;
   } else if (etat === "close") {
     await sql`UPDATE reparations SET garantie_close = true, maj_le = now() WHERE id = ${id}`;
     await sql`UPDATE taches SET fait = true, fait_le = now() WHERE reparation_id = ${id} AND cree_par = 'Relance garantie' AND fait = false`;
