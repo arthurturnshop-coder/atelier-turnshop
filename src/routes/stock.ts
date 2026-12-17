@@ -223,8 +223,28 @@ app.post("/api/stock/maj", async (c) => {
   }
   // Un prix modifié vaut pour toutes les boutiques : même code produit chez Amiens et Rouen.
   if (b.prix !== undefined && String(b.prix).trim() !== "" && cents(b.prix) !== null && p.code && !String(p.code).startsWith("tmp")) await sql`UPDATE stock_produits SET prix_cents = ${cents(b.prix)}, maj_le = now() WHERE code = ${p.code} AND id <> ${id}`;
-  return c.json({ message: "Enregistré." });
+  // Même prix partout : le site Shopify suit aussi, et le tag « Prix manuel » empêche la synchro Ewheel de le réécraser.
+  let site = "";
+  const nouveau = b.prix !== undefined && String(b.prix).trim() !== "" ? cents(b.prix) : null;
+  if (nouveau !== null && nouveau !== undefined && nouveau !== p.prix_cents && p.code && !String(p.code).startsWith("tmp")) {
+    try {
+      const v = (await varianteShopify(p.code)) ?? (await varianteParSku(p.code));
+      if (v) {
+        const prixTxt = (nouveau / 100).toFixed(2);
+        const pid = Number(v.price) !== Number(prixTxt) ? await prixShopify(v.id, prixTxt, v.compareAtPrice) : ((await shopifyRead(`query($id: ID!) { productVariant(id: $id) { product { id } } }`, { id: v.id }))?.productVariant?.product?.id as string);
+        if (pid) await shopifyMutate(`mutation($id:ID!,$tags:[String!]!){tagsAdd(id:$id,tags:$tags){userErrors{message}}}`, { id: pid, tags: ["Prix manuel"] });
+        site = " Prix du site mis à jour aussi (protégé contre la synchro Ewheel).";
+      }
+    } catch (e) { site = " Le prix du site n'a pas pu être changé : " + String((e as any)?.message ?? e).slice(0, 80); }
+  }
+  return c.json({ message: "Enregistré." + site });
 });
+
+async function varianteParSku(code: string) {
+  const t = code.replace(/["\\]/g, "");
+  const d = await shopifyRead(`query($q: String!) { productVariants(first: 1, query: $q) { nodes { id price compareAtPrice } } }`, { q: `sku:${t}` });
+  return d?.productVariants?.nodes?.[0] as { id: string; price: string; compareAtPrice: string | null } | undefined;
+}
 
 // Sortie de stock avec motif (casse, perte, utilisation atelier, retour fournisseur...).
 app.post("/api/stock/sortie", async (c) => {
