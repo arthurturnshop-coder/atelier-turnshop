@@ -187,7 +187,7 @@ app.get("/api/ventes/recherche", async (c) => {
 
 // Trottinettes : un numéro de série par unité est obligatoire à la vente (garantie, retrouvable sur le Z et la fiche client).
 const TYPE_TROTT = /^(trottinettes?( électriques?)?( enfant)?|draisienne électrique( enfant)?)$/i;
-async function variantesTrott(ids: string[]): Promise<Set<string>> {
+export async function variantesTrott(ids: string[]): Promise<Set<string>> {
   const res = new Set<string>();
   const liste = [...new Set(ids.filter(Boolean))];
   if (!liste.length) return res;

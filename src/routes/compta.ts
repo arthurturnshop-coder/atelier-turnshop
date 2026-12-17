@@ -3,6 +3,7 @@ import { sql } from "../db";
 // Doit passer après la protection /api/* (voir auth.ts).
 import "./auth";
 import { AppError, clean, exigeAdmin, magDe } from "../util";
+import { variantesTrott } from "./caisse";
 
 // ---- Plan de comptes (modifiable par les admins) : à valider avec le comptable ----
 await sql`CREATE TABLE IF NOT EXISTS comptes_compta (code TEXT PRIMARY KEY, libelle TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'produit', actif BOOLEAN NOT NULL DEFAULT true)`;
@@ -13,6 +14,7 @@ await sql`ALTER TABLE devis_lignes ADD COLUMN IF NOT EXISTS compte TEXT`;
 
 const COMPTES: [string, string, string][] = [
   ["707", "Ventes de marchandises (pièces vendues)", "produit"],
+  ["707100", "Ventes de trottinettes électriques", "produit"],
   ["706", "Prestations de services (main d'œuvre)", "produit"],
   ["708", "Produits des activités annexes (port facturé)", "produit"],
   ["709", "Rabais, remises et ristournes accordés", "produit"],
@@ -29,7 +31,7 @@ const COMPTES: [string, string, string][] = [
   ["4198", "Bons d'achat et avoirs à honorer", "tiers"],
 ];
 const DEFAUTS: [string, string][] = [
-  ["piece", "707"], ["article", "707"], ["main_oeuvre", "706"], ["consommable", "606"], ["port", "708"], ["remise", "709"],
+  ["piece", "707"], ["article", "707"], ["trottinette", "707100"], ["main_oeuvre", "706"], ["consommable", "606"], ["port", "708"], ["remise", "709"],
   ["piece_achetee", "607"], ["tva_collectee", "44571"], ["tva_deductible", "44566"], ["acompte", "4191"],
   ["carte", "511"], ["especes", "530"], ["virement", "512"], ["en_ligne", "512"],
 ];
@@ -109,7 +111,7 @@ app.get("/api/compta/export", async (c) => {
       totalC += P;
       continue;
     }
-    const lignes = (await sql`SELECT libelle, quantite, prix_unitaire_cents, type, compte FROM vente_lignes WHERE vente_id = ${v.id} ORDER BY id`) as any[];
+    const lignes = (await sql`SELECT libelle, quantite, prix_unitaire_cents, type, compte, shopify_variant_id FROM vente_lignes WHERE vente_id = ${v.id} ORDER BY id`) as any[];
     const A = v.acompte_deduit_cents ?? 0;
     const brut = lignes.reduce((s, l) => s + l.quantite * l.prix_unitaire_cents, 0);
     const R = Math.max(0, brut - A - P); // remises (fidélité, offres) en TTC
@@ -117,6 +119,7 @@ app.get("/api/compta/export", async (c) => {
     if (A) { ecr(dt, piece, def.get("acompte") ?? "4191", "Acompte déduit", A, 0, an, cl); totalD += A; }
     if (Rh) { ecr(dt, piece, def.get("remise") ?? "709", "Remises accordées", Rh, 0, an, cl); totalD += Rh; }
     let H = 0, dette = 0;
+    const trott = await variantesTrott(lignes.map((l) => l.shopify_variant_id).filter(Boolean));
     for (const l of lignes) {
       const dv = /DV#(\d+)/.exec(String(l.libelle));
       if (dv) {
@@ -134,7 +137,7 @@ app.get("/api/compta/export", async (c) => {
       }
       const ht = Math.round((l.quantite * l.prix_unitaire_cents) / 1.2);
       H += ht;
-      ecr(dt, piece, l.compte || def.get(l.type ?? "article") || def.get("article") || "707", l.libelle, 0, ht, an, cl);
+      ecr(dt, piece, l.compte || (l.shopify_variant_id && trott.has(l.shopify_variant_id) ? def.get("trottinette") : undefined) || def.get(l.type ?? "article") || def.get("article") || "707", l.libelle, 0, ht, an, cl);
     }
     const tva = pays.reduce((s, p) => s + p.montant_cents, 0) + A + Rh - H - dette; // TVA = ce qui équilibre l'écriture
     if (tva) ecr(dt, piece, def.get("tva_collectee") ?? "44571", "TVA collectée 20 %", 0, tva, an, cl);
