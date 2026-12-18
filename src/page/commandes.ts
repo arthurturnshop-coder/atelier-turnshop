@@ -229,6 +229,7 @@ function recPop(l,fin){
 ACTS.cmdRecevoir=function(b){var id=+b.dataset.id,f=(CMD&&CMD.fournisseurs||[]).reduce(function(a,x){return a.concat(x.panier,x.commandees)},[]).filter(function(l){return l.id===id})[0];
   var go=function(extra){var body={id:id};for(var k in extra)body[k]=extra[k];cmdRun(api("/achats/recevoir",body))};
   if(f&&(!f.reparationId||!f.pourClient)){recPop(f,go);return}
+  if(f&&f.reparationId&&f.pourClient){cmdRun(api("/achats/recevoir",{id:id})).then(function(){if(!confirm("Pièce reçue. Encaisser le client maintenant (le devis devient la facture) ?"))return;ouvrirFiche(f.reparationId).then(function(){return ACTS.facturer({dataset:{id:String(f.reparationId),m:"paiement"}})}).catch(function(e){alert(e.message)})});return}
   var bo=f?demandeCases([f]):{};if(bo===null)return;go({boites:bo})};
 ACTS.cmdRecevoirTout=function(b){var f=trouveF(+b.dataset.id);if(!f)return;var bo=demandeCases(f.commandees);if(bo===null)return;cmdRun(api("/achats/recevoir",{ids:f.commandees.map(function(l){return l.id}),boites:bo}))};
 ACTS.cmdCopy=function(b){var f=trouveF(+b.dataset.id);if(!f)return;var t=texteCommande(f);
