@@ -12,7 +12,7 @@ function recupPop(id){var o=document.createElement("div");o.style.cssText="posit
   o.innerHTML="<div class='card' style='padding:30px 40px;text-align:center;max-width:480px'><div style='font-size:56px'>🛴</div><div style='font-size:26px;font-weight:800;margin:10px 0'>Trottinette récupérée par le client ?</div><div class='muted'>"+pcn(id)+"</div>"+recupAff(id)+"<div class='actions' style='justify-content:center;margin-top:18px'><button id='rp-oui' style='font-size:20px;padding:14px 28px'>✅ Oui, récupérée</button><button class='sec' id='rp-non' style='font-size:20px;padding:14px 28px'>Non, pas encore</button></div></div>";
   document.body.appendChild(o);document.getElementById("rp-non").onclick=function(){o.remove()};
   document.getElementById("rp-oui").onclick=async function(){try{await api("/reparations/maj",{repairId:id,statut:"récupéré"});o.remove();bigOk("Trottinette récupérée","");if(FICHE)recharger(FICHE.id)}catch(e){alert(e.message)}}}
-function cReset(){CDROP=false;CAUSE=0;CACL=null;CLIV={adresse:"",cp:"",ville:""};CREP=null;CAFF=[];CRAFF=[];CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CCLI=null;CFID=null;CUSE=false;CAVOFF=[];CMSG=""}
+function cReset(){CDROP=false;CAUSE=0;CACL=null;CLIV={adresse:"",cp:"",ville:""};CREP=null;CAFF=[];CRAFF=[];CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CCLI=null;CFID=null;CUSE=false;CAVON=[];CMSG=""}
 var ACTS={
   offrePop:function(){OFP=true;OFD=null;offrePopRender();api("/marketing/offres").then(function(d){OFD=d;offrePopRender()}).catch(function(){OFD={avantages:[],offres:[]};offrePopRender()})},
   offreFerme:function(){OFP=false;offrePopRender()},
@@ -55,7 +55,7 @@ var ACTS={
   tab:function(b){PCR=null;SVF=null;var PREV_TAB=TAB;TAB=b.dataset.tab;if(TAB==="cmd")CMD=null;if(TAB==="check")CKL=null;if(TAB==="stock"){STK=null;STSUB="liste"}if(TAB==="param")PSEC="";if(TAB==="cli"){CLV.ventes=null;CLV.z=null;CLV.open=0}if(TAB==="stats"){STA.d=null}if(TAB==="retours"){RTR.d=null;RTR.msg="";RTR.ctx=PREV_TAB}FICHE=null;if(TAB==="accueil"){CUR=null;CONS=null;CHIF=null;EDITCONS=false;NEWCLI=false;RES=[];SEARCHED=false}render()},
   search:search,
   open:function(b){CUR=RES[+b.dataset.i];RES=[];SEARCHED=false;ADDT=false;RECEP=null;EDITCLI=false;FID=null;FICHE=null;TAB="accueil";render()},
-  cliCaisse:async function(b){var c=RES[+b.dataset.i];if(!c)return;try{var d=await api("/caisse/client?id="+c.id);CCLI=d.client;CFID=d.fidelite;CUSE=false;CMSG="";CAVOFF=[];CHOPEN=0;RES=[];SEARCHED=false;lirePay();await chargeHisto()}catch(e){alert(e.message)}},
+  cliCaisse:async function(b){var c=RES[+b.dataset.i];if(!c)return;try{var d=await api("/caisse/client?id="+c.id);CCLI=d.client;CFID=d.fidelite;CUSE=false;CMSG="";CAVON=[];CHOPEN=0;RES=[];SEARCHED=false;lirePay();await chargeHisto()}catch(e){alert(e.message)}},
   priseEnCharge:function(b){var c=RES[+b.dataset.i];CUR=c;RES=[];SEARCHED=false;TAB="accueil";ADDT=false;RECEP=null;EDITCLI=false;FID=null;FICHE=null;if(!c.trottinettes.length)ADDT=true;render()},
   back:function(){CUR=null;ADDT=false;RECEP=null;EDITCLI=false;FID=null;CONS=null;CHIF=null;render()},
   showNew:function(){CNEWFLOW=false;NEWPRE="";NEWCLI=true;render()},showNewPre:function(b){NEWPRE=b.dataset.q||"";NEWCLI=true;CUR=null;TAB="accueil";render()},cancelNew:function(){NEWCLI=false;CNEWFLOW=false;render()},
@@ -131,7 +131,7 @@ var ACTS={
       PAN=f.devis.lignes.map(function(l){var sr=String(l.series||"").split(",").map(function(x){return x.trim()}).filter(Boolean);return{libelle:l.libelle,quantite:l.quantite,prix:String(l.prixCents/100).replace(".",","),type:l.type,variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||"",trott:sr.length>0,series:sr}});
       if(f.garde&&f.garde.fraisCents>0)PAN.push({libelle:"Gardiennage ("+f.garde.joursFrais+" jours x "+(f.garde.prixCents/100)+" EUR)",quantite:f.garde.joursFrais,prix:String(f.garde.prixCents/100).replace(".",","),type:"article",variantId:"",sku:""});
       CACO=f.acompte?f.acompte.resteCents:0;
-      CCLI=d.client;CFID=d.fidelite;CUSE=false;CAVOFF=[];CREC=null;CHOPEN=0;CREP=f.id;CAFF=f.affaires||[];CRAFF=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";
+      CCLI=d.client;CFID=d.fidelite;CUSE=false;CAVON=[];CREC=null;CHOPEN=0;CREP=f.id;CAFF=f.affaires||[];CRAFF=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";
       CMODE=b.dataset.m||"paiement";CPOP=true;await chargeHisto()}catch(e){alert(e.message)}},
   voirFacture:async function(b){try{await rdvInfos();var v=await api("/caisse/vente-info?id="+(+b.dataset.id));var tmp=document.createElement("div");tmp.innerHTML=recuHtml(v);var rr=tmp.querySelector("[data-recu]")||tmp;rr.className="printme";impImprimer(rr.outerHTML,"","",true)}catch(e){alert(e.message)}},
   rembPop:async function(b){await ACTS.facturer(b);setTimeout(function(){var e=document.getElementById("rb-blk");if(e)e.scrollIntoView({block:"center"})},150)},
@@ -189,7 +189,7 @@ var ACTS={
   cScan:function(){return scanCode(v("cq"),"caisse")},
   cProfil:function(){if(!CCLI)return;api("/customer?id="+CCLI.id).then(function(c){CUR=c;TAB="accueil";FICHE=null;ADDT=false;RECEP=null;EDITCLI=false;FID=null;render()}).catch(function(e){alert(e.message)})},
   cProfilMod:function(){if(!CCLI)return;api("/customer?id="+CCLI.id).then(function(c){CUR=c;TAB="accueil";FICHE=null;ADDT=false;RECEP=null;EDITCLI=true;FID=null;render()}).catch(function(e){alert(e.message)})},
-  cClient0:function(){CAUSE=0;CACL=null;CREP=null;CAFF=[];CACO=0;CCLI=null;CFID=null;CUSE=false;CHIST=null;CHOPEN=0;CAVOFF=[];lirePay();render()},
+  cClient0:function(){CAUSE=0;CACL=null;CREP=null;CAFF=[];CACO=0;CCLI=null;CFID=null;CUSE=false;CHIST=null;CHOPEN=0;CAVON=[];lirePay();render()},
   cAcoUse:function(b){var id=+b.dataset.id;CAUSE=CAUSE===id?0:id;lirePay();render()},
   cUse:function(b){CUSE=b.dataset.v==="1";lirePay();var sy=window.scrollY;render();window.scrollTo(0,sy)},
   cAdd:function(){var l=v("cl");if(!l){alert("Donne un libellé.");return}PAN.push({libelle:l,quantite:Math.max(1,Number(v("cq2"))||1),prix:v("cp")||"0"});lirePay();render()},
@@ -206,8 +206,8 @@ var ACTS={
   cTout:function(b){var brut=panierTotal(),net=brut-avRemTotal(brut)-remiseCents();net-=acoDeduit(net);CPAY={carte:"",especes:"",virement:"",bon_achat:""};CPAY[b.dataset.m]=(net/100).toFixed(2).replace(".",",");var sy=window.scrollY;render();window.scrollTo(0,sy)},
   cJour:function(){lirePay();chargeHisto()},
   cVjOuvre:function(){VJ=[];VJOPEN=0;vjSync();rdvInfos().then(function(){return api("/caisse/historique?jour=1")}).then(function(d){VJ=d.ventes;vjSync()}).catch(function(e){VJ=null;toastKo(e.message);vjSync()})},
-  profCaisse:async function(){if(!CUR)return;try{var d=await api("/caisse/client?id="+CUR.id);cReset();CUR=null;FICHE=null;TAB="accueil";CCLI=d.client;CFID=d.fidelite;CUSE=false;CMSG="";CAVOFF=[];CHOPEN=0;lirePay();await chargeHisto()}catch(e){toastKo(e.message)}},
-  cVjClient:async function(b){var cid=+b.dataset.cid;VJ=null;VJOPEN=0;vjSync();try{var d=await api("/caisse/client?id="+cid);CUR=null;FICHE=null;TAB="accueil";CCLI=d.client;CFID=d.fidelite;CUSE=false;CMSG="";CAVOFF=[];CHOPEN=0;await chargeHisto()}catch(e){toastKo(e.message)}},
+  profCaisse:async function(){if(!CUR)return;try{var d=await api("/caisse/client?id="+CUR.id);cReset();CUR=null;FICHE=null;TAB="accueil";CCLI=d.client;CFID=d.fidelite;CUSE=false;CMSG="";CAVON=[];CHOPEN=0;lirePay();await chargeHisto()}catch(e){toastKo(e.message)}},
+  cVjClient:async function(b){var cid=+b.dataset.cid;VJ=null;VJOPEN=0;vjSync();try{var d=await api("/caisse/client?id="+cid);CUR=null;FICHE=null;TAB="accueil";CCLI=d.client;CFID=d.fidelite;CUSE=false;CMSG="";CAVON=[];CHOPEN=0;await chargeHisto()}catch(e){toastKo(e.message)}},
   cAvisMail:async function(b){btnFlash(b);try{var d=await api("/caisse/avis",{venteId:+b.dataset.id});toastOk(d.message)}catch(e){toastKo(e.message)}},
   svOpen:function(b){SAVF={mode:b.dataset.m,vid:+b.dataset.id};vjSync()},
   svNo:function(){SAVF=null;vjSync()},
@@ -245,7 +245,7 @@ var ACTS={
       if(!CCLI&&PAN.some(function(l){return(l.series||[]).some(Boolean)})){CMSG="Trottinette : choisis le client (sa garantie est liée à son compte).";render();return}}
     var pcmd="";if(CREP&&FICHE&&FICHE.id===CREP){var enc=((FICHE.devis&&FICHE.devis.lignes)||[]).filter(function(l){return l.type==="piece"&&(l.commande==="panier"||l.commande==="commandee")});if(enc.length){pcmd=await askPiece(enc.map(function(l){return l.libelle+(l.commande==="panier"?" (à commander)":" (commandée)")}));if(pcmd===null)return}}
     var mdpC=await demandeCode("Qui encaisse ?");if(mdpC===null)return;
-    try{var rp=CREP;var d=await api("/caisse/encaisser",{livraison:livBody(),lignes:PAN,paiements:pay,clientId:CCLI?CCLI.id:null,utiliserFidelite:CUSE,avantageIds:ids,repairId:CREP,acompteRepairId:(CREP?0:CAUSE),mdpCaissier:mdpC});CMDP="";CDROP=false;CAUSE=0;CACL=null;CRAFF=CREP?CAFF:[];CAFF=[];CREP=null;CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CUSE=false;CAVOFF=[];CREC=d.vente;CMSG="";CHOPEN=0;CCLI=null;CFID=null;if(pcmd==='recue'&&rp){try{await api("/achats/recevoir-reparation",{repairId:rp})}catch(e3){}}await chargeHisto();if(CPOP){CREC=null;CPOP=false;bigOk("Paiement validé",d.renduCents?"💶 Monnaie à rendre au client : "+eur(d.renduCents):"");if(FICHE)recharger(FICHE.id)}else if(d.renduCents)alert("💶 Monnaie à rendre au client : "+eur(d.renduCents));if(rp)recupPop(rp)}catch(e){CMSG=e.message;render()}},
+    try{var rp=CREP;var d=await api("/caisse/encaisser",{livraison:livBody(),lignes:PAN,paiements:pay,clientId:CCLI?CCLI.id:null,utiliserFidelite:CUSE,avantageIds:ids,repairId:CREP,acompteRepairId:(CREP?0:CAUSE),mdpCaissier:mdpC});CMDP="";CDROP=false;CAUSE=0;CACL=null;CRAFF=CREP?CAFF:[];CAFF=[];CREP=null;CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CUSE=false;CAVON=[];CREC=d.vente;CMSG="";CHOPEN=0;CCLI=null;CFID=null;if(pcmd==='recue'&&rp){try{await api("/achats/recevoir-reparation",{repairId:rp})}catch(e3){}}await chargeHisto();if(CPOP){CREC=null;CPOP=false;bigOk("Paiement validé",d.renduCents?"💶 Monnaie à rendre au client : "+eur(d.renduCents):"");if(FICHE)recharger(FICHE.id)}else if(d.renduCents)alert("💶 Monnaie à rendre au client : "+eur(d.renduCents));if(rp)recupPop(rp)}catch(e){CMSG=e.message;render()}},
   shopTest:async function(){SHOPRES="<div class='muted'>Test en cours…</div>";render();try{var d=await api("/shopify/diagnostic");SHOPRES=d.etapes.map(function(e){return"<div>"+(e.ok?"✅ ":"❌ ")+"<b>"+esc(e.nom)+"</b><div class='muted'>"+esc(e.detail)+"</div></div>"}).join("")}catch(e){SHOPRES=esc(e.message)}render()},
   prPop:function(){PRPOP={sel:{}};render()},
   prFerme:function(){PRPOP=null;render()},

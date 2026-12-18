@@ -73,7 +73,7 @@ var VIEWF=0,VIEWC=0;
 function viewSave(){
   if(!TOK&&!PW)return;
   var xs={};try{if(typeof STSUB!=="undefined")xs.st=STSUB;if(typeof COMPSUB!=="undefined")xs.cp=COMPSUB;if(typeof ETQTAB!=="undefined")xs.eq=ETQTAB;if(typeof PTAB!=="undefined")xs.pt=PTAB;if(typeof PSEC!=="undefined")xs.ps=PSEC;if(typeof TTAB!=="undefined")xs.tt=TTAB;if(typeof SVF!=="undefined"&&SVF)xs.sv=SVF.id}catch(e){}
-  var js=JSON.stringify({x:xs,t:TAB,a:ATSUB,v:VUE,f:(FICHE&&FICHE.id)||0,c:(CUR&&CUR.id)||0,k:{p:PAN,c:CCLI,u:CUSE,r:CREP,y:CPAY,o:CAVOFF}});
+  var js=JSON.stringify({x:xs,t:TAB,a:ATSUB,v:VUE,f:(FICHE&&FICHE.id)||0,c:(CUR&&CUR.id)||0,k:{p:PAN,c:CCLI,u:CUSE,r:CREP,y:CPAY,n:CAVON}});
   try{sessionStorage.setItem("atelierView",js)}catch(e){}
   try{localStorage.setItem("atelierViewL",js)}catch(e){}
   try{var hs0=histState(),sg=histSig(hs0),url="#"+TAB+(TAB==="enc"?"/"+ATSUB:"");
@@ -103,7 +103,7 @@ function viewRestore(){
   if(s.v)VUE=s.v;
   if(s.x){try{var x=s.x;if(x.st&&typeof STSUB!=="undefined")STSUB=x.st;if(x.cp&&typeof COMPSUB!=="undefined")COMPSUB=x.cp;if(x.eq&&typeof ETQTAB!=="undefined")ETQTAB=x.eq;if(x.pt&&typeof PTAB!=="undefined")PTAB=x.pt;if(typeof PSEC!=="undefined"&&x.ps!==undefined)PSEC=x.ps;if(x.tt&&typeof TTAB!=="undefined")TTAB=x.tt;if(x.sv)VIEWS=x.sv}catch(e){}}
   VIEWF=s.f||0;VIEWC=s.c||0;
-  if(s.k){try{if(Array.isArray(s.k.p))PAN=s.k.p;if(s.k.c){CCLI=s.k.c;CUSE=!!s.k.u;api("/caisse/client?id="+s.k.c.id).then(function(d){CFID=d.fidelite;render()}).catch(function(){})}if(s.k.y)CPAY=s.k.y;if(Array.isArray(s.k.o))CAVOFF=s.k.o}catch(e){}}}
+  if(s.k){try{if(Array.isArray(s.k.p))PAN=s.k.p;if(s.k.c){CCLI=s.k.c;CUSE=!!s.k.u;api("/caisse/client?id="+s.k.c.id).then(function(d){CFID=d.fidelite;render()}).catch(function(){})}if(s.k.y)CPAY=s.k.y;if(Array.isArray(s.k.n))CAVON=s.k.n}catch(e){}}}
 var VIEWS=0;
 function viewRestoreOpen(){
   if(VIEWS){var sv=VIEWS;VIEWS=0;SVF={id:sv,d:null,msg:""};FICHE=null;render();svLoad(sv);return}

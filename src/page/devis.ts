@@ -79,7 +79,7 @@ ACTS.dvFact=async function(){
   try{var s=await api("/devis-simples",dvPayload());DV.ed.id=s.id;var d=null;
     if(DV.ed.clientId)d=await api("/caisse/client?id="+DV.ed.clientId);
     PAN=DV.ed.lignes.map(function(l){var sr=String(l.series||"").split(",").map(function(x){return x.trim()}).filter(Boolean);return{libelle:l.libelle,quantite:l.quantite,prix:String(l.prixCents/100).replace(".",","),type:"article",variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||"",trott:sr.length>0,series:sr}});
-    CCLI=d?d.client:null;CFID=d?d.fidelite:null;CUSE=false;CAVOFF=[];CREC=null;CHOPEN=0;CREP=null;CACO=0;CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";
+    CCLI=d?d.client:null;CFID=d?d.fidelite:null;CUSE=false;CAVON=[];CREC=null;CHOPEN=0;CREP=null;CACO=0;CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";
     DV.ed=null;DV.list=null;FICHE=null;CUR=null;TAB="accueil";if(d)await chargeHisto();else render()}catch(e){alert(e.message)}};
 async function cartVersDevis(){
   if(!PAN.length){alert("Le panier est vide.");return null}
@@ -88,7 +88,7 @@ async function cartVersDevis(){
   if(!CCLI&&nom){tel=(prompt("Téléphone du client (sa fiche client sera créée) ?")||"").trim();if(!tel)return null}
   var r=await api("/devis-simples",{clientId:CCLI?CCLI.id:0,nom:nom,telephone:tel,email:CCLI?(CCLI.email||""):"",lignes:PAN.map(function(l){return{libelle:l.libelle,quantite:l.quantite,prix:l.prix,variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||"",series:(l.series||[]).filter(Boolean).join(",")}})});
   return r}
-function cartVide(){CDROP=false;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";CCLI=null;CFID=null;CUSE=false;CAVOFF=[];CREP=null;CACO=0}
+function cartVide(){CDROP=false;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";CCLI=null;CFID=null;CUSE=false;CAVON=[];CREP=null;CACO=0}
 ACTS.cEnDevis=async function(){
   try{var r=await cartVersDevis();if(!r)return;cartVide();CPOP=false;CDEV=false;DV.list=null;DV.ed=null;DV.res=null;DV.hint="";DV.msg="Devis "+dvNum(r.id)+" enregistré.";FICHE=null;CUR=null;TAB="enc";ATSUB="devis";
     try{var ls=await api("/devis-simples");DV.list=ls.devis;var d=ls.devis.filter(function(x){return x.id===r.id})[0];if(d){DV.ed=JSON.parse(JSON.stringify(d));if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes}}catch(e2){}
