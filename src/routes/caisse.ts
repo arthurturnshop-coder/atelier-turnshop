@@ -274,10 +274,18 @@ app.get("/api/client-adresse", async (c) => {
   const [r] = (await sql`SELECT adresse, code_postal, ville FROM clients WHERE id = ${Number(c.req.query("id"))}`) as any[];
   return c.json({ adresse: r?.adresse ?? "", cp: r?.code_postal ?? "", ville: r?.ville ?? "" });
 });
-app.post("/api/caisse/encaisser", async (c) => {
+// Anti double-clic : la même vente (même panier, mêmes paiements) n'est pas enregistrée deux fois en quelques secondes.
+const VENTES_RECENTES = new Map<string, number>();
+async function encaisserCorps(c: any, cle: string) {
   const b = await c.req.json().catch(() => ({}));
   const lignes = Array.isArray(b.lignes) ? b.lignes : [];
   if (!lignes.length) throw new AppError(400, "Le panier est vide.");
+  {
+    const now = Date.now();
+    for (const [k, t] of VENTES_RECENTES) if (now - t > 20000) VENTES_RECENTES.delete(k);
+    if (VENTES_RECENTES.has(cle)) throw new AppError(409, "Cette vente vient déjà d'être enregistrée : regarde l'historique de la caisse.");
+    VENTES_RECENTES.set(cle, now);
+  }
   {
     const mg = (c.get("user") as any)?.magasin === "Rouen" ? "Rouen" : "Amiens";
     const [ouv] = (await sql`SELECT jour >= (now() AT TIME ZONE 'Europe/Paris')::date AS ok FROM caisse_sessions WHERE magasin = ${mg} AND fermee_le IS NULL ORDER BY id DESC LIMIT 1`) as any[];
@@ -461,6 +469,11 @@ app.post("/api/caisse/encaisser", async (c) => {
   if (clientId) void envoyerAvis(v.id);
   const [vv] = (await sql`SELECT v.*, trim(cl.prenom || ' ' || cl.nom) AS client_nom FROM ventes v LEFT JOIN clients cl ON cl.id = v.client_id WHERE v.id = ${v.id}`) as any[];
   return c.json({ id: v.id, message: "Vente enregistrée." + (renduCents ? " Monnaie à rendre au client : " + (renduCents / 100).toFixed(2).replace(".", ",") + " €." : ""), renduCents, totalCents, remiseCents, vente: await detailVente(vv) });
+}
+app.post("/api/caisse/encaisser", async (c) => {
+  const b0 = await c.req.raw.clone().json().catch(() => ({}));
+  const cle = JSON.stringify([(c.get("user") as any)?.magasin ?? "", b0.clientId ?? null, b0.repairId ?? null, (Array.isArray(b0.lignes) ? b0.lignes : []).map((l: any) => [l.libelle, l.quantite, l.prix]), b0.paiements ?? []]);
+  try { return await encaisserCorps(c, cle); } catch (e) { VENTES_RECENTES.delete(cle); throw e; }
 });
 
 // Envoi du reçu / de la facture par email (texte du ticket fourni par l'écran, adresse = client de la vente ou saisie).

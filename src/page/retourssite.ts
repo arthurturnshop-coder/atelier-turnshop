@@ -165,4 +165,6 @@ ACTS.garPopX=function(){var o=document.getElementById("garpop");if(o)o.remove()}
 ACTS.garPopGo=function(b){var o=document.getElementById("garpop");if(o)o.remove();api("/garantie/demande",{repairId:+b.dataset.id,etat:b.dataset.e}).then(function(){tacheRecharge();RSG=null}).catch(function(e){alert(e.message)})};
 ACTS.cUpsNon=function(b){CUPSNO[+b.dataset.id]=1;render()};
 ACTS.cUpsAdd=function(b){var u=(UPS||[]).filter(function(x){return x.id===+b.dataset.id})[0];if(!u)return;PAN.push({libelle:u.nom,quantite:1,prix:String(u.prixCents/100).replace(".",","),type:u.type});render()};
+var FBUSY=false;
+["cEncaisser","acSolder","acompte"].forEach(function(n){var o=ACTS[n];ACTS[n]=async function(b){if(FBUSY)return;FBUSY=true;try{return await o(b)}finally{FBUSY=false}}});
 `;
