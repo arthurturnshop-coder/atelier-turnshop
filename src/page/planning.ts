@@ -205,4 +205,16 @@ function pointerFin(e){
   enregistrer(rep.id,tech,isoParis(jour,min),dur,d.pl?"Déplacée.":"Planifiée "+durLabel(dur)+" le "+jourCourt(jour)+" à "+hm(min)+" : touche la carte pour changer la durée.");
 }
 document.addEventListener("dblclick",function(e){var pl=document.getElementById("pl");if(!pl)return;var c=e.target.closest?e.target.closest(".pcard"):null;if(!c||!pl.contains(c))return;var id=+c.dataset.id;if(id)ouvrirFiche(id)});
+ACTS.rdvPop=function(b){var id=+b.dataset.id,f=FICHE;if(!f)return;
+  var o=document.createElement("div");o.id="rdvpop";o.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:9600;display:flex;align-items:center;justify-content:center;padding:16px";
+  var mg=(f.magasin==="Amiens"||f.magasin==="Rouen")?f.magasin:magDefaut();
+  o.innerHTML="<div class='card' style='max-width:440px;width:100%;padding:16px 20px'><b>📅 Rendez-vous : le client revient</b><div class='muted' style='margin:6px 0'>Choisis le jour et l heure. Ça se place dans le Planning.</div><div class='dl'><input id='rv-j' type='date' value='"+aujourdhui()+"'><input id='rv-h' type='time' step='900' value='09:00'></div><div class='dl'><select id='rv-d'>"+PDURS.map(function(x){return"<option value='"+x[0]+"'"+(x[0]===30?" selected":"")+">"+x[1]+"</option>"}).join("")+"</select><select id='rv-t'><option>Chargement…</option></select></div><div class='actions'><button data-k='ok'>Enregistrer le rendez-vous</button><button class='sec' data-k='non'>Annuler</button></div></div>";
+  document.body.appendChild(o);
+  api("/planning?jour="+aujourdhui()+"&vue=jour&magasin="+encodeURIComponent(mg)).then(function(d){var t=document.getElementById("rv-t");if(!t)return;var L=d.techniciens||[];t.innerHTML=L.map(function(n){return"<option"+(n===f.technicien?" selected":"")+">"+esc(n)+"</option>"}).join("")||"<option value=''>Aucun technicien</option>"}).catch(function(){});
+  o.onclick=function(e){var t=e.target;while(t&&t!==o&&!(t.dataset&&t.dataset.k))t=t.parentNode;if(!t||t===o)return;
+    if(t.dataset.k==="non"){o.remove();return}
+    var j=document.getElementById("rv-j").value,h=document.getElementById("rv-h").value,du=+document.getElementById("rv-d").value,te=document.getElementById("rv-t").value;
+    if(!j||!h){alert("Indique le jour et l heure.");return}
+    var m=+h.slice(0,2)*60+ +h.slice(3,5);m=Math.round(m/15)*15;
+    api("/planning/planifier",{repairId:id,technicien:te,debut:isoParis(j,m),dureeMin:du,magasin:mg}).then(function(){o.remove();toastOk("Rendez-vous enregistré : "+jourCourt(j)+" à "+hm(m));recharger(id)}).catch(function(er){alert(er.message)})}};
 `;
