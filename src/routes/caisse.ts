@@ -406,7 +406,20 @@ app.post("/api/caisse/encaisser", async (c) => {
   await sql`UPDATE ventes SET numero_facture = 'F-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('facture_seq')::text, 5, '0') WHERE id = ${v.id}`;
   for (const l of nettoyees) { const m = /DV#(\d+)/.exec(String(l.libelle)); if (m) await (await import("./depot")).depotVendu(Number(m[1]), v.id, l.prixCents * l.quantite); }
   for (const l of nettoyees) { const m = /OC#(\d+)/.exec(String(l.libelle)); if (m) await (await import("./occasions")).occasionVendue(Number(m[1]), l.quantite); }
-  for (const l of nettoyees) if ((l as any).manuel && l.variantId) void (await import("../shopify")).tagPrixManuel(l.variantId);
+  // Prix changé à la main avant l'encaissement : il devient le prix du produit (stock des 2 boutiques + site) et reste protégé contre la synchro Ewheel.
+  for (const l of nettoyees) if ((l as any).manuel && l.variantId) void (async () => {
+    try {
+      const { prixShopify } = await import("./stock");
+      const { shopifyRead, shopifyMutate, tagPrixManuel } = await import("../shopify");
+      const vid = String(l.variantId).startsWith("gid://") ? String(l.variantId) : `gid://shopify/ProductVariant/${l.variantId}`;
+      const prixTxt = (l.prixCents / 100).toFixed(2);
+      const d: any = await shopifyRead(`query($id: ID!) { productVariant(id: $id) { price compareAtPrice } }`, { id: vid });
+      if (d?.productVariant && Number(d.productVariant.price) !== Number(prixTxt)) await prixShopify(vid, prixTxt, d.productVariant.compareAtPrice ?? null);
+      const codes = [l.barcode, l.sku].filter(Boolean) as string[];
+      if (codes.length) await sql`UPDATE stock_produits SET prix_cents = ${l.prixCents}, maj_le = now() WHERE code = ANY(${codes})`;
+      await tagPrixManuel(vid);
+    } catch (e) { console.error("prix manuel caisse", (e as Error).message); await (await import("../shopify")).tagPrixManuel(l.variantId); }
+  })();
   for (const l of nettoyees) {
     await sql`INSERT INTO vente_lignes (vente_id, libelle, quantite, prix_unitaire_cents, type, shopify_variant_id, sku, series, barcode) VALUES (${v.id}, ${l.libelle}, ${l.quantite}, ${l.prixCents}, ${l.type}, ${l.variantId}, ${l.sku}, ${JSON.stringify(l.series)}::text::jsonb, ${(l as any).barcode})`;
     if (clientId) for (const serie of l.series as string[]) {

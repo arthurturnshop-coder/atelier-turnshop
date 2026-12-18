@@ -638,7 +638,7 @@ async function varianteShopify(code: string) {
   const d = await shopifyRead(`query($q: String!) { productVariants(first: 1, query: $q) { nodes { id price compareAtPrice } } }`, { q: `barcode:${t}` });
   return d?.productVariants?.nodes?.[0] as { id: string; price: string; compareAtPrice: string | null } | undefined;
 }
-async function prixShopify(variantId: string, prix: string, compareAt: string | null) {
+export async function prixShopify(variantId: string, prix: string, compareAt: string | null) {
   const d = await shopifyRead(`query($id: ID!) { productVariant(id: $id) { product { id } } }`, { id: variantId });
   const pid = d?.productVariant?.product?.id;
   if (!pid) throw new Error("produit Shopify introuvable");
