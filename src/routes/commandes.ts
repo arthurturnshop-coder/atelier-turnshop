@@ -23,9 +23,10 @@ const montant = (cents: number) => ({ shopMoney: { amount: (cents / 100).toFixed
 const PASSERELLE: Record<string, string> = { carte: "Carte (atelier)", especes: "Espèces (atelier)", virement: "Virement (atelier)", bon_achat: "Bon d'achat (atelier)" };
 
 // Construit la commande Shopify à partir d'une vente de l'atelier (prix TTC, TVA 20 %).
-export function construireCommande(v: any, client: any, rep: any, lignes: any[], paiements: any[]) {
+export function construireCommande(v: any, client: any, rep: any, lignes: any[], paiements: any[], webAc: { cents: number; refs: string[] } = { cents: 0, refs: [] }) {
   const brut = lignes.reduce((s, l) => s + l.quantite * l.prix_unitaire_cents, 0);
-  const net = v.total_cents + (v.acompte_deduit_cents ?? 0);
+  // Acomptes payés en ligne : ils ont DÉJÀ leur propre commande Shopify (avec sa TVA). On les retire ici (remise « acompte déjà facturé »), sinon la TVA est comptée deux fois.
+  const net = v.total_cents + (v.acompte_deduit_cents ?? 0) - webAc.cents;
   const remise = Math.max(0, brut - net);
   const tva = Math.round(net - net / 1.2);
   const nom = client ? `${client.prenom} ${client.nom}`.trim() : "";
@@ -40,8 +41,8 @@ export function construireCommande(v: any, client: any, rep: any, lignes: any[],
     sourceName: "atelier-turn",
     sourceIdentifier: `atelier-vente-${v.id}`,
     tags: rep ? ["atelier", "reparation"] : ["atelier", "boutique"],
-    note: (rep ? `Réparation n°${rep.id} · ${rep.marque} ${rep.modele} (N° ${rep.serie}) · ${rep.panne}` : `Vente boutique${v.magasin ? " " + v.magasin : ""}`).slice(0, 500) + (v.numero_facture ? ` · Facture ${v.numero_facture}` : ""),
-    customAttributes: [{ key: "Ticket atelier", value: String(v.id) }, ...(v.numero_facture ? [{ key: "Facture atelier", value: String(v.numero_facture) }] : []), ...(rep ? [{ key: "Réparation", value: String(rep.id) }] : [])],
+    note: (rep ? `Réparation n°${rep.id} · ${rep.marque} ${rep.modele} (N° ${rep.serie}) · ${rep.panne}` : `Vente boutique${v.magasin ? " " + v.magasin : ""}`).slice(0, 500) + (v.numero_facture ? ` · Facture ${v.numero_facture}` : "") + (webAc.cents > 0 ? ` · Acompte déjà facturé ${(webAc.cents / 100).toFixed(2)} €${webAc.refs.length ? " (commande " + webAc.refs.join(", ") + ")" : ""}` : ""),
+    customAttributes: [...(webAc.cents > 0 ? [{ key: "Acompte déjà facturé", value: `${(webAc.cents / 100).toFixed(2)} €${webAc.refs.length ? " · " + webAc.refs.join(", ") : ""}` }] : []), { key: "Ticket atelier", value: String(v.id) }, ...(v.numero_facture ? [{ key: "Facture atelier", value: String(v.numero_facture) }] : []), ...(rep ? [{ key: "Réparation", value: String(rep.id) }] : [])],
     processedAt: new Date(v.cree_le).toISOString(),
     lineItems: lignes.filter((l) => !(liv && /^Livraison à domicile/i.test(String(l.libelle)))).map((l) => {
       const base: any = { quantity: l.quantite, priceSet: montant(l.prix_unitaire_cents), requiresShipping: !!liv, taxable: true };
@@ -56,7 +57,7 @@ export function construireCommande(v: any, client: any, rep: any, lignes: any[],
     order.shippingLines = [{ title: "Livraison à domicile", priceSet: montant(livCents), code: "atelier-livraison" }];
     order.tags.push("livraison");
   }
-  if (remise > 0) order.discountCode = { itemFixedDiscountCode: { code: "REMISE ATELIER", amountSet: montant(remise) } };
+  if (remise > 0) order.discountCode = { itemFixedDiscountCode: { code: webAc.cents > 0 ? (remise > webAc.cents ? "ACOMPTE DEJA FACTURE + REMISE ATELIER" : "ACOMPTE DEJA FACTURE") : "REMISE ATELIER", amountSet: montant(remise) } };
   if (!client) { /* vente au comptoir sans client : commande sans compte */ }
   else if (client.shopify_id) order.customer = { toAssociate: { id: client.shopify_id } };
   else if (client.email) order.customer = { toUpsert: { email: client.email, firstName: client.prenom || undefined, lastName: client.nom || undefined, phone: client.telephone || undefined } };
@@ -76,9 +77,16 @@ export async function creerCommandeShopify(venteId: number): Promise<{ ok: boole
     const lignes = (await sql`SELECT * FROM vente_lignes WHERE vente_id = ${v.id} ORDER BY id`) as any[];
     const paiements = (await sql`SELECT * FROM vente_paiements WHERE vente_id = ${v.id} ORDER BY id`) as any[];
     // Les acomptes déjà encaissés comptent comme des paiements de la commande.
-    const acs = (await sql`SELECT va.montant_cents, COALESCE((SELECT moyen FROM vente_paiements WHERE vente_id = va.acompte_id ORDER BY montant_cents DESC LIMIT 1), 'carte') AS moyen FROM vente_acomptes va WHERE va.vente_id = ${v.id}`) as any[];
-    for (const a of acs) paiements.push({ moyen: a.moyen, montant_cents: a.montant_cents });
-    const order = construireCommande(v, client, rep, lignes, paiements);
+    // Sauf ceux payés en ligne : ils ont déjà leur commande Shopify, on les déduit de la facture au lieu de les recompter.
+    const acs = (await sql`SELECT va.montant_cents, pw.order_id, COALESCE((SELECT moyen FROM vente_paiements WHERE vente_id = va.acompte_id ORDER BY montant_cents DESC LIMIT 1), 'carte') AS moyen FROM vente_acomptes va LEFT JOIN paiements_web pw ON pw.vente_id = va.acompte_id AND pw.order_id IS NOT NULL AND pw.order_id <> '' WHERE va.vente_id = ${v.id}`) as any[];
+    const webAc = { cents: 0, refs: [] as string[] };
+    for (const a of acs) {
+      if (a.order_id) {
+        webAc.cents += a.montant_cents;
+        try { const o = await shopifyMutate(`query($id: ID!) { order(id: $id) { name } }`, { id: a.order_id }); if (o.order?.name) webAc.refs.push(o.order.name); } catch { /* nom introuvable : on garde le montant */ }
+      } else paiements.push({ moyen: a.moyen, montant_cents: a.montant_cents });
+    }
+    const order = construireCommande(v, client, rep, lignes, paiements, webAc);
     // Boutique de la vente (Amiens / Rouen) : tag + lieu d'expédition (le stock Shopify baisse dans la bonne boutique).
     const mag = String(v.magasin ?? "").trim();
     let locId: string | null = null;
