@@ -153,8 +153,10 @@ var ACTS={
   acPlus:function(){var m=pxCents(v("ac-m"));if(m<=0){alert("Indique d'abord le montant payé avec ce moyen.");return}ACS.push({moyen:ACM,cents:m,montant:v("ac-m")});ACV="";ACM=ACM==="carte"?"especes":"carte";render()},
   acRetire:function(b){ACS.splice(+b.dataset.i,1);ACV=null;render()},
   acompte:async function(b){var m=pxCents(v("ac-m"));if(m<=0&&!ACS.length){alert("Indique le montant.");return}
-    try{var mdpA=await demandeCode("Qui encaisse ?");if(mdpA===null)return;var pays=ACS.map(function(x){return{moyen:x.moyen,montant:x.montant}});if(m>0)pays.push({moyen:ACM,montant:v("ac-m")});var d=await api("/reparations/acompte",{mdpCaissier:mdpA,repairId:+b.dataset.id,paiements:pays});ACS=[];
-      var rendu=ACM==="especes"?pxCents(v("ac-r"))-m:0;ACV=null;ACR="";CPOP=false;cReset();bigOk("Acompte encaissé",rendu>0?"💶 Monnaie à rendre au client : "+eur(rendu):"");await recharger(+b.dataset.id);CREC=null;if(PECPEND&&PECPEND.id===+b.dataset.id){var pp=PECPEND;PECPEND=null;await imprimerPEC(pp.id,pp.nb)}}catch(e){alert(e.message)}},
+    var mTxt=v("ac-m"),renduAuto=0;
+    if(ACM==="especes"&&m>0&&FICHE&&!FICHE.acompte.facture){var dueR=payInfo(FICHE).due-acsSum();if(dueR>0&&m>dueR){renduAuto=m-dueR;if(!confirm("Le client donne "+eur(m)+" pour un solde de "+eur(dueR)+".\\nEncaisser "+eur(dueR)+" et rendre "+eur(renduAuto)+" au client ?"))return;m=dueR;mTxt=String(dueR/100).replace(".",",")}}
+    try{var mdpA=await demandeCode("Qui encaisse ?");if(mdpA===null)return;var pays=ACS.map(function(x){return{moyen:x.moyen,montant:x.montant}});if(m>0)pays.push({moyen:ACM,montant:mTxt});var d=await api("/reparations/acompte",{mdpCaissier:mdpA,repairId:+b.dataset.id,paiements:pays});ACS=[];
+      var rendu=renduAuto>0?renduAuto:(ACM==="especes"?pxCents(v("ac-r"))-m:0);ACV=null;ACR="";CPOP=false;cReset();bigOk("Acompte encaissé",rendu>0?"💶 Monnaie à rendre au client : "+eur(rendu):"");await recharger(+b.dataset.id);CREC=null;if(PECPEND&&PECPEND.id===+b.dataset.id){var pp=PECPEND;PECPEND=null;await imprimerPEC(pp.id,pp.nb)}}catch(e){alert(e.message)}},
   acSolder:async function(b){var f=FICHE;if(!f)return;var P=payInfo(f),due=P.due;
     if(due>0){var pm=pxCents(v("ac-m"));if(pm!==due){if(!confirm("Le montant saisi ("+eur(pm)+") ne correspond pas au solde ("+eur(due)+"). Encaisser le solde complet de "+eur(due)+" en "+({carte:"carte",especes:"espèces",virement:"virement"}[ACM])+" ?"))return}}
     var rendu=(ACM==="especes"&&due>0)?pxCents(v("ac-r"))-due:0;
