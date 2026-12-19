@@ -267,6 +267,7 @@ function refocus(id,ps,ok){setTimeout(function(){var e=id?document.getElementByI
 async function scanCode0(q,ctx,silent){
   q=(q||"").trim();if(!q)return;
   var mpc=q.match(/^pc[^0-9a-z]*0*([0-9]+)$/i);if(mpc){ouvrirFiche(Number(mpc[1]));return true}
+  try{var so=await scanOccasion(q,ctx);if(so!==undefined)return so}catch(eo){if(!silent)alert(eo.message);return false}
   try{
     var r=await api("/code?q="+encodeURIComponent(q));
     if(r.produit){await ajouterProduit(r.produit,ctx);return true}

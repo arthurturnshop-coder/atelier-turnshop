@@ -37,6 +37,7 @@ function occCarte(p){
   h+="<div class='actions'>";
   if(mien){
     h+="<button data-act='occVendre' data-id='"+p.id+"'>🛒 Vendre en caisse</button>";
+    h+="<button class='sec' data-act='occEtq' data-id='"+p.id+"' title='Étiquette à coller, code-barres à scanner'>🏷 Étiquette</button>";
     if(p.shopifyUrl)h+="<a class='sec' style='display:inline-block;padding:12px 16px' target='_blank' href='"+esc(p.shopifyUrl)+"'>🛍 Fiche Shopify</a>";
     else h+="<button class='sec' data-act='occShopify' data-id='"+p.id+"'>🛍 Pousser sur Shopify</button>";
     h+="<button class='sec' data-act='occOpen' data-id='"+p.id+"'>✏ Modifier / photos</button><button class='link' data-act='occRetirer' data-id='"+p.id+"'>Retirer</button>"}
@@ -64,6 +65,7 @@ ACTS.occCreer=async function(b){
     var photos=[];for(var i=0;i<OCC.files.length;i++)photos.push({mime:"image/jpeg",data:await phCompress(OCC.files[i])});
     var d=await api("/occasions",{nom:v("oc-n"),etat:v("oc-s"),description:v("oc-d"),prix:v("oc-p"),achat:v("oc-a"),qte:v("oc-q")||1,emplacement:v("oc-e"),photos:photos,magasin:MAG||""});
     OCC.msg=d.message;OCC.nouv=false;OCC.files=[];OCC.list=null;STK=null;
+    occEtqAjoute({id:d.id,nom:v("oc-n"),prixCents:Math.round(Number(String(v("oc-p")).replace(",","."))*100)||0,emplacement:v("oc-e")});OCC.msg+=" Étiquette prête : onglet Étiquettes.";
     if(shop){try{var s=await api("/occasions/shopify",{id:d.id});OCC.msg+=" "+s.message}catch(e2){OCC.msg+=" Fiche Shopify non créée : "+e2.message}}
     render()}catch(e){alert(e.message)}};
 ACTS.occSave=async function(b){
@@ -85,4 +87,16 @@ function stOccRows(){
   var o=(STK&&STK.occasions)||[];
   return o.map(function(p){return"<tr style='background:#ffe9c7'><td>"+esc(p.nom)+" <span class='tag warn'>OCCASION</span><div class='muted'>"+esc(p.numero)+(p.etat?" · "+esc(p.etat):"")+"</div></td><td>"+esc(p.emplacement||"-")+"</td><td class='n'>"+(p.achatHtCents==null?"-":eur(p.achatHtCents))+"</td><td class='n'>"+eur(p.prixCents)+"</td><td class='n'><b>"+p.qte+"</b></td><td class='n'>-</td><td class='n'><button class='link' data-act='stOccVoir'>Ouvrir</button></td></tr>"}).join("")}
 ACTS.stOccVoir=function(){STSUB="occ";OCC.list=null;render()};
+
+function occNum(id){return"OC-"+String(id).padStart(4,"0")}
+function occEtqAjoute(p){ETQ.push({empl:p.emplacement||"",titre:p.nom+" (occasion)",prix:(p.prixCents/100).toFixed(2),barcode:occNum(p.id),sku:"",qte:1})}
+ACTS.occEtq=function(b){var p=OCC.list.filter(function(x){return x.id===+b.dataset.id})[0];if(!p)return;occEtqAjoute(p);toastOk("Étiquette "+occNum(p.id)+" ajoutée : onglet Étiquettes pour l'imprimer.")};
+async function scanOccasion(q,ctx){
+  var m=q.match(/^oc[^0-9a-z]*0*([0-9]+)$/i);if(!m)return undefined;
+  var id=Number(m[1]),d=await api("/occasions"),p=(d.pieces||[]).filter(function(x){return x.id===id})[0];
+  if(!p){alert("Pièce d'occasion "+occNum(id)+" : déjà vendue ou retirée. Si elle est encore sur le site, retire sa fiche.");return false}
+  if(ctx==="caisse"){lirePay();var ex=PAN.filter(function(l){return String(l.libelle).indexOf("OC#"+p.id+" ")>=0})[0];
+    if(ex)ex.quantite=Math.min(p.qte,ex.quantite+1);else PAN.push({libelle:"Pièce d'occasion OC#"+p.id+" : "+p.nom,quantite:1,prix:String(p.prixCents/100).replace(".",",")});
+    CMSG="Occasion "+occNum(p.id)+" ajoutée"+(p.shopifyUrl?" (sa fiche Shopify sera retirée à l'encaissement quand il n'y en a plus)":"")+".";render();return true}
+  OCC.open=0;OCC.list=null;OCC.msg=occNum(p.id)+" : "+p.nom+" · "+eur(p.prixCents)+" · "+p.qte+" en stock"+(p.emplacement?" · "+p.emplacement:"");STSUB="occ";TAB="stock";CUR=null;FICHE=null;render();return true}
 `;
