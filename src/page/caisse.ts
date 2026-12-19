@@ -18,7 +18,7 @@ function affIco(a){return a==="Casque"?"🪖":a==="Clés"?"🔑":a==="Chargeur"?
 function affItems(a,autre){return(a||[]).map(function(x){return x==="Autre"&&autre?affIco(x)+" "+autre:affIco(x)+" "+x})}
 function affBanner(a){var au=(typeof FICHE!=="undefined"&&FICHE)?(FICHE.affairesAutre||""):"";return a&&a.length?"<div class='card avbox' style='border:3px solid #b00;background:#fff0f0'><div style='font-size:13px;font-weight:800;color:#b00'>À RENDRE AU CLIENT</div><div style='font-size:24px;font-weight:800;margin-top:4px'>"+affItems(a,au).map(esc).join(" &nbsp; ")+"</div></div>":""}
 var CVEH=false;
-var CAV=null,CAVBUSY=false,CAVOFF=[],CREC=null,CHIST=null,CHOPEN=0;
+var CAV=null,CAVBUSY=false,CAVON=[],CREC=null,CHIST=null,CHOPEN=0;
 var PRESTA=null,PRESBUSY=false,DEVHINT="",CACO=0,DEVOPT=0;
 var CAUSE=0,CACL=null;
 function acoLoad(){if(CCLI&&!CREP&&(!CACL||CACL.id!==CCLI.id)&&!(CACL&&CACL.busy===CCLI.id)){var cid=CCLI.id;CACL={id:cid,list:[],busy:cid};api("/caisse/client?id="+cid).then(function(d){CACL={id:cid,list:d.acomptes||[]};CAUSE=0;render()}).catch(function(){CACL={id:cid,list:[]}})}}
@@ -52,7 +52,7 @@ function avApplicable(a,brut){
   if(a.declencheur==="cumul")return !!(CCLI&&CFID)&&(CFID.recus||[]).indexOf(a.id)<0&&(CFID.depenseCents||0)+brut>=a.seuilCents;
   return brut>=a.seuilCents}
 function avRemise(a,brut){if(a.effet==="euros")return Math.round(a.valeur*100);if(a.effet==="pourcent")return Math.round((a.portee==="pieces"?basePieces():brut)*a.valeur/100);return 0}
-function avChoisis(brut){return(CAV||[]).filter(function(a){return avApplicable(a,brut)&&CAVOFF.indexOf(a.id)<0})}
+function avChoisis(brut){return(CAV||[]).filter(function(a){return avApplicable(a,brut)&&CAVON.indexOf(a.id)>=0})}
 function avRemTotal(brut){var reste=brut,s=0;avChoisis(brut).forEach(function(a){var c=Math.min(avRemise(a,brut),reste);reste-=c;s+=c});return s+multiRem(brut)}
 function avLabel(a){return a.effet==="euros"?"-"+a.valeur+" €":a.effet==="pourcent"?"-"+a.valeur+" %":"cadeau offert"}
 function avCondition(a){
@@ -225,7 +225,7 @@ function caisseHtml(){
   var dispo=(CAV||[]).filter(function(a){return avApplicable(a,brut)});
   if(dispo.length){
     h+="<div class='card avbox'><div class='step'>Offres et cadeaux disponibles</div>";
-    dispo.forEach(function(a){var on=CAVOFF.indexOf(a.id)<0;
+    dispo.forEach(function(a){var on=CAVON.indexOf(a.id)>=0;
       h+="<label class='avl'><input type='checkbox' data-act='cAv' data-id='"+a.id+"'"+(on?" checked":"")+"> <b>"+esc(a.libelle)+"</b> <span class='tag'>"+esc(avLabel(a))+"</span><div class='muted'>"+esc(avCondition(a))+"</div></label>"});
     h+="</div>"}
   h+="<div class='card'><div class='step'>Paiement</div><div>Sous-total : "+eur(brut)+"</div>";
@@ -277,7 +277,7 @@ async function scanCode0(q,ctx,silent){
     if(!cid&&!silent&&(/^[0-9 .+]{6,}$/.test(q)||q.indexOf("@")>0)){CUR=null;FICHE=null;TAB="accueil";NEWPRE=q;NEWCLI=true;CNEWFLOW=true;CMSG="Aucun client avec « "+q+" » : crée-le ci-dessous, il sera mis sur la vente.";lirePay();render();setTimeout(function(){var e=document.getElementById("pn");if(e)e.focus()},60);return false}
     if(!cid){if(silent)return false;CMSG=(r.erreurProduit?"Catalogue indisponible. ":"")+"Code inconnu : "+q+" (ni produit, ni client).";lirePay();render();return false}
     var d=await api("/caisse/client?id="+cid);
-    CUR=null;FICHE=null;TAB="accueil";CCLI=d.client;CFID=d.fidelite;CUSE=false;CMSG="";CAVOFF=[];CHOPEN=0;lirePay();await chargeHisto()
+    CUR=null;FICHE=null;TAB="accueil";CCLI=d.client;CFID=d.fidelite;CUSE=false;CMSG="";CAVON=[];CHOPEN=0;lirePay();await chargeHisto()
   return true
   }catch(e){if(!silent)alert(e.message);return false}}
 var CNEWFLOW=false;
@@ -297,6 +297,6 @@ function caisseBind(){var q=document.getElementById("cq");if(q)q.addEventListene
 function chargeHisto(){
   var url="/caisse/historique"+(CCLI?"?clientId="+CCLI.id:"");
   return rdvInfos().then(function(){return api(url)}).then(function(d){CHIST=d.ventes;render()}).catch(function(e){CMSG=e.message;render()})}
-document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.act!=="cAv")return;var id=+t.dataset.id,i=CAVOFF.indexOf(id);if(t.checked&&i>=0)CAVOFF.splice(i,1);if(!t.checked&&i<0)CAVOFF.push(id);lirePay();render()});
+document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.act!=="cAv")return;var id=+t.dataset.id,i=CAVON.indexOf(id);if(!t.checked&&i>=0)CAVON.splice(i,1);if(t.checked&&i<0)CAVON.push(id);lirePay();render()});
 document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.cmdln===undefined)return;var l=PAN[+t.dataset.cmdln];if(l)l.cmd=!!t.checked});
 `;
