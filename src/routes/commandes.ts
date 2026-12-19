@@ -98,6 +98,21 @@ export async function creerCommandeShopify(venteId: number): Promise<{ ok: boole
         locId = (L.locations?.nodes ?? []).find((n: any) => mots.some((m) => String(n.name).toLowerCase().includes(m)))?.id ?? null;
       } catch { /* lieu introuvable : commande sans lieu */ }
     }
+    // Les produits ne sont stockés que dans « Online » : on les active dans la boutique pour que la vente y soit rangée.
+    if (locId) {
+      try {
+        const vids = [...new Set((order.lineItems ?? []).map((l: any) => l.variantId).filter(Boolean))] as string[];
+        for (const vid of vids) {
+          const r: any = await shopifyMutate(`query($id: ID!) { productVariant(id: $id) { inventoryItem { id inventoryLevel(locationId: "${locId}") { id } } } }`, { id: vid });
+          const it = r?.productVariant?.inventoryItem;
+          if (it?.id && !it.inventoryLevel) {
+            const a: any = await shopifyMutate(`mutation($i: ID!, $l: ID!) { inventoryActivate(inventoryItemId: $i, locationId: $l) { userErrors { message } } }`, { i: it.id, l: locId });
+            const er = a?.inventoryActivate?.userErrors;
+            if (er?.length) console.log(JSON.stringify({ event: "inventaire-activation", venteId, message: er.map((e: any) => e.message).join(" · ").slice(0, 200) }));
+          }
+        }
+      } catch (e: any) { console.log(JSON.stringify({ event: "inventaire-activation", venteId, message: String(e?.message ?? e).slice(0, 200) })); }
+    }
     const MUT = `mutation($order: OrderCreateOrderInput!, $options: OrderCreateOptionsInput) { orderCreate(order: $order, options: $options) { order { id name customer { id } } userErrors { field message } } }`;
     const opts = { inventoryBehaviour: "DECREMENT_IGNORING_POLICY", sendReceipt: !!rep && !!String(client?.email ?? "").trim(), sendFulfillmentReceipt: false };
     // Le numéro de commande Shopify = le numéro de facture de l'atelier (F-AAAA-NNNNN). Si Shopify refuse, on retombe sur son propre numéro.
