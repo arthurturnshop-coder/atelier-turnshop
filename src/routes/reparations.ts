@@ -74,6 +74,8 @@ export function ligneListe(r: any, journal: any[]) {
     avisEnvoiLe: r.avis_envoi_le,
     enMagasin: r.en_magasin !== false,
     majLe: r.maj_le ?? null,
+    debut: r.debut ?? null,
+    creeLe: r.cree_le ?? null,
     source: r.source ?? "",
     rdvSouhaite: r.rdv_souhaite ?? "",
     rdvStatut: r.rdv_statut ?? "",
