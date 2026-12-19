@@ -2,7 +2,7 @@ import { app } from "../app";
 import { sql } from "../db";
 // Doit passer après la protection /api/* (voir auth.ts).
 import "./auth";
-import { envoyerCommandeArrivee } from "../automatisations";
+import { envoyerCommandeArrivee, envoyerPieceArrivee } from "../automatisations";
 import { shopifyRead } from "../shopify";
 import { entreeStock, alertesSoeurs, produitParCode, eanValide } from "./stock";
 import { AppError, clean, signature, magDe } from "../util";
@@ -468,6 +468,23 @@ app.post("/api/reparations/client-prevenu", async (c) => {
   await sql`UPDATE reparations SET piece_arrivee = false WHERE id = ${id}`;
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${`Client prévenu (pièce arrivée)${signature(c)}`})`;
   return c.json({ ok: true });
+});
+
+// Bouton « Prévenir le client » proposé à chaque réception d'une pièce liée à une prise en charge : envoie le message (email/SMS) et le note dans le journal.
+app.post("/api/reparations/prevenir-piece", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const id = Number(b.repairId);
+  const [r] = (await sql`SELECT r.id, c.telephone, c.email FROM reparations r JOIN clients c ON c.id = r.client_id WHERE r.id = ${id} AND r.supprime_le IS NULL`) as any[];
+  if (!r) throw new AppError(404, "Prise en charge introuvable.");
+  const avant = (await sql`SELECT count(*)::int AS n FROM messages_envoyes WHERE type = 'piece' AND reparation_id = ${id} AND statut = 'envoye'`) as any[];
+  await envoyerPieceArrivee(id).catch(() => {});
+  const apres = (await sql`SELECT count(*)::int AS n FROM messages_envoyes WHERE type = 'piece' AND reparation_id = ${id} AND statut = 'envoye'`) as any[];
+  const envoye = apres[0].n > avant[0].n;
+  const dejaPrevenu = !envoye && apres[0].n > 0;
+  await sql`UPDATE reparations SET piece_arrivee = false WHERE id = ${id}`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${envoye ? `Client prévenu automatiquement (pièce arrivée)${signature(c)}` : dejaPrevenu ? `Message « pièce arrivée » déjà envoyé auparavant${signature(c)}` : `Message pièce arrivée non envoyé automatiquement : client à appeler${signature(c)}`})`;
+  const tel = String(r.telephone ?? "").trim();
+  return c.json({ envoye, message: envoye ? "Client prévenu par message (email/SMS)." : dejaPrevenu ? "Le client avait déjà reçu ce message." : `Message non parti automatiquement (envois coupés, ni email ni mobile valide, ou Brevo non branché). Appelle le client${tel ? " au " + tel : ""}.` });
 });
 
 // Validation dans l'atelier : la pièce est bien là, la prise en charge passe en réparation et le client est prévenu.

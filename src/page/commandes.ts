@@ -226,12 +226,15 @@ function recPop(l,fin){
     if(k==="lib"){if(!confirm("Libérer le casier "+t.dataset.b+(t.dataset.c?" (pièces de "+t.dataset.c+")":"")+" ?"))return;api("/boites/liberer",{nom:t.dataset.b}).then(charge).catch(function(er){alert(er.message)});return}
     if(k==="case"){var bo={};bo[l.id]=t.dataset.b;o.remove();fin({boites:bo});return}
     if(k==="stock"){var em={};em[l.id]=(document.getElementById("rp-emp")||{}).value||"";o.remove();fin({emplacements:em})}}}
+function prevenirApres(f){if(!f||!f.reparationId)return Promise.resolve();
+  if(!confirm("Prévenir "+(f.client||"le client")+" que sa pièce est arrivée ?\\n\\nOK = envoyer le message maintenant (email / SMS)."))return Promise.resolve();
+  return api("/reparations/prevenir-piece",{repairId:f.reparationId}).then(function(d){if(d.envoye)toastOk(d.message);else alert(d.message)}).catch(function(e){alert(e.message)})}
 ACTS.cmdRecevoir=function(b){var id=+b.dataset.id,f=(CMD&&CMD.fournisseurs||[]).reduce(function(a,x){return a.concat(x.panier,x.commandees)},[]).filter(function(l){return l.id===id})[0];
-  var go=function(extra){var body={id:id};for(var k in extra)body[k]=extra[k];cmdRun(api("/achats/recevoir",body))};
+  var go=function(extra){var body={id:id};for(var k in extra)body[k]=extra[k];return cmdRun(api("/achats/recevoir",body)).then(function(){return prevenirApres(f)})};
   if(f&&(!f.reparationId||!f.pourClient)){recPop(f,go);return}
-  if(f&&f.reparationId&&f.pourClient){cmdRun(api("/achats/recevoir",{id:id})).then(function(){if(!confirm("Pièce reçue. Encaisser le client maintenant (le devis devient la facture) ?"))return;ouvrirFiche(f.reparationId).then(function(){return ACTS.facturer({dataset:{id:String(f.reparationId),m:"paiement"}})}).catch(function(e){alert(e.message)})});return}
+  if(f&&f.reparationId&&f.pourClient){cmdRun(api("/achats/recevoir",{id:id})).then(function(){return prevenirApres(f)}).then(function(){if(!confirm("Pièce reçue. Encaisser le client maintenant (le devis devient la facture) ?"))return;ouvrirFiche(f.reparationId).then(function(){return ACTS.facturer({dataset:{id:String(f.reparationId),m:"paiement"}})}).catch(function(e){alert(e.message)})});return}
   var bo=f?demandeCases([f]):{};if(bo===null)return;go({boites:bo})};
-ACTS.cmdRecevoirTout=function(b){var f=trouveF(+b.dataset.id);if(!f)return;var bo=demandeCases(f.commandees);if(bo===null)return;cmdRun(api("/achats/recevoir",{ids:f.commandees.map(function(l){return l.id}),boites:bo}))};
+ACTS.cmdRecevoirTout=function(b){var f=trouveF(+b.dataset.id);if(!f)return;var bo=demandeCases(f.commandees);if(bo===null)return;var lg=f.commandees.slice();cmdRun(api("/achats/recevoir",{ids:lg.map(function(l){return l.id}),boites:bo})).then(function(){var vus={},ch=Promise.resolve();lg.forEach(function(l){if(l.reparationId&&!vus[l.reparationId]){vus[l.reparationId]=1;ch=ch.then(function(){return prevenirApres(l)})}})})};
 ACTS.cmdCopy=function(b){var f=trouveF(+b.dataset.id);if(!f)return;var t=texteCommande(f);
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){CMDMSG="Commande copiée.";render()},function(){alert(t)});else alert(t)};
 
