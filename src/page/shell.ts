@@ -359,7 +359,7 @@ nav button.navcli{margin:0 0 0 auto!important;align-self:center;border:1px solid
 .acc-row2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
 .acc-row2>.card{margin:12px 0}
 @media(max-width:1000px){.acc-row2{grid-template-columns:1fr}}
-.acc .ttabs{display:flex;gap:20px;border-bottom:1px solid #eceeeb;margin:-2px 0 12px;align-items:flex-end;flex-wrap:wrap}
+.acc .ttabs{display:flex;gap:20px;margin:-2px 0 12px;align-items:flex-end;flex-wrap:wrap}
 .acc .ttabs button{background:none;color:#777;border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 2px;min-height:0;font-size:13.5px;font-weight:600}
 .acc .ttabs button:not(.sec){color:#111;border-bottom-color:var(--g)}
 .acc .ttabs .thint{margin-left:auto;font-size:12px;color:#888;padding-bottom:8px}
