@@ -37,3 +37,24 @@ app.post("/api/caisse/favoris", async (c) => {
   await sql`INSERT INTO reglages (cle, valeur) VALUES ('caisse_favoris', ${JSON.stringify(l)}) ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur`;
   return c.json({ favoris: l });
 });
+
+// Produits les plus vendus en caisse (vraies références Shopify : la vente débite le stock de la variante).
+app.get("/api/caisse/top-produits", async (c) => {
+  const l = (await sql`
+    SELECT vl.shopify_variant_id AS variant_id, (array_agg(vl.libelle ORDER BY v.id DESC))[1] AS libelle,
+           (array_agg(vl.prix_unitaire_cents ORDER BY v.id DESC))[1] AS prix_cents,
+           (array_agg(vl.sku ORDER BY v.id DESC))[1] AS sku, (array_agg(vl.barcode ORDER BY v.id DESC))[1] AS barcode,
+           sum(vl.quantite)::int AS qte
+    FROM vente_lignes vl JOIN ventes v ON v.id = vl.vente_id
+    WHERE vl.shopify_variant_id IS NOT NULL AND vl.shopify_variant_id <> ''
+      AND v.cree_le > now() - interval '120 days'
+      AND (vl.series IS NULL OR vl.series::text IN ('[]', 'null', ''))
+      AND vl.prix_unitaire_cents > 0
+    GROUP BY vl.shopify_variant_id ORDER BY qte DESC LIMIT 6`) as any[];
+  const out = [];
+  for (const x of l) {
+    const [e] = (await sql`SELECT emplacement FROM emplacements_produits WHERE variant_id = ${x.variant_id} AND emplacement <> ''`) as any[];
+    out.push({ variantId: x.variant_id, libelle: x.libelle, prixCents: x.prix_cents, sku: x.sku || "", barcode: x.barcode || "", emplacement: e?.emplacement || "", qte: x.qte });
+  }
+  return c.json({ produits: out });
+});

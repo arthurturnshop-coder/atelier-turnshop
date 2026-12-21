@@ -231,4 +231,5 @@ ACTS.cPayGo=function(b){if(!PAN.length||CNET<=0)return;lirePay();var m=b.dataset
 ACTS.pecRdv=async function(b){try{var d=await api("/reparations/rdv",{repairId:+b.dataset.rid,action:b.dataset.a});await api("/taches/maj",{id:+b.dataset.id,fait:true});if(d&&d.message)alert(d.message);tacheRecharge()}catch(e){alert(e.message)}};
 ACTS.pecFaire=async function(b){try{await api("/reparations/maj",{repairId:+b.dataset.rid,statut:"à faire"});await api("/taches/maj",{id:+b.dataset.id,fait:true});tacheRecharge()}catch(e){alert(e.message)}};
 ACTS.pecGoCmd=function(){TAB="cmd";render()};
+ACTS.cTop=function(b){var f=(CTOP||[])[+b.dataset.i];if(!f)return;lirePay();return ajouterProduit({libelle:f.libelle,prix:f.prixCents/100,variantId:f.variantId,sku:f.sku,barcode:f.barcode,emplacement:f.emplacement},"caisse")};
 `;

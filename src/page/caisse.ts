@@ -252,11 +252,12 @@ function caisseHtml(){
   if(!CPOP&&iL>=0&&iR>iL)h=h.slice(0,iL)+"<div class='cgrid'><div class='cL'>"+h.slice(iL+8,iR)+"</div><div class='cR'>"+h.slice(iR+8)+"</div></div>";
   h+=bas+"</div>";
   return h}
-var CFAV=null,CFAVBUSY=false,CFAVED=null,CESP=null;
+var CFAV=null,CFAVBUSY=false,CFAVED=null,CESP=null,CTOP=null,CTOPBUSY=false;
+function topLoad(){if(CTOP===null&&!CTOPBUSY){CTOPBUSY=true;api("/caisse/top-produits").then(function(d){CTOP=d.produits;CTOPBUSY=false;render()}).catch(function(){CTOP=[];CTOPBUSY=false})}}
 function favLoad(){if(CFAV===null&&!CFAVBUSY){CFAVBUSY=true;api("/caisse/favoris").then(function(d){CFAV=d.favoris;CFAVBUSY=false;render()}).catch(function(){CFAV=[];CFAVBUSY=false})}}
 function ligneCents(l){return l.quantite*pxCents(l.prix)}
 function caisseAcc(hLeft,brut,net,rem,aco){
-  favLoad();
+  favLoad();topLoad();
   var h=hLeft;
   // Colonne gauche : barre de scan, accès rapide, article libre, devis / prise en charge
   h+="<div class='scanbar'>"+prodBox("caisse")+"</div>";
@@ -265,6 +266,7 @@ function caisseAcc(hLeft,brut,net,rem,aco){
     h+=CFAVED.map(function(f,i){return"<div class='favedit'><input data-fav='l"+i+"' value='"+esc(f.libelle)+"' placeholder='Libellé'><input data-fav='p"+i+"' value='"+esc(f.prix)+"' placeholder='Prix €' style='width:90px'></div>"}).join("")+"<div class='actions'><button data-act='cFavSave'>Enregistrer</button><button class='sec' data-act='cFavEd'>Annuler</button></div>"}
   else h+="<div class='favgrid'>"+(CFAV||[]).map(function(f,i){return"<button class='favb' data-act='cFav' data-i='"+i+"'><span>"+esc(f.libelle)+"</span><b>"+eur(f.prixCents)+"</b></button>"}).join("")+"</div>";
   h+="</div>";
+  if(CTOP&&CTOP.length)h+="<div class='favs'><div class='favh'><span>Les plus vendus en caisse</span></div><div class='favgrid'>"+CTOP.map(function(f,i){return"<button class='favb' data-act='cTop' data-i='"+i+"'><span>"+esc(f.libelle)+"</span><b>"+eur(f.prixCents)+(f.emplacement?" · "+esc(f.emplacement):"")+"</b></button>"}).join("")+"</div></div>";
   h+="<div class='libre'><div class='favh'><span>Article libre</span></div><div class='dl'><input id='cl' class='lb' placeholder='Article (libellé)'><input id='cq2' class='q' type='number' min='1' value='1'><input id='cp' class='p' placeholder='Prix €'><button class='sec' data-act='cAdd'>Ajouter</button></div></div>";
   h+="<div class='cdecide'><span class='muted'>Le client ne se décide pas maintenant ?</span><button class='sec' data-act='cEnDevis'>Créer un devis</button><button class='sec' data-act='cEnPec'>Créer une prise en charge</button></div>";
   var iL=h.indexOf("<!--L-->");
