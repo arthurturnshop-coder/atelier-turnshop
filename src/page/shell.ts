@@ -751,6 +751,13 @@ details.fxmsg>summary{cursor:pointer;font-weight:600;font-size:14px;color:#55554
 .fxside select,.fxside input{margin:0}
 .fx .card .step:first-child{background:none}
 .fx .fxmain>.card>.step{background:none!important;border:0!important;padding:0!important;margin:0 0 8px!important;font-size:16px!important;color:#1c1c1a!important;font-weight:700!important}
+
+.dvbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.dvbar .dvsr{flex:0 1 340px}
+.dvmag{display:flex;background:#eaeae6;border-radius:10px;padding:3px}
+.dvmag button{width:auto;margin:0;min-height:34px;padding:0 14px;border:0!important;background:transparent!important;color:#55554f!important;font-size:13px;font-weight:600;letter-spacing:0;border-radius:8px}
+.dvmag button.on{background:#fff!important;color:#1c1c1a!important;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.dvmt{font-size:11px;font-weight:600;color:#55554f;background:#ededE9;border-radius:99px;padding:1px 8px;margin-left:6px}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
