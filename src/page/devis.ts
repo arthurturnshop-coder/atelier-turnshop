@@ -8,15 +8,19 @@ function vDevis(){
   if(DV.ed){vDevisEd();return}
   if(DV.list===null){app.innerHTML=subHtml()+"<div class='card'>Chargement…</div>";api("/devis-simples").then(function(d){DV.list=d.devis;render()}).catch(function(e){DV.list=[];DV.msg=e.message;render()});return}
   var h=subHtml()+(DV.msg?"<div class='pmsg'>"+esc(DV.msg)+"</div>":"");
-  h+="<div class='dvl'><div class='dvsr'><span class='dvsi'>⌕</span><input id='dv-q' placeholder='N° de devis, client, trottinette…' autocomplete='off'></div>";
-  if(!DV.list.length)h+="<div class='muted' style='padding:14px'>Aucun devis pour l'instant.</div>";
+  if(!DV.mag)DV.mag=(MAG==="Rouen"||MAG==="Amiens")?MAG:"tous";
+  var dvVis=function(d){return DV.mag==="tous"||!d.magasin||d.magasin===DV.mag};
+  h+="<div class='dvl'><div class='dvbar'><div class='dvsr'><span class='dvsi'>⌕</span><input id='dv-q' placeholder='N° de devis, client, trottinette…' autocomplete='off'></div><div class='dvmag'>"+[["Rouen","Rouen"],["Amiens","Amiens"],["tous","Les deux"]].map(function(m){return"<button class='"+(DV.mag===m[0]?"on":"")+"' data-act='dvMag' data-m='"+m[0]+"'>"+m[1]+"</button>"}).join("")+"</div></div>";
+  if(!DV.list.some(dvVis))h+="<div class='muted' style='padding:14px'>Aucun devis pour l'instant.</div>";
   else{h+="<div class='dvtw'><table class='dvt'><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Trottinette</th><th>Suite</th><th class='n'>Montant TTC</th><th class='n'>Actions</th></tr></thead><tbody>";
     DV.list.forEach(function(d,i){
+      if(!dvVis(d))return;
       var suite=d.commandeClient?"<span class='dvp bl'>Commande client</span>":d.reparationId?"<span class='dvp ve'>Rattaché à "+pcn(d.reparationId)+"</span>":"<span class='dvp or'>À transformer</span>";
       var act=d.commandeClient?"<a href='#' class='dvk' data-act='dvOuvre' data-i='"+i+"'>Voir la commande</a>":d.reparationId?"<a href='#' class='dvk' data-act='dvLPC' data-i='"+i+"'>Ouvrir "+pcn(d.reparationId)+"</a>":"<button class='sec' data-act='dvLFact' data-i='"+i+"'>Facturer</button><button class='sec' data-act='dvLRatt' data-i='"+i+"'>Créer une prise en charge</button>";
-      h+="<tr data-q='"+esc((dvNum(d.id)+" "+(d.nom||"")+" "+(d.trottinette||"")).toLowerCase())+"'><td><a href='#' class='dvn' data-act='dvOuvre' data-i='"+i+"'>"+dvNum(d.id)+"</a></td><td>"+esc(day(d.date).slice(0,5))+"</td><td>"+esc(d.nom||"Sans nom")+"</td><td>"+(d.trottinette?esc(d.trottinette):"—")+"</td><td>"+suite+"</td><td class='n'>"+eur(d.totalCents)+"</td><td class='n dva'>"+act+"</td></tr>"});
+      h+="<tr data-q='"+esc((dvNum(d.id)+" "+(d.nom||"")+" "+(d.trottinette||"")).toLowerCase())+"'><td><a href='#' class='dvn' data-act='dvOuvre' data-i='"+i+"'>"+dvNum(d.id)+"</a></td><td>"+esc(day(d.date).slice(0,5))+"</td><td>"+esc(d.nom||"Sans nom")+(DV.mag==="tous"&&d.magasin?" <span class='dvmt'>"+esc(d.magasin)+"</span>":"")+"</td><td>"+(d.trottinette?esc(d.trottinette):"—")+"</td><td>"+suite+"</td><td class='n'>"+eur(d.totalCents)+"</td><td class='n dva'>"+act+"</td></tr>"});
     h+="</tbody></table></div>"}
   app.innerHTML=h+"</div>"}
+ACTS.dvMag=function(b){DV.mag=b.dataset.m;render()};
 ACTS.dvLPC=function(b){var d=DV.list[+b.dataset.i];if(d&&d.reparationId)ouvrirFiche(d.reparationId)};
 function dvLigne(b){var d=DV.list[+b.dataset.i];if(!d)return false;DV.cm=null;DV.fam=null;DV.hint="";DV.ed=JSON.parse(JSON.stringify(d));if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes;DV.res=null;DV.msg="";return true}
 ACTS.dvLFact=function(b){if(dvLigne(b))ACTS.dvFact()};
