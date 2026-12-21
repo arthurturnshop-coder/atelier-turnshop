@@ -679,6 +679,78 @@ body:has(.cx) .cxck input{width:auto;margin:0}
 
 .acc .cR{position:sticky;top:104px;align-self:start}
 .acc .cgrid{align-items:start}
+
+/* Fiche de prise en charge : refonte (maquette) */
+.fx{display:flex;flex-direction:column;gap:14px;max-width:1280px;margin:0 auto}
+.fx .card{margin:0;border:0!important;border-left:0!important;border-radius:12px;box-shadow:0 1px 2px rgba(20,20,18,.06),0 0 0 1px rgba(20,20,18,.05)!important;padding:18px}
+.fxh{position:sticky;top:58px;z-index:8;display:flex;flex-direction:column;gap:14px}
+.fxh1{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-start;justify-content:space-between}
+.fxid{min-width:0;flex:1 1 380px}
+.fx button.link.fxback{font-size:13px;color:#6b6b66!important;text-decoration:none;padding:0;min-height:0}
+.fxt{font-size:24px;font-weight:700;margin-top:2px}
+.fxexp{color:#b42318;font-size:14px;font-weight:800;vertical-align:middle}
+.fxs{font-size:14px;color:#33332f;margin-top:3px}.fxs a{color:var(--g,#2e6b45);font-weight:600}.fxs button.link{font-size:14px;padding:0;min-height:0;color:var(--g,#2e6b45);font-weight:600}
+.fxtot{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.fxtot span:first-child{font-size:12px;color:#6b6b66}.fxtot b{font-size:28px;line-height:1.1}
+.fx .tag.neutre{background:#ededE9;color:#55554f}
+.fxbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fxbtns>button{width:auto;margin:0;min-height:40px;padding:0 16px}
+.fxmenu{position:relative}.fxmenu summary{list-style:none}.fxmenu summary::-webkit-details-marker{display:none}
+.fxsum{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:1px solid #dadad5;border-radius:8px;background:#fff;font-size:15px;font-weight:600;cursor:pointer;color:#1c1c1a}
+.fxghost{border-color:transparent;color:#55554f}
+.fxr{margin-left:auto}.fxr .fxpop{right:0;left:auto}
+.fxpop{position:absolute;top:46px;left:0;z-index:20;background:#fff;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.16);padding:6px;display:flex;flex-direction:column;min-width:300px}
+.fxpop button{width:100%;margin:0;text-align:left;justify-content:flex-start;background:none!important;color:#1c1c1a!important;border:0!important;min-height:40px;padding:0 12px;font-weight:500;letter-spacing:0;border-radius:8px}
+.fxpop button:hover{background:#f1f1ee!important}.fxpop button.rouge{color:#b42318!important}.fxpop button.on{color:#1f4d31!important;font-weight:700}
+.fxpecp{display:flex;align-items:center;gap:6px}.fxpecp select{width:auto;margin:0}
+.fxsteps{display:flex;gap:4px;overflow-x:auto;padding-top:14px;border-top:1px solid #ebebe7}
+.fxst{flex:1 1 0;min-width:92px;display:flex;flex-direction:column;gap:6px;text-align:left;background:none!important;border:0!important;padding:0!important;margin:0;min-height:0!important;color:#8a8a85!important;font-size:12px;font-weight:500;letter-spacing:0;cursor:pointer}
+div.fxst{cursor:default}
+.fxst i{display:block;height:6px;border-radius:99px;background:#e3e3de}
+.fxst.fait i,.fxst.cur i{background:var(--g,#2e6b45)}.fxst.fait{color:#55554f!important}.fxst.cur{color:#1c1c1a!important;font-weight:700}
+.fxnext{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fxnext>button:first-child{width:auto;margin:0;min-height:40px;padding:0 16px}
+.fx button.fxchip{width:auto;margin:0;min-height:30px!important;padding:0 12px!important;border-radius:99px!important;border:1px solid #dadad5!important;background:#fff!important;color:#55554f!important;font-size:12px;font-weight:600;letter-spacing:0}
+.fx button.fxchip.on{border-color:#9a4b0b!important;background:#fdf0e1!important;color:#9a4b0b!important}
+.fxalert{font-size:13px;color:#8a4b00;background:#fff6e5;border-radius:10px;padding:10px 14px}
+.fxgrid{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.fxmain{flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.fxside{flex:1 1 300px;min-width:0;position:sticky;top:300px}
+.fxside .card .card{box-shadow:none!important;padding:0;margin:0 0 16px;border-radius:0}
+.fxside .card .step{font-size:12px;color:#6b6b66;font-weight:600;margin-bottom:6px}
+.fxside .actions{flex-wrap:wrap;gap:6px}.fxside .actions button{min-height:32px;padding:0 12px;font-size:13px;width:auto;margin:0}
+.fxh2{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.fxh2 b{font-size:16px}
+.fx .step{font-size:13px;color:#6b6b66;font-weight:600;letter-spacing:0;text-transform:none}
+.fxdv .dv-d{display:flex;flex-direction:column;gap:6px}
+.fxdv table{width:100%;border-collapse:separate;border-spacing:0 6px}
+.fxdv table tr:first-child th{font-size:11px;color:#8a8a85;font-weight:600;padding:0 10px;border:0}
+.fxdv table td{background:#f7f7f5;border:0;padding:10px}
+.fxdv table td:first-child{border-radius:10px 0 0 10px}.fxdv table td:last-child{border-radius:0 10px 10px 0}
+.fxdv .dvact{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.fxdv .dvact button{min-height:26px;padding:0 8px;font-size:11px;width:auto;margin:0;letter-spacing:0}
+details.fxadd{border:1px dashed #cfcfc9;border-radius:10px;padding:10px 12px;margin:6px 0}
+details.fxadd>summary{cursor:pointer;font-weight:600;color:var(--g,#2e6b45);font-size:14px}
+.fxdv .tot{font-size:22px;padding-top:10px;border-top:1px solid #ebebe7;margin-top:6px}
+.fxpan{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.fxpan label span{display:block;font-size:12px;color:#6b6b66;font-weight:600;margin-bottom:6px}.fxpan textarea{margin:0}
+.fxpan>div{grid-column:1/-1}.fxpan>div button{width:auto;margin:0}
+details.fxmsg>summary{cursor:pointer;font-weight:600;font-size:14px;color:#55554f}details.fxmsg .card{box-shadow:none!important;padding:10px 0 0}
+.fxhist .hist{display:flex;gap:10px;border-top:1px solid #f0f0ec;padding:6px 0;margin:0;font-size:13px}.fxhist .hist .muted{min-width:92px;font-size:12px}
+.fxnote{display:flex;gap:8px;margin-top:8px}.fxnote input{flex:1;margin:0}.fxnote button{width:auto;margin:0}
+@media (max-width:900px){.fxh{position:static}.fxside{position:static}}
+
+.fx .devis2.fxdv{display:block}
+.fx .devis2.fxdv .dv-d{position:static;max-height:none;overflow:visible;font-size:14px}
+.fx .fxdv .dv-d td:first-child{width:auto}
+.fx .fxdv .dv-d td{border-top:0;vertical-align:middle}
+.fx .fxdv .dvact{display:flex;flex-wrap:wrap;gap:4px}
+.fx .fxdv .dvact button{background:#fff!important;border:1px solid #e0e0db!important;color:#55554f!important;border-radius:6px!important}
+.fx .fxdv .dv-d .step{font-size:12px;color:#6b6b66;margin:10px 0 0}
+.fxside .card .step{background:none!important;border:0!important;padding:0!important;margin:0 0 6px!important;font-size:12px!important;color:#6b6b66!important;font-weight:600!important}
+.fxside .card{background:#fff!important}
+.fxside .card .card{background:none!important}
+.fxside .actions button,.fxside .actions .sec{border:1px solid #dadad5!important;background:#fff!important;color:#1c1c1a!important;border-radius:99px!important;font-weight:500}
+.fxside .actions button:not(.sec){background:#e3f0e7!important;border-color:var(--g,#2e6b45)!important;color:#1f4d31!important}
+.fxside select,.fxside input{margin:0}
+.fx .card .step:first-child{background:none}
+.fx .fxmain>.card>.step{background:none!important;border:0!important;padding:0!important;margin:0 0 8px!important;font-size:16px!important;color:#1c1c1a!important;font-weight:700!important}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
