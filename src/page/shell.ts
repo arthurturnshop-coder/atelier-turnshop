@@ -1,4 +1,4 @@
-export const SHELL = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAA6klEQVR42u3b7Q2DMBRD0WzCRl2tI1P1R6WqKhRKlPjZ1xID+IjP5NGW+21NPhoAAAAAAAAA6BzPxAK8EgnwHgDSAGaVlwD4TBTAt8QAbAWABIC92AP8ijXAkQDgCnA0lgCq5YcAnAkAbgBnYwXwT2wAZiQaQOoMqFS+O0C18l0BKpbvBlDppmcBIPUYrFz+MkD18pcAKl/30muCo1+TSwBErQqP/kBqyeUBUAaI3Rixnw9gYwSAsGVx1V1hKYCYQUm18gDM3h2OmhVWLD8NIHJaHADB8sMnRGJ/mFAtzy8zAAAAAAAAhAM8ANWNFk70g2ndAAAAAElFTkSuQmCC"><link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAA6klEQVR42u3b7Q2DMBRD0WzCRl2tI1P1R6WqKhRKlPjZ1xID+IjP5NGW+21NPhoAAAAAAAAA6BzPxAK8EgnwHgDSAGaVlwD4TBTAt8QAbAWABIC92AP8ijXAkQDgCnA0lgCq5YcAnAkAbgBnYwXwT2wAZiQaQOoMqFS+O0C18l0BKpbvBlDppmcBIPUYrFz+MkD18pcAKl/30muCo1+TSwBErQqP/kBqyeUBUAaI3Rixnw9gYwSAsGVx1V1hKYCYQUm18gDM3h2OmhVWLD8NIHJaHADB8sMnRGJ/mFAtzy8zAAAAAAAAhAM8ANWNFk70g2ndAAAAAElFTkSuQmCC"><title>FS by TURN Shop</title>
+export const SHELL = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAA6klEQVR42u3b7Q2DMBRD0WzCRl2tI1P1R6WqKhRKlPjZ1xID+IjP5NGW+21NPhoAAAAAAAAA6BzPxAK8EgnwHgDSAGaVlwD4TBTAt8QAbAWABIC92AP8ijXAkQDgCnA0lgCq5YcAnAkAbgBnYwXwT2wAZiQaQOoMqFS+O0C18l0BKpbvBlDppmcBIPUYrFz+MkD18pcAKl/30muCo1+TSwBErQqP/kBqyeUBUAaI3Rixnw9gYwSAsGVx1V1hKYCYQUm18gDM3h2OmhVWLD8NIHJaHADB8sMnRGJ/mFAtzy8zAAAAAAAAhAM8ANWNFk70g2ndAAAAAElFTkSuQmCC"><link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAA6klEQVR42u3b7Q2DMBRD0WzCRl2tI1P1R6WqKhRKlPjZ1xID+IjP5NGW+21NPhoAAAAAAAAA6BzPxAK8EgnwHgDSAGaVlwD4TBTAt8QAbAWABIC92AP8ijXAkQDgCnA0lgCq5YcAnAkAbgBnYwXwT2wAZiQaQOoMqFS+O0C18l0BKpbvBlDppmcBIPUYrFz+MkD18pcAKl/30muCo1+TSwBErQqP/kBqyeUBUAaI3Rixnw9gYwSAsGVx1V1hKYCYQUm18gDM3h2OmhVWLD8NIHJaHADB8sMnRGJ/mFAtzy8zAAAAAAAAhAM8ANWNFk70g2ndAAAAAElFTkSuQmCC"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><title>FS by TURN Shop</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:system-ui,sans-serif;margin:0;background:#f5f5f5;color:#111;font-size:17px}
@@ -169,7 +169,6 @@ button.link{background:none;color:#111;border:0;text-decoration:underline;min-he
 .avform b{display:block;margin-bottom:4px}
 .avform{border-top:2px solid #ddd;margin-top:10px;padding-top:8px}
 /* ---- Design : carré, sobre, boutons à leur taille ---- */
-*{border-radius:0!important}
 :root{--vert:#1f8f4e;--vert2:#17713d}
 header{background:var(--vert)!important}
 button{background:var(--vert)}
@@ -950,6 +949,28 @@ details.fxmsg>summary{cursor:pointer;font-weight:600;font-size:14px;color:#55554
 .mk2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mkpf{display:flex;gap:8px;margin-top:auto;padding-top:8px}.mkpf button{width:auto;margin:0}.mkpf button:last-child{margin-left:auto}
 @media (max-width:900px){.mkgrid{grid-template-columns:1fr}}
+
+/* ===== Design des maquettes appliqué à toute l'appli (police, couleurs, boutons, champs, cartes) ===== */
+:root{--vert:#2e6b45;--vert2:#1f4d31}
+body{font-family:Inter,system-ui,-apple-system,sans-serif;color:#1c1c1a;background:#f4f4f2}
+input,select,textarea,button{font-family:inherit}
+button{letter-spacing:0;font-weight:600;border-radius:8px}
+button:not(.link){background:#2e6b45}
+button:hover{outline:0!important}
+button:not(.link):not(.sec):hover{filter:brightness(.93)}
+button.sec{background:#fff!important;color:#1c1c1a;border:1px solid #dadad5!important}
+button.sec:hover{background:#f0f0ec!important}
+button.danger{background:#fff!important;color:#b42318!important;border:1px solid #f1c2bc!important}
+button.link{color:#2e6b45;text-decoration:none;font-weight:600}
+button.link:hover{text-decoration:underline}
+input,select,textarea{border:1px solid #dadad5;border-radius:8px;color:#1c1c1a}
+input:focus,select:focus,textarea:focus{outline:2px solid #2e6b45!important;outline-offset:-1px}
+.muted{color:#6b6b66}
+.card{background:#fff;border:0!important;border-left:0!important;border-radius:12px;box-shadow:0 1px 2px rgba(20,20,18,.06),0 0 0 1px rgba(20,20,18,.05)!important;padding:16px}
+.card .card{background:#f7f7f5;box-shadow:none!important;border-radius:10px}
+.card>.step:first-child,.card>h3:first-child{background:none!important;margin:0 0 10px!important;padding:0!important;border:0!important;font-size:15px!important;color:#1c1c1a!important;font-weight:700;text-transform:none!important;letter-spacing:0!important}
+.card .step{color:#1c1c1a;text-transform:none;letter-spacing:0}
+.tag{border-radius:99px}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
