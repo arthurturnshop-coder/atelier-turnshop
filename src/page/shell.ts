@@ -613,6 +613,34 @@ body:has(.cx) .cxck input{width:auto;margin:0}
 .acc button.pt:hover{background:#eaf2ec!important;border-color:#2d5a3d!important}.acc button.pt b{font-size:13px;font-weight:600}.acc button.pt span{font-size:10.5px;color:#7a807b!important}
 .acc .tkpay{border-top:1px solid #e3e5e0;padding-top:10px}.acc .tkpay span{font-weight:500}.acc .tkpay b{font-size:26px}
 .acc details.mixte{margin-top:8px;font-size:12px}
+.acc .cxk{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin:0}
+.acc .cxk input,.acc .cx .cxch input[type=checkbox]{width:auto;margin:0}
+.acc .cxrh{font-weight:700;font-size:14px;margin-bottom:8px}
+.acc .cxln{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0}
+.acc .cxlt{flex:1;min-width:0}
+.acc .cxp{white-space:nowrap}
+.acc .cxl2{padding:6px 0;border-bottom:1px solid #eef0ed}
+.acc .cxl2 .cxln{padding:0}
+.acc .cxsub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#7a807b;margin-top:3px}
+.acc .cxsub input{width:64px!important;min-height:0!important;margin:0!important;padding:3px 6px!important;font-size:12px!important;border:1px solid #d6d9d6!important;border-radius:6px!important;background:#fff!important;text-align:right}
+.acc .cxsub .cxrem{margin-left:auto}
+.acc .cxsub .cxrem input{width:62px!important}
+.acc .cxsub select.cxrt{width:auto!important;min-height:0!important;margin:0 4px 0 6px!important;padding:2px 4px!important;font-size:12px!important;border:1px solid #d6d9d6!important;border-radius:6px!important;background:#fff!important}
+.acc .cxq{display:inline-flex;align-items:center;gap:6px}
+.acc .cxq button{width:22px;height:22px;min-height:0;padding:0;border-radius:50%!important;border:1px solid #ccc!important;background:#fff!important;color:#111!important;font-size:13px;line-height:1;margin:0}
+.acc .cxtot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #e6e6e1;margin-top:8px;padding-top:10px}
+.acc .cxtot b{font-size:22px}
+.acc .cxgo{width:100%;margin-top:14px;min-height:42px;border-radius:10px!important;background:#2d5a3d!important;color:#fff!important;border:0!important;font-size:14px;font-weight:700}
+.acc .cxsec{width:100%;margin-top:8px;min-height:40px;border-radius:10px!important;background:#fff!important;color:#222!important;border:1px solid #dcdcd6!important;font-size:13px;font-weight:600}
+.acc .cxlinks{display:flex;justify-content:space-between;margin-top:10px}
+.acc .cxlinks .link{font-size:12px;min-height:0;padding:0}
+.acc .tk{background:#fff;border:1px solid #e6e6e1;border-radius:14px!important;padding:16px}.acc .tk .tkh b{font-weight:700;font-size:14px}
+.acc .tk .cxtot span{font-size:14px;font-weight:500}.acc .tk .cxsub .cxrem{margin-left:auto}.acc .tk .tkl2,.acc .tk .link.rouge{font-size:12px}
+
+.cxl2 .cxq input.cxqi{width:34px!important;min-width:0;flex:none;text-align:center;padding:2px!important;min-height:24px;margin:0}
+.cxl2 .cxlt input.cxdn{width:100%!important;min-width:0}
+.cxl2 .cxsub .link,.cxl2 .cxsub button.link{font-size:11.5px!important;min-height:0!important;padding:0!important;font-weight:600;width:auto}
+.cxl2 .cxsub input.cxpu{width:64px!important}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;

@@ -210,7 +210,7 @@ function webHtml(f){
 function payRecap(f){var P=payInfo(f);if(!P.a.verseCents&&!P.a.facture)return"";
   return"<div class='muted' style='margin:6px 0'>💶 Versé : <b>"+eur(P.net)+"</b>"+(P.tot>0?" · "+(P.due<0?"À rembourser : <b>"+eur(-P.due)+"</b>":"Reste à payer : <b>"+eur(P.due)+"</b>"):"")+(P.a.facture?" · <span class='tag ok'>Facturé "+esc(P.a.facture.numero||"")+"</span> <button class='sec' data-act='voirFacture' data-id='"+P.a.facture.id+"' style='min-height:0;padding:2px 10px'>🧾 Voir / imprimer la facture</button>":"")+"</div>"}
 var ACM="carte",ACV=null,ACR="",RBM="";
-function moyBtns(cur,act){return"<div class='seg'>"+[["carte","💳 Carte"],["especes","💶 Espèces"],["virement","🏦 Virement"]].map(function(m){return"<button class='"+(cur===m[0]?"on":"")+"' data-act='"+act+"' data-m='"+m[0]+"'>"+m[1]+"</button>"}).join("")+"</div>"}
+function moyBtns(cur,act){return"<div class='seg'>"+[["carte","Carte"],["especes","Espèces"],["virement","Virement"]].map(function(m){return"<button class='"+(cur===m[0]?"on":"")+"' data-act='"+act+"' data-m='"+m[0]+"'>"+m[1]+"</button>"}).join("")+"</div>"}
 function payInfo(f){
   var a=f.acompte||{verseCents:0,rembourseCents:0,resteCents:0,histo:[],facture:null},d=f.devis||{lignes:[]};
   var tot=d.lignes&&d.lignes.length?(d.netCents==null?d.totalCents:d.netCents):0;
