@@ -368,6 +368,24 @@ nav button.navcli{margin:0 0 0 auto!important;align-self:center;border:1px solid
 .acc .tache .tx{flex:1;font-size:14px}
 .acc .tache .tbtn{display:flex;gap:10px}
 .acc .tache .tbtn .link{font-size:12px;color:#7a807b;font-weight:500}
+.dacc-ov{background:rgba(20,30,25,.45)}
+.dacc{position:relative;background:#fff;width:min(520px,100%);max-height:94vh;overflow:auto;border-radius:16px;padding:22px 22px 14px;box-shadow:0 12px 40px rgba(0,0,0,.18)}
+.dacc-x{position:absolute;top:12px;right:12px;width:30px!important;height:30px;min-height:0!important;padding:0!important;margin:0!important;border-radius:50%!important;background:#f1f3f1!important;color:#666!important;border:0!important;font-size:14px;line-height:1}
+.dacc-h{display:flex;align-items:center;gap:12px;margin-right:34px}
+.dacc-h .pb{min-width:0}
+.dacc-t{font-size:17px;font-weight:700}.dacc-s{font-size:13px;color:#7a807b;margin-top:1px}
+.dacc-q0{font-size:13.5px;color:#555;margin:12px 0 14px}
+.dacc-lb{font-size:11.5px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.dacc-pl{background:#f6f7f5;border-radius:12px;padding:4px 12px}
+.dacc-p{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e9ece8;cursor:pointer;margin:0}
+.dacc-p:last-child{border-bottom:0}
+.dacc-p input{width:16px!important;height:16px;min-height:0;margin:0!important;flex:none}
+.dacc-l{flex:1;font-size:14px;font-weight:600}
+.dacc-n{font-size:12px;font-weight:700;background:#fff;border:1px solid #e1e4e0;border-radius:8px;padding:2px 8px;color:#555}
+.dacc-f{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.dacc-f button{border-radius:10px!important;padding:10px 14px!important;font-size:13px!important;font-weight:600;min-height:0!important}
+.dacc-f .dacc-b2{background:#fff!important;color:#222!important;border:1px solid #d6d9d6!important}
+.dacc-c{text-align:center;margin-top:8px}.dacc-c .link{font-size:12.5px;color:#7a807b}
 .pecrow{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #eef0ed;flex-wrap:wrap}
 .pecmid{flex:1;min-width:200px}.pect{font-weight:600;font-size:14px}.pecs{font-size:12.5px;color:#7a807b;margin-top:2px}
 .pecb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}

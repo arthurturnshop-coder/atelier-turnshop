@@ -195,14 +195,18 @@ async function ticketCommander(vid){
 // ---------- Tâche « Devis accepté » : pop-up À faire / À commander ----------
 var DACC=null;
 function daccClose(){var o=document.getElementById("dacc");if(o)o.remove();DACC=null}
+function daccN(){return DACC.pieces.filter(function(l){return l.on}).length}
 function daccRender(){
-  var o=document.getElementById("dacc");if(!o){o=document.createElement("div");o.id="dacc";o.className="cpop";o.style.zIndex="850";document.body.appendChild(o)}
-  var D=DACC;
-  o.innerHTML="<div class='cpbox' style='max-width:640px'><button class='cpx' data-act='daccFerme' title='Fermer'>✕</button><div class='card avbox'><b>"+pcn(D.rid)+" · "+esc(D.client)+"</b><div>"+(D.trott?"🛴 "+esc(D.trott):"")+"</div><div class='muted'>Devis accepté : tout est en stock, ou faut-il commander des pièces ?</div></div>"
+  var o=document.getElementById("dacc");if(!o){o=document.createElement("div");o.id="dacc";o.className="cpop dacc-ov";o.style.zIndex="850";document.body.appendChild(o)}
+  var D=DACC,n=daccN(),bz=D.busy?" disabled":"";
+  o.innerHTML="<div class='dacc'><button class='dacc-x' data-act='daccFerme' title='Fermer'>✕</button>"
+    +"<div class='dacc-h'><span class='pb pb-ok'>"+pcn(D.rid)+"</span><div><div class='dacc-t'>"+esc(D.client)+"</div>"+(D.trott?"<div class='dacc-s'>🛴 "+esc(D.trott)+"</div>":"")+"</div></div>"
+    +"<div class='dacc-q0'>Devis accepté : tout est en stock, ou faut-il commander des pièces ?</div>"
     +(D.msg?"<div class='pmsg'>"+esc(D.msg)+"</div>":"")
-    +(D.pieces.length?"<div class='card'><div class='step'>Pièces à commander</div>"+D.pieces.map(function(l,i){return"<label class='avl' style='display:block;padding:6px 0'><input type='checkbox' data-dacc='"+i+"'"+(l.on?" checked":"")+"> <b>"+esc(l.libelle)+"</b> × "+l.quantite+"</label>"}).join("")+"<div class='actions'><button data-act='daccCmd'"+(D.busy?" disabled":"")+">🛒 Commander les pièces cochées</button></div></div>":"<div class='muted'>Aucune pièce sur ce devis (ou déjà commandées).</div>")
-    +"<div class='actions'><button class='"+(D.pieces.length?"sec":"")+"' data-act='daccFaire'"+(D.busy?" disabled":"")+">✅ Tout est en stock : passer en À faire</button><button class='sec' data-act='daccFerme'>Annuler</button></div></div>"}
-document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.dacc===undefined||!DACC)return;DACC.pieces[+t.dataset.dacc].on=t.checked});
+    +(D.pieces.length?"<div class='dacc-lb'>Pièces du devis</div><div class='dacc-pl'>"+D.pieces.map(function(l,i){return"<label class='dacc-p'><input type='checkbox' data-dacc='"+i+"'"+(l.on?" checked":"")+"><span class='dacc-l'>"+esc(l.libelle)+"</span><span class='dacc-n'>× "+l.quantite+"</span></label>"}).join("")+"</div>":"<div class='muted' style='margin:10px 0'>Aucune pièce sur ce devis (ou déjà commandées).</div>")
+    +"<div class='dacc-f'><button class='dacc-b2' data-act='daccFaire'"+bz+">✅ Tout est en stock : À faire</button>"+(D.pieces.length?"<button id='dacc-cmd' data-act='daccCmd'"+bz+(n?"":" disabled")+">🛒 Commander les pièces cochées ("+n+")</button>":"")+"</div>"
+    +"<div class='dacc-c'><button class='link' data-act='daccFerme'>Annuler</button></div></div>"}
+document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.dacc===undefined||!DACC)return;DACC.pieces[+t.dataset.dacc].on=t.checked;var c=document.getElementById("dacc-cmd");if(c){var k=daccN();c.textContent="🛒 Commander les pièces cochées ("+k+")";c.disabled=!k||DACC.busy}});
 ACTS.tPass=async function(b){
   try{var f=await api("/reparation?id="+b.dataset.rid);
     var pieces=((f.devis&&f.devis.lignes)||[]).filter(function(l){return l.type==="piece"&&!l.commande&&!l.retire&&!/^Livraison à domicile/i.test(l.libelle)}).map(function(l){return{id:l.id,libelle:l.libelle,quantite:l.quantite,on:true}});
