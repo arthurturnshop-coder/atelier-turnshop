@@ -103,7 +103,7 @@ function devisHtml(f){
     +"<input id='ll' class='lb' placeholder='Ex : changement de pneu / pneu 10x3 CST'>"
     +"<input id='lq' class='q' inputmode='decimal' value='1' title='Main-d œuvre : tu peux mettre des heures (1,5 ; 1,25…) = quantité x taux'><input id='lp' class='p' placeholder='Prix € (taux horaire)'>"
     +"<button data-act='addLigne' data-id='"+f.id+"'>Ajouter</button></div>";
-  return"<div class='devis devis2'><div class='dv-g'>"+ajout+"</div><div class='dv-d card'><div class='step'>Devis en cours</div>"+table("Forfaits main-d'œuvre",mo)+table("Pièces détachées",pi)
+  return"<div class='devis devis2 fxdv'><div class='dv-d'>"+table("Pièces",pi)+table("Main-d'œuvre",mo)+"<details class='fxadd'"+(FXADD||!d.lignes.length?" open":"")+" ontoggle='FXADD=this.open'><summary>+ Ajouter une pièce ou une prestation</summary><div class='dv-g'>"+ajout+"</div></details>"
     +(d.remiseMultiCents?"<div class='muted'>Remise totale : -"+eur(d.remiseMultiCents)+"</div>":"")
     +"<div class='tot'>Total du devis : "+eur(d.netCents==null?d.totalCents:d.netCents)+"</div>"
     +upsFicheHtml(f)+payRecap(f)+"<div class='actions'>"+((f.acompte&&f.acompte.facture)?"":"<button class='sec' data-act='facturer' data-m='acompte' data-id='"+f.id+"'>💶 Acompte / paiement d'avance</button>")+((f.acompte&&!f.acompte.facture&&(f.acompte.verseCents-(f.acompte.rembourseCents||0))>0&&estResp())?"<button class='danger' data-act='rembPop' data-m='acompte' data-id='"+f.id+"'>↩ Rembourser le client</button>":"")+(d.lignes.length?(f.acompte&&f.acompte.facture?"<button data-act='voirFacture' data-id='"+f.acompte.facture.id+"'>🧾 Voir / imprimer la facture "+esc(f.acompte.facture.numero||"")+"</button>":"<button data-act='facturer' data-m='paiement' data-id='"+f.id+"'>🧾 Facturer ce devis</button>")+"<button class='sec' data-act='dvEnvoyer' data-id='"+f.id+"'>📧 Envoyer le devis au client</button>":"")+"</div>"
@@ -135,35 +135,64 @@ function prestaBox(f){
   if(xo&&(xo.options||[]).length)h+="<div class='step' style='margin-top:10px'>Options pour "+esc(xo.nom)+"</div><div class='presta'>"+xo.options.map(function(o){return"<button class='sec' data-act='addOpt' data-pid='"+xo.id+"' data-id='"+o.id+"'><b>"+esc(o.nom)+"</b><br><span class='muted'>+"+eur(o.prixCents)+"</span></button>"}).join("")+"</div>";
   if(DEVHINT)h+="<div class='card avbox'><b>"+esc(DEVHINT)+"</b></div>";
   return h}
+var FXADD=false;
+function fxPay(f){var P=payInfo(f);if(P.a.facture)return["Facturé"+(P.a.facture.numero?" "+P.a.facture.numero:""),"ok"];if(P.tot>0&&P.due<=0)return P.due<0?["Trop perçu : à rembourser","warn"]:["Payé en totalité","ok"];if(P.net>0)return["Acompte "+eur(P.net)+" · reste "+eur(P.due),"warn"];return P.tot>0?["Rien de payé","neutre"]:["Devis vide","neutre"]}
+function fxSteps(f){
+  var S=[["reçu","Reçu"],["diagnostic","Diagnostic"],["devis envoyé","Devis envoyé"],["à faire","À faire"],["en réparation","En réparation"],["prêt","Prêt"],["récupéré","Récupéré"]];
+  var piece=f.statut==="en commande"||f.statut==="en attente de pièce";
+  var cur=-1;S.forEach(function(s,i){if(s[0]===f.statut)cur=i});if(piece)cur=2;
+  var h="<div class='fxsteps'>"+S.map(function(s,i){
+    var cls=(i<cur||(piece&&i===2)?"fait":"")+(i===cur&&!piece?" cur":"");
+    var lab="<i></i><span>"+s[1]+"</span>";
+    if(s[0]==="reçu"||s[0]==="devis envoyé")return"<div class='fxst "+cls+"' title='"+(s[0]==="devis envoyé"?"Se met tout seul quand le devis est envoyé au client":"")+"'>"+lab+"</div>";
+    return"<button class='fxst "+cls+"' data-act='setStatut' data-id='"+f.id+"' data-s='"+esc(s[0])+"'>"+lab+"</button>"}).join("")+"</div>";
+  var nx=null;
+  if(f.statut==="reçu")nx=["setStatut","diagnostic","Étape suivante : Diagnostic"];
+  else if(f.statut==="diagnostic")nx=(f.devis.lignes||[]).length?["dvEnvoyer","","Étape suivante : envoyer le devis"]:["setStatut","à faire","Étape suivante : À faire"];
+  else if(f.statut==="devis envoyé"||piece)nx=["setStatut","à faire",piece?"Pièces reçues : passer en À faire":"Devis validé : passer en À faire"];
+  else if(f.statut==="à faire")nx=["setStatut","en réparation","Étape suivante : En réparation"];
+  else if(f.statut==="en réparation")nx=["setStatut","prêt","Étape suivante : Prête"];
+  else if(f.statut==="prêt")nx=["setStatut","récupéré","Étape suivante : Récupérée"];
+  h+="<div class='fxnext'>"+(nx?"<button data-act='"+nx[0]+"' data-id='"+f.id+"'"+(nx[1]?" data-s='"+esc(nx[1])+"'":"")+">"+esc(nx[2])+"</button>":"<span class='tag ok'>Terminée</span>")
+    +"<span class='muted'>Pièces :</span>"+[["en attente de pièce","À commander"],["en commande","En attente de pièce"]].map(function(p){var on=f.statut===p[0];return"<button class='fxchip"+(on?" on":"")+"' data-act='setStatut' data-id='"+f.id+"' data-s='"+esc(on?"à faire":p[0])+"' title='"+(on?"Pièces reçues : repasser en À faire":"")+"'>"+p[1]+"</button>"}).join("")+"</div>";
+  return h}
 function vFiche(){
-  var f=FICHE;
-  var h=subHtml()+"<button class='sec' data-act='fermerFiche' style='position:sticky;top:76px;z-index:9;width:auto;max-width:260px;white-space:nowrap;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.25);background:#fff'>← Retour à la liste</button>"
-    +"<div class='card fiche'><div class='head'><div><div class='big'>"+(f.express?"<span style='color:#c0392b'>⚡ EXPRESS</span> ":"")+pcn(f.id)+" · "+esc(f.client)+(f.phone?" <span style='font-size:15px;font-weight:600;color:#2d6a2d'>📞 "+esc(f.phone)+"</span>":"")+"</div><div>"+esc(f.trottinette)+"</div></div>"
-    +"<div class='actions' style='margin:0'><button data-act='fichePlanif' data-id='"+f.id+"'>📅 Planifier</button><button class='sec' data-act='rdvPop' data-id='"+f.id+"' title='Le client revient : jour et heure du rendez-vous'>📅 Rendez-vous</button><button class='sec' data-act='pecPrint' data-id='"+f.id+"'>Ticket de prise en charge</button>"+pecNbSelect(f.id)+"<button class='sec' data-act='docPrint' data-mode='devis' data-id='"+f.id+"'>Ticket devis</button><button class='sec' data-act='docPrint' data-mode='facture' data-id='"+f.id+"'>Ticket facture</button><button class='sec' data-act='pOpenCli' data-cid='"+f.customerId+"'>Voir le profil du client</button>"
-    +(estResp()?"<button class='danger' data-act='supprFiche' data-id='"+f.id+"'>Supprimer</button>":"")+"</div></div>"
-    +"<div class='step' style='margin-top:4px'>Statut</div><div class='stbtns'>"+ST.map(function(s){if(s==="reçu"&&f.statut!=="reçu")return"";if(s==="devis envoyé"&&s!==f.statut)return"<button class='dis' disabled title='Se met tout seul quand tu envoies le devis au client'>"+esc(s)+" (auto)</button>";return"<button class='"+(s===f.statut?"on":"")+"' data-act='setStatut' data-id='"+f.id+"' data-s='"+esc(s)+"'>"+esc(stLib(s))+"</button>"}).join("")+"</div>"
-    +cmdCard(f)
+  var f=FICHE,P=payInfo(f),pay=fxPay(f);
+  var plus=[];
+  plus.push("<button class='"+(f.sousGarantie?"on":"")+"' data-act='setGarantie' data-id='"+f.id+"' data-v='"+(f.sousGarantie?0:1)+"'>"+(f.sousGarantie?"Sous garantie ✓ (retirer)":"Sous garantie : ouvrir le suivi (RMA, factures)")+"</button>");
+  if(f.statut!=="récupéré")plus.push("<button data-act='depDepuisPC' data-id='"+f.id+"'>Mettre en dépôt-vente</button>");
+  if(f.statut!=="récupéré"&&(f.devis.lignes||[]).some(function(l){return l.type==="piece"}))plus.push("<button data-act='archPec' data-id='"+f.id+"'>Juste une commande client : sortir de l'atelier</button>");
+  if(f.enMagasin!==false&&(f.statut==="diagnostic"||f.statut==="reçu"||f.statut==="à faire"))plus.push("<button data-act='pasArrivee' data-id='"+f.id+"'>Trottinette pas laissée : sortir du diagnostic</button>");
+  if(estResp())plus.push("<button class='rouge' data-act='supprFiche' data-id='"+f.id+"'>Supprimer la prise en charge</button>");
+  var h=subHtml()+"<div class='fx'>"
+    +"<div class='card fxh'><div class='fxh1'><div class='fxid'><button class='link fxback' data-act='fermerFiche'>← Atelier</button>"
+    +"<div class='fxt'>"+(f.express?"<span class='fxexp'>EXPRESS</span> ":"")+pcn(f.id)+" · "+esc(f.client)+"</div>"
+    +"<div class='fxs'>"+(f.phone?"<a href='tel:"+esc(f.phone)+"'>"+esc(f.phone)+"</a> · ":"")+"<button class='link' data-act='pOpenCli' data-cid='"+f.customerId+"'>Profil client</button></div>"
+    +"<div class='fxs'><b>"+esc(f.trottinette)+"</b> · déposée le "+esc(day(f.dateDepot))+(f.boite?" · casier "+esc(f.boite):"")+(f.sousGarantie?" · <span class='tag'>Sous garantie</span>":"")+"</div></div>"
+    +"<div class='fxtot'><span>Total du devis</span><b>"+(P.tot>0?eur(P.tot):"—")+"</b><span class='tag "+pay[1]+"'>"+esc(pay[0])+"</span></div></div>"
+    +"<div class='fxbtns'><button class='sec' data-act='fichePlanif' data-id='"+f.id+"'>Planifier</button><button class='sec' data-act='rdvPop' data-id='"+f.id+"'>Rendez-vous</button>"
+    +"<details class='fxmenu'><summary class='fxsum'>Imprimer ▾</summary><div class='fxpop'><div class='fxpecp'><button data-act='pecPrint' data-id='"+f.id+"'>Ticket de prise en charge</button>"+pecNbSelect(f.id)+"</div><button data-act='docPrint' data-mode='devis' data-id='"+f.id+"'>Ticket devis</button><button data-act='docPrint' data-mode='facture' data-id='"+f.id+"'>Ticket facture</button></div></details>"
+    +"<details class='fxmenu fxr'><summary class='fxsum fxghost'>Plus ▾</summary><div class='fxpop'>"+plus.join("")+"</div></details></div>"
+    +fxSteps(f)+"</div>"
+    +(P.tot>0&&P.due<=0&&!P.a.facture&&(f.statut==="reçu"||f.statut==="diagnostic")?"<div class='fxalert'>Déjà payée mais toujours en « "+esc(f.statut)+" » : pense à avancer la réparation.</div>":"")
     +(f.pieceArrivee?"<div class='card avbox'><b>Pièce arrivée : prévenir le client</b><div class='muted'>"+esc(f.phone||"")+" "+esc(f.email||"")+"</div><div class='actions'>"+(f.email?"<a class='btn' href='mailto:"+esc(f.email)+"?subject="+encodeURIComponent("Votre pièce est arrivée - TURN Shop")+"&body="+encodeURIComponent("Bonjour, la pièce pour votre "+f.trottinette+" est arrivée. Nous pouvons poursuivre la réparation. L'équipe TURN Shop")+"'>Envoyer un email</a>":"")+"<button data-act='clientPrevenu' data-id='"+f.id+"'>Client prévenu</button></div></div>":"")
-    +((f.remarques||"").indexOf("Autorisations client")===0?"<div class='card avbox'><b>🔧 "+esc(f.remarques)+"</b><div class='muted'>Si tu changes une pièce non prévue : ajoute-la au devis puis envoie l extension de devis au client.</div></div>":"")
-    +(f.avisRemiseDispo?"<div class='card avbox'><b>🎁 Avis Google : −5 € offerts</b><div class='muted'>Le client a laissé un avis : −5 € sur cette réparation (une seule fois).</div><div class='actions'><button data-act='avisRemise' data-id='"+f.id+"'>Appliquer −5 € au devis</button></div></div>":"")
-    +recoCard(f)
-    +phCard(f)
+    +((f.remarques||"").indexOf("Autorisations client")===0?"<div class='card avbox'><b>"+esc(f.remarques)+"</b><div class='muted'>Si tu changes une pièce non prévue : ajoute-la au devis puis envoie l extension de devis au client.</div></div>":"")
+    +(f.avisRemiseDispo?"<div class='card avbox'><b>Avis Google : −5 € offerts</b><div class='muted'>Le client a laissé un avis : −5 € sur cette réparation (une seule fois).</div><div class='actions'><button data-act='avisRemise' data-id='"+f.id+"'>Appliquer −5 € au devis</button></div></div>":"")
     +(f.source==="web"?webHtml(f):"")
-    +"<div class='muted'>"+(f.phone?esc(f.phone)+" · ":"")+"Dépôt "+esc(day(f.dateDepot))+"</div>"
-    +(f.enMagasin===false?"<div class='tag warn' style='margin:6px 0'>Trottinette pas en magasin</div><button data-act='arrivee' data-id='"+f.id+"' data-fiche='1'>Trottinette arrivée</button>":((f.statut==="diagnostic"||f.statut==="reçu"||f.statut==="à faire")?"<button class='sec' data-act='pasArrivee' data-id='"+f.id+"' style='margin:6px 0'>🚫 Trottinette pas laissée : sortir du diagnostic</button>":""))
-    +(f.aClasser?"<div class='card' style='margin:10px 0;background:#e8f5e9'><b>✅ Devis validé : à classer</b><div class='muted'>Choisis où ranger ce dossier : il sortira de la vue « Devis validé ».</div><div class='actions'><button data-act='classerDevis' data-id='"+f.id+"' data-s='à faire'>✅ À faire</button><button data-act='classerDevis' data-id='"+f.id+"' data-s='en attente de pièce'>🛒 À commander</button><button class='sec' data-act='classerDevis' data-id='"+f.id+"'>✔ Classer sans changer le statut</button></div></div>":"")
-    +(f.statut==="devis envoyé"?(f.devisAccepte?"<div class='card' style='margin:10px 0;background:#e8f5e9'><b>✅ Devis validé par le client : à toi de décider</b><div class='muted'>Toutes les pièces sont en stock ? Ou faut-il en commander ?</div><div class='actions'><button data-act='setStatut' data-id='"+f.id+"' data-s='à faire'>✅ À faire</button><button data-act='setStatut' data-id='"+f.id+"' data-s='en attente de pièce'>🛒 À commander</button></div></div>":"<div class='card' style='margin:10px 0;background:#fff8e1'><b>⏳ En attente de validation du client</b><div class='actions'><button data-act='setStatut' data-id='"+f.id+"' data-s='à faire'>✅ Devis validé : passer en « À faire »</button><button class='sec' data-act='setStatut' data-id='"+f.id+"' data-s='en attente de pièce'>🛒 Validé : À commander</button></div></div>"):"")+"<div class='actions' style='margin:10px 0 0'>"+(f.statut!=="récupéré"?"<button class='sec' data-act='depDepuisPC' data-id='"+f.id+"' title='Le client veut la mettre en dépôt-vente : la prise en charge reste, sa remise en état est déduite à la vente'>🏷 Mettre en dépôt-vente</button>":"")+(f.statut!=="récupéré"&&(f.devis.lignes||[]).some(function(l){return l.type==="piece"})?"<button class='sec' data-act='archPec' data-id='"+f.id+"' title='Pas de réparation (ou trott repartie) : on garde seulement les pièces commandées pour le client'>📦 C'est juste une commande client (pas de réparation) : sortir de l'atelier</button>":"")+"</div>"
-    +"<button class='"+(f.sousGarantie?"":"sec")+"' data-act='setGarantie' data-id='"+f.id+"' data-v='"+(f.sousGarantie?0:1)+"' style='margin-top:8px;padding:12px 18px;font-size:16px;font-weight:800;"+(f.sousGarantie?"":"border:2px solid var(--vert);")+"'>"+(f.sousGarantie?"🛡 SOUS GARANTIE ✓ (clique pour retirer)":"🛡 Cette réparation est sous garantie ?")+"</button>"+(f.sousGarantie?"":"<div class='muted'>Clique pour ouvrir le suivi garantie : N° RMA, factures, demande au fournisseur.</div>")+"</div>"
-    +(/à préciser/i.test(f.trottinette||"")?"<div class='card' style='border:2px solid #e67e22;background:#fff4e5'><b>🛴 Trottinette à préciser</b><div class='muted'>Elle a été créée sans marque ni modèle (depuis un devis ou la caisse). Renseigne-la :</div><div class='cre-2'><input id='fm-m' placeholder='Marque' list='dl-marques' autocomplete='off'><input id='fm-mo' placeholder='Modèle'></div><input id='fm-s' placeholder='N° de série (facultatif)' style='margin-top:6px'>"+marqDL()+"<button data-act='trotMaj' data-t='"+f.trottinetteId+"' data-id='"+f.id+"'>Enregistrer la trottinette</button></div>":"")
-    +"<div class='fiche2 fiche3'><div class='card fusion' style='margin:0'>"+codeCard(f)+boiteCard(f)+repdayCard(f)+affairesCard(f)+"</div>"
-    +"<div class='card pan' style='margin:0'><div class='step'>Description de la panne</div><textarea id='fp' rows='3'>"+esc(f.panne)+"</textarea>"
-    +"<div class='step'>Commentaire interne (visible seulement par TURN)</div><textarea id='fc' rows='3' placeholder='Ce que le client a demandé, ce qu il faudrait lui proposer...'>"+esc(f.commentaireInterne||"")+"</textarea>"
-    +"<button data-act='saveFiche' data-id='"+f.id+"'>Enregistrer la description et le commentaire</button></div></div>"
+    +(f.enMagasin===false?"<div class='card avbox'><b>Trottinette pas encore en magasin</b><div class='actions'><button data-act='arrivee' data-id='"+f.id+"' data-fiche='1'>Trottinette arrivée</button></div></div>":"")
+    +(f.aClasser?"<div class='card avbox'><b>Devis validé : à classer</b><div class='muted'>Choisis où ranger ce dossier : il sortira de la vue « Devis validé ».</div><div class='actions'><button data-act='classerDevis' data-id='"+f.id+"' data-s='à faire'>À faire</button><button data-act='classerDevis' data-id='"+f.id+"' data-s='en attente de pièce'>À commander</button><button class='sec' data-act='classerDevis' data-id='"+f.id+"'>Classer sans changer le statut</button></div></div>":"")
+    +(f.statut==="devis envoyé"&&f.devisAccepte?"<div class='card avbox'><b>Devis validé par le client</b><div class='muted'>Toutes les pièces sont en stock ? Ou faut-il en commander ?</div><div class='actions'><button data-act='setStatut' data-id='"+f.id+"' data-s='à faire'>À faire</button><button class='sec' data-act='setStatut' data-id='"+f.id+"' data-s='en attente de pièce'>À commander</button></div></div>":"")
+    +(/à préciser/i.test(f.trottinette||"")?"<div class='card avbox'><b>Trottinette à préciser</b><div class='muted'>Elle a été créée sans marque ni modèle (depuis un devis ou la caisse). Renseigne-la :</div><div class='cre-2'><input id='fm-m' placeholder='Marque' list='dl-marques' autocomplete='off'><input id='fm-mo' placeholder='Modèle'></div><input id='fm-s' placeholder='N° de série (facultatif)' style='margin-top:6px'>"+marqDL()+"<button data-act='trotMaj' data-t='"+f.trottinetteId+"' data-id='"+f.id+"'>Enregistrer la trottinette</button></div>":"")
+    +cmdCard(f)
+    +"<div class='fxgrid'><div class='fxmain'>"
+    +"<div class='card fxdevis'><div class='fxh2'><b>Devis</b><span class='muted'>Prix TTC</span></div>"+devisHtml(f)+"</div>"
     +garantieHtml(f)+(f.sousGarantie?facturesAchatHtml(f):"")+gardeHtml(f)
-    +msgCard(f)
-    +"<div class='card'><div class='step'>Devis</div>"+devisHtml(f)+"</div>"
-    +"<div class='card'><div class='step'>Historique</div>"+(f.journal||[]).slice().reverse().map(function(j){return"<div class='hist'>"+esc(dayHour(j.date))+" · "+esc(j.texte)+"</div>"}).join("")
-    +"<input id='fn' placeholder='Ajouter une note à l historique'><button class='sec' data-act='addNote' data-id='"+f.id+"'>Ajouter la note</button></div>";
+    +"<div class='card fxpan'><label><span>Panne décrite par le client</span><textarea id='fp' rows='3'>"+esc(f.panne)+"</textarea></label><label><span>Commentaire interne (jamais vu par le client)</span><textarea id='fc' rows='3' placeholder='Ce que le client a demandé, ce qu il faudrait lui proposer...'>"+esc(f.commentaireInterne||"")+"</textarea></label><div><button class='sec' data-act='saveFiche' data-id='"+f.id+"'>Enregistrer</button></div></div>"
+    +recoCard(f)
+    +"<details class='card fxmsg'><summary>Envoyer un message au client (e-mail ou SMS)</summary>"+msgCard(f)+"</details>"
+    +"<div class='card fxhist'><div class='fxh2'><b>Historique</b></div>"+(f.journal||[]).slice().reverse().map(function(j){return"<div class='hist'><span class='muted'>"+esc(dayHour(j.date))+"</span> "+esc(j.texte)+"</div>"}).join("")
+    +"<div class='fxnote'><input id='fn' placeholder='Ajouter une note à l historique'><button class='sec' data-act='addNote' data-id='"+f.id+"'>Ajouter</button></div></div>"
+    +"</div><div class='fxside'><div class='card'><div class='fxh2'><b>Infos atelier</b></div>"+repdayCard(f)+boiteCard(f)+codeCard(f)+affairesCard(f)+phCard(f)+"</div></div></div></div>";
   app.innerHTML=h}
 function cmdCard(f){
   if(!f.commandes||!f.commandes.length)return"";
