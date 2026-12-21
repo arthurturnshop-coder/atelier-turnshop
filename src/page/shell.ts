@@ -486,6 +486,32 @@ body:has(.acc){background:#f4f4f2}
 .clo1 .clot td.cok{color:#2e6b45;font-weight:700}.clo1 .clot td.cko{color:#b42318;font-weight:700}
 .clo1 .climsg{padding:10px 12px;border-radius:8px;background:#f4f4f2;color:#666;font-size:13px;margin:8px 0}
 .clo1 .climsg.ok{background:#e1f1e5;color:#2e6b45;font-weight:700}.clo1 .climsg.ko{background:#fdecea;color:#b42318;font-weight:700}
+
+/* Atelier : design arrondi de la maquette */
+body:is(:has(#vues),:has(#pl)){background:#f4f4f2}
+body:is(:has(#vues),:has(#pl)) .sub{display:flex;align-items:center;gap:6px;margin:0 0 12px}
+body:is(:has(#vues),:has(#pl)) .sub button{flex:0 0 auto!important;min-height:34px;margin:0;border-radius:10px!important;border:1px solid #dcdcd6!important;background:#fff!important;color:#111!important;font-size:13px;font-weight:600;padding:4px 14px}
+body:is(:has(#vues),:has(#pl)) .sub button[data-act=subEnc]{border-color:transparent!important;background:none!important;color:#666!important}
+body:is(:has(#vues),:has(#pl)) .sub button[data-act=subEnc]:not(.sec){background:#fff!important;color:#111!important;border-color:#e2e2dc!important;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+body:is(:has(#vues),:has(#pl)) .sub button[data-act=creer]:not(.sec){background:#1d6b24!important;border-color:#1d6b24!important;color:#fff!important}
+body:is(:has(#vues),:has(#pl)) .vues{gap:6px;margin:0 0 12px}
+body:is(:has(#vues),:has(#pl)) .vues button[class]{flex:0 0 auto;min-height:32px;margin:0;border-radius:999px!important;border:1px solid #dcdcd6!important;background:#fff!important;color:#333!important;font-size:13px;font-weight:600;padding:2px 12px}
+body:is(:has(#vues),:has(#pl)) .vues button.on[class]{background:#111!important;border-color:#111!important;color:#fff!important}
+body:is(:has(#vues),:has(#pl)) .vues button b{margin-left:6px;background:#efefeb;color:#555;border-radius:999px;padding:0 7px;font-size:12px}
+body:is(:has(#vues),:has(#pl)) .vues button.on b{background:rgba(255,255,255,.22);color:#fff}
+body:has(#vues) .kan{grid-template-columns:repeat(6,minmax(215px,1fr));gap:12px}
+body:has(#vues) .kcol{background:#ebebe7;border:0;border-radius:14px;padding:10px}
+body:has(#vues) .khead{display:flex;align-items:center;gap:7px;border:0!important;text-transform:none;letter-spacing:0;font-size:13px;color:#111!important;padding:2px 4px 6px}
+body:has(#vues) .khead::before{content:"";width:8px;height:8px;border-radius:50%;background:#999}
+body:has(#vues) .khead.k-rdv::before{background:#2f6fd0}body:has(#vues) .khead.k-dg::before{background:#2471a3}body:has(#vues) .khead.k-af::before{background:#1d6b24}body:has(#vues) .khead.k-rp::before{background:#e67e22}body:has(#vues) .khead.k-ap::before{background:#c0392b}body:has(#vues) .khead.k-pr::before{background:#1d6b24}
+body:has(#vues) .khead b{float:none;margin-left:2px;color:#777;font-weight:600}
+body:has(#vues) .kcol .tk,body:has(#vues) .grid .tk{border:1px solid #e6e6e1!important;border-radius:12px!important;background:#fff;padding:10px 12px;margin:8px 0;box-shadow:0 1px 2px rgba(0,0,0,.04);font-size:13px}
+body:has(#vues) .tk.ex{box-shadow:0 0 0 2px #c0392b;background:#fff5f4}
+body:has(#vues) .tk .l1{font-size:13px}
+body:has(#vues) .tk .tag{border-radius:999px!important;font-size:11px;padding:1px 8px}
+body:has(#vues) .kvide{padding:6px 4px;font-size:12px}
+body:has(#pl) #pl button,body:has(#pl) #pl .card,body:has(#pl) #pl input,body:has(#pl) #pl select{border-radius:10px!important}
+body:has(#pl) #pl .card{background:#fff;border:1px solid #e6e6e1}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
