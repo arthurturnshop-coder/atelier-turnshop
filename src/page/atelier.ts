@@ -27,7 +27,7 @@ function subHtml(){
 function vEnc(){
   if(ATSUB==="planning"){
     if(!PJOUR)PJOUR=aujourdhui();
-    if(!PMAG)PMAG=magDefaut();
+    if(MAG=="Rouen"||MAG=="Amiens"){if(PMAG!==MAG){PMAG=MAG;PSEL=null;PPEND=null;PTECH=""}}else if(!PMAG)PMAG=magDefaut();
     app.innerHTML=subHtml()+"<div id='pl'>Chargement…</div>";
     loadPlan();
     return}
