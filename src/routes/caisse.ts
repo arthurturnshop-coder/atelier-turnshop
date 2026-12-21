@@ -8,7 +8,7 @@ import { commandesActives, creerCommandeShopify } from "./commandes";
 import { envoyerAvis } from "../automatisations";
 import { remiseMulti } from "./prestations";
 import { avantagesActifs, contexteClient, estApplicable, remiseDe } from "./avantages";
-import { AppError, clean, signature } from "../util";
+import { AppError, clean, signature, magDe } from "../util";
 import { vendeurParMdp } from "./caissier";
 import { createHmac } from "node:crypto";
 import { brevoConfigure, envoiEmail } from "../brevo";
@@ -255,11 +255,12 @@ async function detailVente0(v: any) {
 app.get("/api/caisse/historique", async (c) => {
   const id = Number(c.req.query("clientId"));
   const jour = c.req.query("jour") === "1";
+  const mag = magDe(c);
   const rows = (jour
-    ? await sql`SELECT v.*, trim(cl.prenom || ' ' || cl.nom) AS client_nom FROM ventes v LEFT JOIN clients cl ON cl.id = v.client_id WHERE (v.cree_le AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date ORDER BY v.id DESC LIMIT 300`
+    ? await sql`SELECT v.*, trim(cl.prenom || ' ' || cl.nom) AS client_nom FROM ventes v LEFT JOIN clients cl ON cl.id = v.client_id WHERE (v.cree_le AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date AND (${mag}::text IS NULL OR v.magasin IS NULL OR v.magasin = ${mag}) ORDER BY v.id DESC LIMIT 300`
     : id > 0
     ? await sql`SELECT v.*, trim(cl.prenom || ' ' || cl.nom) AS client_nom FROM ventes v LEFT JOIN clients cl ON cl.id = v.client_id WHERE v.client_id = ${id} ORDER BY v.id DESC LIMIT 30`
-    : await sql`SELECT v.*, trim(cl.prenom || ' ' || cl.nom) AS client_nom FROM ventes v LEFT JOIN clients cl ON cl.id = v.client_id WHERE (v.cree_le AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date ORDER BY v.id DESC LIMIT 30`) as any[];
+    : await sql`SELECT v.*, trim(cl.prenom || ' ' || cl.nom) AS client_nom FROM ventes v LEFT JOIN clients cl ON cl.id = v.client_id WHERE (v.cree_le AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date AND (${mag}::text IS NULL OR v.magasin IS NULL OR v.magasin = ${mag}) ORDER BY v.id DESC LIMIT 30`) as any[];
   const ventes = [];
   for (const r of rows) ventes.push(await detailVente(r));
   return c.json({ ventes });
