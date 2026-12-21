@@ -278,12 +278,12 @@ function caisseAcc(hLeft,brut,net,rem,aco){
   var r="<div class='tk'><div class='tkh'><b>Ticket en cours</b>"+(PAN.length?"<span class='muted'>"+PAN.length+" article"+(PAN.length>1?"s":"")+"</span>":"")+"</div>";
   if(!PAN.length)r+="<div class='muted'>Panier vide. Scanne ou choisis un article.</div>";
   r+=PAN.map(function(l,i){
-    return"<div class='tkl'><div class='tkl1'><div class='tkn'>"+esc(l.libelle)+" <span class='tag warn pmtag' style='"+((l.prix0!==undefined&&l.prix0!==l.prix)?"":"display:none")+"'>Prix manuel</span></div><b>"+eur(ligneCents(l))+"</b></div>"
-    +"<div class='muted tku'><input class='tkp' value='"+esc(l.prix)+"' data-act='cPrix' data-i='"+i+"'> € / unité"+((l.barcode||l.sku)?" · "+(l.barcode?"EAN "+esc(l.barcode):"sku "+esc(l.sku)):"")+(l.emplacement?" · 📍 "+esc(l.emplacement):"")+"</div>"
+    var rem=l.trott?"":"<span class='cxrem'>Remise"+(lnRemC(l)?" (-"+eur(lnRemC(l))+")":"")+" <select data-remt='"+i+"'><option value='eur'"+(l.remT==="pct"?"":" selected")+">en €</option><option value='pct'"+(l.remT==="pct"?" selected":"")+">en %</option></select><input data-remv='"+i+"' class='cxrm' inputmode='decimal' value='"+esc(l.remV||"")+"' placeholder='"+(l.remT==="pct"?"ex : 10":"ex : 5")+"'></span>";
+    return"<div class='tkl tkl3'><div class='tkl1'><div class='tkn'>"+esc(l.libelle)+" <span class='tag warn pmtag' style='"+((l.prix0!==undefined&&l.prix0!==l.prix)?"":"display:none")+"'>Prix manuel</span></div>"
+    +"<div class='qty'><button class='sec' data-act='cQteD' data-i='"+i+"' data-d='-1'>−</button><span>"+l.quantite+"</span><button class='sec' data-act='cQteD' data-i='"+i+"' data-d='1'>+</button></div><b>"+eur(ligneCents(l))+"</b></div>"
+    +"<div class='muted tku'><input class='tkp' value='"+esc(l.prix)+"' data-act='cPrix' data-i='"+i+"'> € / unité"+((l.barcode||l.sku)?" · "+(l.barcode?"EAN "+esc(l.barcode):"sku "+esc(l.sku)):"")+(l.emplacement?" · 📍 "+esc(l.emplacement):"")+rem+"</div>"
     +serieHtml(l,i)
-    +"<div class='tkl2'><div class='qty'><button class='sec' data-act='cQteD' data-i='"+i+"' data-d='-1'>−</button><span>"+l.quantite+"</span><button class='sec' data-act='cQteD' data-i='"+i+"' data-d='1'>+</button></div>"
-    +"<div class='tkr'>"+((CREP||l.trott)?"":"<label class='muted'><input type='checkbox' style='width:auto;margin:0 4px 0 0' data-cmdln='"+i+"'"+(l.cmd?" checked":"")+"> À commander</label>")+"<button class='link rouge' data-act='cDel' data-i='"+i+"'>Retirer</button></div></div>"
-    +(l.trott?"":"<details class='tkrem'"+(l.remV?" open":"")+"><summary>Remise"+(lnRemC(l)?" : -"+eur(lnRemC(l)):"")+"</summary><div class='remrow'><select data-remt='"+i+"'><option value='eur'"+(l.remT==="pct"?"":" selected")+">en €</option><option value='pct'"+(l.remT==="pct"?" selected":"")+">en %</option></select><input data-remv='"+i+"' inputmode='decimal' value='"+esc(l.remV||"")+"' placeholder='"+(l.remT==="pct"?"ex : 10":"ex : 5")+"'></div></details>")+"</div>"}).join("");
+    +"<div class='tkl2'>"+((CREP||l.trott)?"<span></span>":"<label class='muted'><input type='checkbox' style='width:auto;margin:0 4px 0 0' data-cmdln='"+i+"'"+(l.cmd?" checked":"")+"> À commander</label>")+"<button class='link rouge' data-act='cDel' data-i='"+i+"'>Retirer</button></div></div>"}).join("");
   if(typeof CONS!=="undefined"&&CONS&&CONS.upsell)r+="<div class='upsrap'>Upsell du jour : "+esc(CONS.upsell)+"</div>";
   r+=cUpsHtml();
   var nonT=PAN.map(function(l,i){return{l:l,i:i}}).filter(function(x){return !x.l.trott});

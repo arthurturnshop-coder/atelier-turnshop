@@ -605,6 +605,14 @@ body:has(.cx) .cmcseg button.cmcrouge{color:#b91c1c}
 body:has(.cx) .cmcvert{color:#3d6b47;font-size:17px}
 body:has(.cx) .cxck{display:inline-flex;gap:6px;align-items:center;margin-right:16px;font-size:13px}
 body:has(.cx) .cxck input{width:auto;margin:0}
+
+.acc .tkl3 .tkl1{align-items:center}.acc .tkl3 .tkn{flex:1}.acc .tkl3 .qty{display:inline-flex;align-items:center;gap:6px}.acc .tkl3 .qty button{width:24px;height:24px;padding:0;border-radius:50%!important}
+.acc .tkl3 .cxrem{display:inline-flex;align-items:center;gap:4px;margin-left:auto}.acc .tkl3 .cxrem select{width:auto;margin:0;padding:3px 6px;font-size:11.5px}.acc .tkl3 .cxrem input{width:70px;margin:0;padding:3px 6px;font-size:11.5px}
+
+.acc .paytiles{gap:6px}.acc button.pt,.acc button.pt.ptv{background:#fff!important;color:#222!important;border:1px solid #dcdcd6!important;border-radius:8px!important;min-height:44px;flex-direction:column}
+.acc button.pt:hover{background:#eaf2ec!important;border-color:#2d5a3d!important}.acc button.pt b{font-size:13px;font-weight:600}.acc button.pt span{font-size:10.5px;color:#7a807b!important}
+.acc .tkpay{border-top:1px solid #e3e5e0;padding-top:10px}.acc .tkpay span{font-weight:500}.acc .tkpay b{font-size:26px}
+.acc details.mixte{margin-top:8px;font-size:12px}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
