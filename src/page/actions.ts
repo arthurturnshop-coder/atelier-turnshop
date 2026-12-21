@@ -129,7 +129,7 @@ var ACTS={
   facturer:async function(b){
     if(PAN.length&&!confirm("Le panier de la caisse n'est pas vide : le remplacer par ce devis ?"))return;
     try{var f=FICHE;var d=await api("/caisse/client?id="+f.customerId);
-      PAN=f.devis.lignes.map(function(l){var sr=String(l.series||"").split(",").map(function(x){return x.trim()}).filter(Boolean);return{libelle:l.libelle,quantite:l.quantite,prix:String(l.prixCents/100).replace(".",","),type:l.type,variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||"",trott:sr.length>0,series:sr}});
+      PAN=f.devis.lignes.map(function(l){var sr=String(l.series||"").split(",").map(function(x){return x.trim()}).filter(Boolean);var og=(l.origineCents!=null&&l.origineCents>l.prixCents&&!sr.length);return{libelle:l.libelle,quantite:l.quantite,prix:String((og?l.origineCents:l.prixCents)/100).replace(".",","),remT:"eur",remV:og?String((l.origineCents-l.prixCents)*l.quantite/100).replace(".",","):"",type:l.type,variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||"",trott:sr.length>0,series:sr}});
       if(f.garde&&f.garde.fraisCents>0)PAN.push({libelle:"Gardiennage ("+f.garde.joursFrais+" jours x "+(f.garde.prixCents/100)+" EUR)",quantite:f.garde.joursFrais,prix:String(f.garde.prixCents/100).replace(".",","),type:"article",variantId:"",sku:""});
       CACO=f.acompte?f.acompte.resteCents:0;
       CCLI=d.client;CFID=d.fidelite;CUSE=false;CAVON=[];CREC=null;CHOPEN=0;CREP=f.id;CAFF=f.affaires||[];CRAFF=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";
@@ -162,7 +162,7 @@ var ACTS={
     if(due>0){var pm=pxCents(v("ac-m"));if(pm!==due){if(!confirm("Le montant saisi ("+eur(pm)+") ne correspond pas au solde ("+eur(due)+"). Encaisser le solde complet de "+eur(due)+" en "+({carte:"carte",especes:"espèces",virement:"virement"}[ACM])+" ?"))return}}
     var rendu=(ACM==="especes"&&due>0)?pxCents(v("ac-r"))-due:0;
     try{var mdpC=await demandeCode("Qui encaisse ?");if(mdpC===null)return;
-      var lignes=f.devis.lignes.map(function(l){return{libelle:l.libelle,quantite:l.quantite,prix:String(l.prixCents/100).replace(".",","),type:l.type,variantId:l.variantId||"",sku:l.sku||""}});
+      var lignes=f.devis.lignes.map(function(l){var og=(l.origineCents!=null&&l.origineCents>l.prixCents);return{libelle:l.libelle,quantite:l.quantite,prix:String((og?l.origineCents:l.prixCents)/100).replace(".",","),remT:"eur",remV:og?String((l.origineCents-l.prixCents)*l.quantite/100).replace(".",","):"",type:l.type,variantId:l.variantId||"",sku:l.sku||""}});
       if(f.garde&&f.garde.fraisCents>0)lignes.push({libelle:"Gardiennage ("+f.garde.joursFrais+" jours x "+(f.garde.prixCents/100)+" EUR)",quantite:f.garde.joursFrais,prix:String(f.garde.prixCents/100).replace(".",","),type:"article",variantId:"",sku:""});
       var c=await api("/caisse/client?id="+f.customerId);
       var pay=due>0?[{moyen:ACM,montant:String(due/100).replace(".",",")}]:[];

@@ -122,7 +122,7 @@ async function cartVersDevis(){
   var nom=CCLI?CCLI.name:(prompt("Nom du client ? (laisse vide pour un devis sans nom)")||"").trim();
   var tel=CCLI?(CCLI.phone||""):"";
   if(!CCLI&&nom){tel=(prompt("Téléphone du client (sa fiche client sera créée) ?")||"").trim();if(!tel)return null}
-  var r=await api("/devis-simples",{clientId:CCLI?CCLI.id:0,nom:nom,telephone:tel,email:CCLI?(CCLI.email||""):"",lignes:PAN.map(function(l){return{libelle:l.libelle,quantite:l.quantite,prix:l.prix,variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||"",series:(l.series||[]).filter(Boolean).join(",")}})});
+  var r=await api("/devis-simples",{clientId:CCLI?CCLI.id:0,nom:nom,telephone:tel,email:CCLI?(CCLI.email||""):"",lignes:PAN.map(function(l){return{libelle:l.libelle,quantite:l.quantite,prix:netPrix(l),variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||"",series:(l.series||[]).filter(Boolean).join(",")}})});
   return r}
 function cartVide(){CDROP=false;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CMSG="";CCLI=null;CFID=null;CUSE=false;CAVON=[];CREP=null;CACO=0}
 ACTS.cEnDevis=async function(){

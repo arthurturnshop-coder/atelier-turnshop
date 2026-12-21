@@ -54,6 +54,7 @@ function avApplicable(a,brut){
 function avRemise(a,brut){if(a.effet==="euros")return Math.round(a.valeur*100);if(a.effet==="pourcent")return Math.round((a.portee==="pieces"?basePieces():brut)*a.valeur/100);return 0}
 function avChoisis(brut){return(CAV||[]).filter(function(a){return avApplicable(a,brut)&&CAVON.indexOf(a.id)>=0})}
 function lnRemC(l){var v=Number(String(l.remV||"").replace(",","."))||0;if(!(v>0)||l.trott)return 0;var b=l.quantite*pxCents(l.prix);return Math.min(b,l.remT==="pct"?Math.round(b*Math.min(100,v)/100):Math.round(v*100))}
+function netPrix(l){var r=lnRemC(l);if(!r)return l.prix;return((l.quantite*pxCents(l.prix)-r)/Math.max(1,l.quantite)/100).toFixed(2).replace(".",",")}
 function lnRemTotal(){return PAN.reduce(function(s,l){return s+lnRemC(l)},0)}
 function avRemTotal(brut){var reste=brut-lnRemTotal(),s=lnRemTotal();avChoisis(brut).forEach(function(a){var c=Math.min(avRemise(a,brut),reste);reste-=c;s+=c});return s+multiRem(brut)}
 function avLabel(a){return a.effet==="euros"?"-"+a.valeur+" €":a.effet==="pourcent"?"-"+a.valeur+" %":"cadeau offert"}
