@@ -652,6 +652,15 @@ body:has(.cx) .cxck input{width:auto;margin:0}
 .cxac .seg button.on{background:#fff!important;color:#111!important;box-shadow:0 1px 2px rgba(0,0,0,.1)}
 .acc button.pt span{display:none}.acc button.pt b{font-size:12px!important;font-weight:600}
 .acc button.pt:hover{background:#fff!important;color:#111!important}
+
+.caplab{font-size:12px;color:#7a807b;font-weight:600;margin:12px 0 2px}
+.caxt{display:flex;justify-content:space-between;align-items:center;margin-top:5px}.caxt .cxseg{margin:0}
+.caxt .link.rouge{font-size:12px;min-height:0;padding:0}
+.cxac{background:none!important;padding:0!important}
+.cxac .caplab{margin-top:12px}
+
+.acc .cR{position:sticky;top:104px;align-self:start}
+.acc .cgrid{align-items:start}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;

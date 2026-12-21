@@ -67,10 +67,10 @@ function vCreer(){
     var T=creTot();
     if((CRE.lns||[]).length)h+=CRE.lns.map(function(l,i){return caLn({name:esc(l.libelle),q:caQ("creQ",i,"<b>"+l.quantite+"</b>"),tot:eur(creLn(l)),
       sub:"<input class='cxpu' data-cpx='"+i+"' inputmode='decimal' value='"+esc(l.prix)+"' title='Prix à l unité : modifiable'> € / unité"+(l.barcode?" · EAN "+esc(l.barcode):(l.sku?" · sku "+esc(l.sku):""))+(l.variantId?" · <button type='button' class='link' data-act='lnCase' data-k='cre' data-i='"+i+"' title='Case de rangement : cliquer pour la définir ou la changer'>📍 "+(l.emplacement?esc(l.emplacement):"Case")+"</button>":""),
-      rem:caRem(l,"data-crt","data-crm",i)})}).join("");
+      rem:caRem(l,"data-crt","data-crm",i),extra:caXtra("",i,false,"creDel")})}).join("");
     else h+="<div class='muted' style='margin-bottom:6px'>Aucune ligne : tu peux aussi les ajouter après sur la fiche.</div>";
     if(T.remise)h+="<div class='muted'>Remise plusieurs prestations : -"+eur(T.remise)+"</div>";
-    h+="<div class='cxtot'><span>Total estimé</span><b>"+eur(T.net)+"</b></div>"+creAcompteHtml();
+    h+="<div class='cxtot'><span>Total</span><b>"+eur(T.net)+"</b></div>"+creAcompteHtml();
     h+="<div class='cxrh' style='margin-top:12px;font-size:12px'>Tickets</div><div class='cxrow' style='align-items:center'><label class='cxk'><input id='cr-pec' type='checkbox' checked> Imprimer</label>"+pecNbSelect("cr")+"</div>";
     h+="<button class='cxgo' data-act='crePay'"+(CRE.busy?" disabled":"")+">Encaisser l'acompte et créer</button><button class='cxsec' data-act='creOk'"+(CRE.busy?" disabled":"")+">Créer sans acompte</button><div class='cxlinks'><button class='link' data-act='creRap'"+(CRE.busy?" disabled":"")+">Créer et compléter sur la fiche</button><button class='link' data-act='creAnnule'>Annuler</button></div>"}
   else h+="<button class='cxgo' data-act='creOk'"+(CRE.busy?" disabled":"")+">"+(m==="devis"?"Créer le devis":(m==="rdv"?"Créer le rendez-vous":"Créer la prise en charge"))+"</button><div class='cxlinks'><button class='link' data-act='creRap'"+(CRE.busy?" disabled":"")+">Créer et compléter sur la fiche</button><button class='link' data-act='creAnnule'>Annuler</button></div>";
@@ -91,12 +91,13 @@ function creDevisHtml(){
   return h}
 function creAcompteHtml(){
   var T=creTot(),MN={carte:"Carte",especes:"Espèces",virement:"Virement"},reste=Math.max(0,T.net-acsSum());
-  var h="<div class='cxac'><div class='muted' style='font-size:12px'>Acompte</div>";
+  var h="<div class='cxac'><div class='caplab'>Acompte</div>";
   if(ACS.length)h+=ACS.map(function(x,i){return"<div class='hrow'><span>"+MN[x.moyen]+" · <b>"+eur(x.cents)+"</b></span><button class='link' data-act='creAcRetire' data-i='"+i+"'>✕ retirer</button></div>"}).join("");
   h+=moyBtns(ACM,"creMoy")+"<input id='cr-am' placeholder='Montant de l acompte €' style='margin-top:6px'>"
     +"<button class='link' data-act='creAcPlus' title='Une partie en carte, une autre en espèces…'>+ Payer le reste avec un autre moyen</button>"
     +(reste>0?"<div class='cxch' style='margin-top:6px'><button type='button' class='cxc' data-act='creAcSolde' data-v='"+String(reste/100).replace(".",",")+"'>Solde : "+eur(reste)+"</button>"+(reste>=200&&!ACS.length?"<button type='button' class='cxc' data-act='creAcSolde' data-v='"+String(Math.round(reste/2)/100).replace(".",",")+"'>50 % : "+eur(Math.round(reste/2))+"</button>":"")+"</div>":"")+"</div>";
   return h}
+ACTS.creDel=function(b){(CRE.lns||[]).splice(+b.dataset.i,1);render()};
 ACTS.creNv=function(b){CRE.nv=b.dataset.v==="1";render();if(CRE.nv)creFocusNew()};
 ACTS.creSt=function(b){CREF["cr-st"]=b.dataset.v;render()};
 ACTS.creEtat=function(b){CREF["cr-e"]=CREF["cr-e"]===b.dataset.v?"":b.dataset.v;render()};

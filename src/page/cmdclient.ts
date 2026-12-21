@@ -1,6 +1,7 @@
 // Page « Nouvelle commande client » (Accueil) : client, produits (À commander / Remis maintenant), paiement.
 export const cmdClientJs = `
 var CMC=null;
+function caXtra(act,i,cmd,del,rac){return"<div class='caxt'>"+(act?"<span class='cxseg cmcseg'><button type='button' class='"+(cmd?"on cmcrouge":"")+"' data-act='"+act+"' data-i='"+i+"' data-v='1'>À commander</button><button type='button' class='"+(cmd?"":"on")+"' data-act='"+act+"' data-i='"+i+"' data-v='0'>Remis maintenant</button></span>":"<span></span>")+(del?"<button class='link rouge' data-act='"+del+"' data-i='"+i+"'>Retirer</button>":"")+"</div>"}
 function caQ(act,i,mid){return"<button type='button' data-act='"+act+"' data-i='"+i+"' data-d='-1'>−</button>"+mid+"<button type='button' data-act='"+act+"' data-i='"+i+"' data-d='1'>+</button>"}
 function caLn(o){return"<div class='cxl2'><div class='cxln'><span class='cxlt'>"+o.name+"</span><span class='cxq'>"+o.q+"</span><b class='cxp'>"+o.tot+"</b></div><div class='cxsub'>"+o.sub+(o.rem||"")+"</div>"+(o.extra||"")+"</div>"}
 function caRem(l,tAttr,vAttr,i,txt){return"<span class='cxrem'>Remise"+(txt||"")+" <select class='cxrt' "+tAttr+"='"+i+"'><option value='eur'"+(l.remT==="pct"?"":" selected")+">en €</option><option value='pct'"+(l.remT==="pct"?" selected":"")+">en %</option></select><input class='cxrm' "+vAttr+"='"+i+"' inputmode='decimal' value='"+esc(l.rem||l.remV||"")+"' placeholder='"+(l.remT==="pct"?"ex : 10":"ex : 5")+"'></span>"}
@@ -34,12 +35,12 @@ function vCmdCli(){
   var L="";
   C.lns.forEach(function(l,i){L+=caLn({name:esc(l.libelle),q:caQ("cmcQ",i,"<b>"+l.quantite+"</b>"),tot:eur(l.quantite*pxCents(l.prix)),
     sub:"<input class='cxpu' id='cmc-p"+i+"' inputmode='decimal' value='"+esc(l.prix)+"' title='Prix à l unité : modifiable'> € / unité"+(l.barcode?" · EAN "+esc(l.barcode):(l.sku?" · sku "+esc(l.sku):""))+(l.stock==null?"":" · Stock : "+l.stock),
-    extra:"<div style='display:flex;justify-content:space-between;align-items:center;margin-top:4px'><span class='cxseg cmcseg' style='margin:0'><button type='button' class='"+(l.cmd?"on cmcrouge":"")+"' data-act='cmcSt' data-i='"+i+"' data-v='1'>À commander</button><button type='button' class='"+(l.cmd?"":"on")+"' data-act='cmcSt' data-i='"+i+"' data-v='0'>Remis maintenant</button></span><button class='link rouge' data-act='cmcDel' data-i='"+i+"'>Retirer</button></div>"})});
+    extra:caXtra("cmcSt",i,l.cmd,"cmcDel")})});
   var apay=C.pay==="tout"?T.all:(C.pay==="acompte"?Math.min(T.all,pxCents(C.ac)):0);
   h+="<div class='cxside'><div class='cxs'><div class='cxrh'>Commande</div>"+(L||"<div class='muted' style='margin-bottom:6px'>Aucun produit : cherche-en un à gauche.</div>")
     +"<div class='cxln'><span>À commander ("+T.nc+")</span><b>"+eur(T.cmd)+"</b></div><div class='cxln'><span>Remis maintenant ("+T.nr+")</span><b>"+eur(T.rem)+"</b></div>"
     +"<div class='cxtot'><span>Total</span><b>"+eur(T.all)+"</b></div>"
-    +"<div class='cxrh' style='font-size:12px'>Le client paie</div><div class='cxseg'>"+[["tout","Tout"],["acompte","Un acompte"],["liv","À la livraison"]].map(function(x){return"<button type='button' class='"+(C.pay===x[0]?"on":"")+"' data-act='cmcPay' data-v='"+x[0]+"'>"+x[1]+"</button>"}).join("")+"</div>"
+    +"<div class='caplab'>Le client paie</div><div class='cxseg'>"+[["tout","Tout"],["acompte","Un acompte"],["liv","À la livraison"]].map(function(x){return"<button type='button' class='"+(C.pay===x[0]?"on":"")+"' data-act='cmcPay' data-v='"+x[0]+"'>"+x[1]+"</button>"}).join("")+"</div>"
     +(C.pay==="acompte"?"<input id='cmc-ac' inputmode='decimal' placeholder='Montant de l acompte (€)' value='"+esc(C.ac)+"' style='margin-top:8px'>":"")
     +"<div class='cxln'><span>À encaisser maintenant</span><b class='cmcvert'>"+eur(apay)+"</b></div>"
     +(C.pay==="liv"?"":"<div class='cxseg cmcmoy'>"+[["carte","Carte"],["especes","Espèces"],["virement","Virement"]].map(function(x){return"<button type='button' class='"+(C.moy===x[0]?"on":"")+"' data-act='cmcMoy' data-v='"+x[0]+"'>"+x[1]+"</button>"}).join("")+"</div>")

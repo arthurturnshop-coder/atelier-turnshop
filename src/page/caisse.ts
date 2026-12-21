@@ -281,7 +281,7 @@ function caisseAcc(hLeft,brut,net,rem,aco){
     return caLn({name:esc(l.libelle)+" <span class='tag warn pmtag' style='"+((l.prix0!==undefined&&l.prix0!==l.prix)?"":"display:none")+"'>Prix manuel</span>",q:caQ("cQteD",i,"<b>"+l.quantite+"</b>"),tot:eur(ligneCents(l)),
       sub:"<input class='cxpu tkp' value='"+esc(l.prix)+"' data-act='cPrix' data-i='"+i+"'> € / unité"+((l.barcode||l.sku)?" · "+(l.barcode?"EAN "+esc(l.barcode):"sku "+esc(l.sku)):"")+(l.variantId?" · <button type='button' class='link' data-act='cCase' data-i='"+i+"'>📍 "+(l.emplacement?esc(l.emplacement):"Case")+"</button>":(l.emplacement?" · 📍 "+esc(l.emplacement):"")),
       rem:l.trott?"":caRem({remT:l.remT,rem:l.remV},"data-remt","data-remv",i,lnRemC(l)?" (-"+eur(lnRemC(l))+")":""),
-      extra:serieHtml(l,i)+"<div style='display:flex;justify-content:space-between;align-items:center;margin-top:4px'>"+((CREP||l.trott)?"<span></span>":"<label class='muted'><input type='checkbox' style='width:auto;margin:0 4px 0 0' data-cmdln='"+i+"'"+(l.cmd?" checked":"")+"> À commander</label>")+"<button class='link rouge' data-act='cDel' data-i='"+i+"'>Retirer</button></div>"})}).join("");
+      extra:serieHtml(l,i)+caXtra((CREP||l.trott)?"":"cCmdT",i,l.cmd,"cDel")})}).join("");
   if(typeof CONS!=="undefined"&&CONS&&CONS.upsell)r+="<div class='upsrap'>Upsell du jour : "+esc(CONS.upsell)+"</div>";
   r+=cUpsHtml();
   var nonT=PAN.map(function(l,i){return{l:l,i:i}}).filter(function(x){return !x.l.trott});
@@ -301,7 +301,7 @@ function caisseAcc(hLeft,brut,net,rem,aco){
   if(rem)r+="<div class='tkrow'><span>Remise fidélité</span><span>-"+eur(rem)+"</span></div>";
   if(aco)r+="<div class='tkrow'><span>Acompte déjà versé</span><span>-"+eur(aco)+"</span></div>";
   CNET=net;
-  r+="<div class='cxtot'><span>À payer</span><b>"+eur(net)+"</b></div></div>";
+  r+="<div class='cxtot'><span>Total</span><b>"+eur(net)+"</b></div></div>";
   if(CCLI&&CFID&&CFID.disponibleEuros>0)r+="<div class='actions'><button class='"+(CUSE?"":"sec")+"' data-act='cUse' data-v='"+(CUSE?0:1)+"'>"+(CUSE?"✓ "+eur(remiseCents())+" utilisés (annuler)":"Utiliser les "+CFID.disponibleEuros.toFixed(2).replace(".",",")+" € de la cagnotte")+"</button></div>";
   if(CCMD){
     r+="<button data-act='cCmdClient' style='width:100%;margin-top:8px'>Encaisser et créer la commande</button><div class='muted'>"+esc(CMSG)+"</div>"
@@ -312,7 +312,7 @@ function caisseAcc(hLeft,brut,net,rem,aco){
       r+="<div class='espbox'><div class='muted'>Montant reçu du client</div><div class='espb'><button class='"+(recu===net?"":"sec")+"' data-act='cEspRecu' data-v='"+net+"'>Compte juste</button>"+[2000,5000,10000].filter(function(x){return x>=net}).map(function(x){return"<button class='"+(recu===x?"":"sec")+"' data-act='cEspRecu' data-v='"+x+"'>"+(x/100)+" €</button>"}).join("")+"<input id='esp-in' class='espin' inputmode='decimal' autocomplete='off' placeholder='Autre montant €' value='"+(recu!==net&&[2000,5000,10000].indexOf(recu)<0?String(recu/100).replace(".",","):"")+"'></div>"
       +"<div class='rendu' id='esp-rendu'>"+(recu>net?"Rendu monnaie : <b>"+eur(rendu)+"</b>":"")+"</div>"
       +"<div class='actions'><button id='esp-go' data-act='cPayGo' data-m='especes'"+(recu<net?" disabled":"")+">Valider l'encaissement</button><button class='sec' data-act='cEspNon'>Annuler</button></div></div>"}
-    else r+="<div class='paytiles'><button class='pt' data-act='cPayGo' data-m='carte'><b>Carte</b><span>Encaisser</span></button><button class='pt' data-act='cPayEsp'><b>Espèces</b><span>Rendu monnaie</span></button><button class='pt ptv' data-act='cPayGo' data-m='virement'><b>Virement</b><span>Encaisser</span></button></div>";
+    else r+="<div class='caplab'>Le client paie</div><div class='paytiles'><button class='pt' data-act='cPayGo' data-m='carte'><b>Carte</b><span>Encaisser</span></button><button class='pt' data-act='cPayEsp'><b>Espèces</b><span>Rendu monnaie</span></button><button class='pt ptv' data-act='cPayGo' data-m='virement'><b>Virement</b><span>Encaisser</span></button></div>";
     r+="<details class='mixte'><summary>Paiement mixte (carte + espèces + virement)</summary><div class='pay'><span>Carte</span><input id='pc' placeholder='0,00' value='"+esc(CPAY.carte)+"'></div><div class='pay'><span>Espèces</span><input id='pe' placeholder='0,00' value='"+esc(CPAY.especes)+"'></div><div class='pay'><span>Virement</span><input id='pv' placeholder='0,00' value='"+esc(CPAY.virement)+"'></div><button data-act='cEncaisser'>Encaisser</button></details>";
     r+="<div class='muted'>"+esc(CMSG)+"</div>"}
   r+="</div>";
