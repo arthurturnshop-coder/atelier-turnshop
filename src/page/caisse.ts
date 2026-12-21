@@ -306,9 +306,9 @@ function caisseAcc(hLeft,brut,net,rem,aco){
   else{
     if(CESP&&net>0){
       var recu=CESP.recu||0,rendu=recu-net;
-      r+="<div class='espbox'><div class='muted'>Montant reçu du client</div><div class='espb'><button class='"+(recu===net?"":"sec")+"' data-act='cEspRecu' data-v='"+net+"'>Compte juste</button>"+[2000,5000,10000].filter(function(x){return x>=net}).map(function(x){return"<button class='"+(recu===x?"":"sec")+"' data-act='cEspRecu' data-v='"+x+"'>"+(x/100)+" €</button>"}).join("")+"</div>"
-      +(recu>net?"<div class='rendu'>Rendu monnaie : <b>"+eur(rendu)+"</b></div>":"")
-      +"<div class='actions'><button data-act='cPayGo' data-m='especes'"+(recu<net?" disabled":"")+">Valider l'encaissement</button><button class='sec' data-act='cEspNon'>Annuler</button></div></div>"}
+      r+="<div class='espbox'><div class='muted'>Montant reçu du client</div><div class='espb'><button class='"+(recu===net?"":"sec")+"' data-act='cEspRecu' data-v='"+net+"'>Compte juste</button>"+[2000,5000,10000].filter(function(x){return x>=net}).map(function(x){return"<button class='"+(recu===x?"":"sec")+"' data-act='cEspRecu' data-v='"+x+"'>"+(x/100)+" €</button>"}).join("")+"<input id='esp-in' class='espin' inputmode='decimal' autocomplete='off' placeholder='Autre montant €' value='"+(recu!==net&&[2000,5000,10000].indexOf(recu)<0?String(recu/100).replace(".",","):"")+"'></div>"
+      +"<div class='rendu' id='esp-rendu'>"+(recu>net?"Rendu monnaie : <b>"+eur(rendu)+"</b>":"")+"</div>"
+      +"<div class='actions'><button id='esp-go' data-act='cPayGo' data-m='especes'"+(recu<net?" disabled":"")+">Valider l'encaissement</button><button class='sec' data-act='cEspNon'>Annuler</button></div></div>"}
     else r+="<div class='paytiles'><button class='pt' data-act='cPayGo' data-m='carte'><b>Carte</b><span>Encaisser</span></button><button class='pt' data-act='cPayEsp'><b>Espèces</b><span>Rendu monnaie</span></button><button class='pt ptv' data-act='cPayGo' data-m='virement'><b>Virement</b><span>Encaisser</span></button></div>";
     r+="<details class='mixte'><summary>Paiement mixte (carte + espèces + virement)</summary><div class='pay'><span>Carte</span><input id='pc' placeholder='0,00' value='"+esc(CPAY.carte)+"'></div><div class='pay'><span>Espèces</span><input id='pe' placeholder='0,00' value='"+esc(CPAY.especes)+"'></div><div class='pay'><span>Virement</span><input id='pv' placeholder='0,00' value='"+esc(CPAY.virement)+"'></div><button data-act='cEncaisser'>Encaisser</button></details>";
     r+="<div class='muted'>"+esc(CMSG)+"</div>"}

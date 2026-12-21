@@ -258,6 +258,12 @@ ACTS.cQteD=function(b){var l=PAN[+b.dataset.i];if(!l)return;lirePay();l.quantite
 ACTS.cPayEsp=function(){if(!PAN.length||CNET<=0)return;lirePay();CESP={recu:CNET};render()};
 ACTS.cEspRecu=function(b){CESP={recu:+b.dataset.v};render()};
 ACTS.cEspNon=function(){CESP=null;render()};
+document.addEventListener("input",function(e){var t=e.target;if(!t||t.id!=="esp-in"||!CESP)return;
+  var c=String(t.value).trim()?pxCents(t.value):CNET;CESP.recu=c;
+  var r=document.getElementById("esp-rendu");if(r)r.innerHTML=c>CNET?"Rendu monnaie : <b>"+eur(c-CNET)+"</b>":"";
+  var g=document.getElementById("esp-go");if(g)g.disabled=c<CNET;
+  document.querySelectorAll(".espb button").forEach(function(x){x.classList.toggle("sec",+x.dataset.v!==c)})});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="esp-in"){var g=document.getElementById("esp-go");if(g&&!g.disabled)g.click()}});
 ACTS.cPayGo=function(b){if(!PAN.length||CNET<=0)return;lirePay();var m=b.dataset.m,p={carte:"",especes:"",virement:"",bon_achat:""};p[m]=(CNET/100).toFixed(2).replace(".",",");PAYFORCE=p;CESP=null;return ACTS.cEncaisser(b)};
 
 ACTS.pecRdv=async function(b){try{var d=await api("/reparations/rdv",{repairId:+b.dataset.rid,action:b.dataset.a});await api("/taches/maj",{id:+b.dataset.id,fait:true});if(d&&d.message)alert(d.message);tacheRecharge()}catch(e){alert(e.message)}};

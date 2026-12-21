@@ -468,6 +468,7 @@ body:has(.acc){background:#f4f4f2}
 .acc .mixte .pay{display:flex;align-items:center;gap:10px;margin:6px 0}.acc .mixte .pay span{width:70px}.acc .mixte .pay input{flex:1}
 .acc .espbox{background:#fff;border-radius:10px!important;padding:12px}
 .acc .espb{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+.acc .espin{width:140px!important;min-height:0;margin:0!important;padding:8px 10px;font-size:13px;border-radius:8px}
 .acc .rendu{font-size:15px;margin:6px 0}
 .acc .tk.done .bignv{width:100%;min-height:54px;font-size:16px;margin-top:10px}
 .acc .avbox2{background:#fff;border-radius:10px!important;padding:10px 12px;margin:8px 0}
