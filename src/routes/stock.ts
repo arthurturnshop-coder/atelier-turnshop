@@ -161,6 +161,13 @@ app.get("/api/stock", async (c) => {
 
 // Génère un EAN-13 interne libre (préfixe 201) pour un produit sans code-barres.
 // Renommer en lot les produits dont le nom n'est qu'un code (ex. réception d'une commande P2R) : la page lit le CSV P2R et renvoie les couples id / nom.
+// Liste des cases déjà utilisées (pour le choix de case en caisse / devis / prise en charge).
+app.get("/api/emplacements", async (c) => {
+  const m = mag(c);
+  const rows = (await sql`SELECT emplacement FROM stock_produits WHERE archive_le IS NULL AND magasin = ${m} AND emplacement <> ''`) as any[];
+  const rows2 = (await sql`SELECT emplacement FROM emplacements_produits WHERE emplacement <> ''`.catch(() => [])) as any[];
+  return c.json({ lieux: [...new Set([...rows, ...rows2].flatMap((p) => segs(p.emplacement)))].sort((x, y) => x.localeCompare(y, "fr", { numeric: true })) });
+});
 app.get("/api/stock/noms-codes", async (c) => {
   exigeResponsable(c);
   const rows = (await sql`SELECT id, nom, code FROM stock_produits WHERE archive_le IS NULL AND nom ~ '^[0-9A-Za-z._/-]+$' ORDER BY id LIMIT 5000`) as any[];

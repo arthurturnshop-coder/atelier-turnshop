@@ -338,8 +338,32 @@ async function ajouterProduit(p,ctx){
   var ex=PAN.filter(function(l){return p.variantId?l.variantId===p.variantId:(!l.variantId&&p.barcode&&l.barcode===p.barcode)})[0];
   if(ex)ex.quantite++;else PAN.push({libelle:p.libelle,quantite:1,prix:String(p.prix).replace(".",","),type:"piece",variantId:p.variantId,sku:p.sku,barcode:p.barcode||"",emplacement:p.emplacement||""});
   CMSG="Ajouté : "+p.libelle+(p.stock==null?"":" (stock "+p.stock+")")+(p.emplacement?" · 📍 CASE "+p.emplacement:" · pas de case, clique sur 📍 Case");render()}
+function caseChoix(libelle,actuel){return new Promise(function(res){
+  var ov=document.createElement("div");ov.className="cspov";
+  ov.innerHTML="<div class='cspop'><h3>Case de rangement</h3><div class='cspn'></div><input class='csin' placeholder='Ex : A1, B12' autocomplete='off' maxlength='20'><div class='csch'><span class='muted'>Chargement des cases…</span></div><div class='csbt'><button class='link rouge csclr'>Effacer la case</button><span style='flex:1'></span><button class='sec cscan'>Annuler</button><button class='csok'>Enregistrer</button></div></div>";
+  document.body.appendChild(ov);
+  ov.querySelector(".cspn").textContent=libelle;
+  var inp=ov.querySelector(".csin"),ch=ov.querySelector(".csch"),lieux=[];
+  inp.value=actuel||"";
+  function fin(v){document.removeEventListener("keydown",kd,true);ov.remove();res(v)}
+  function kd(e){if(e.key==="Escape"){e.stopPropagation();fin(null)}}
+  document.addEventListener("keydown",kd,true);
+  function dessine(){var q=inp.value.replace(/ +/g,"").toUpperCase();var cur=q.split("/").pop();
+    var l=lieux.filter(function(x){return !cur||x.indexOf(cur)===0}).slice(0,80);
+    ch.innerHTML=l.length?l.map(function(x){return "<button type='button' class='cschip"+(q.split("/").indexOf(x)>=0?" on":"")+"' data-v='"+x+"'>"+x+"</button>"}).join(""):"<span class='muted'>"+(lieux.length?"Aucune case existante ne correspond : la case saisie sera créée.":"Aucune case enregistrée pour l'instant : saisis-en une.")+"</span>"}
+  ch.addEventListener("click",function(e){var b=e.target.closest(".cschip");if(!b)return;e.stopPropagation();inp.value=b.dataset.v;dessine();inp.focus()});
+  inp.addEventListener("input",dessine);
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();fin(inp.value.trim())}});
+  ov.querySelector(".csok").addEventListener("click",function(e){e.stopPropagation();fin(inp.value.trim())});
+  ov.querySelector(".cscan").addEventListener("click",function(e){e.stopPropagation();fin(null)});
+  ov.querySelector(".csclr").addEventListener("click",function(e){e.stopPropagation();fin("")});
+  if(!actuel)ov.querySelector(".csclr").style.display="none";
+  ov.addEventListener("mousedown",function(e){if(e.target===ov)fin(null)});
+  setTimeout(function(){inp.focus();inp.select()},30);
+  api("/emplacements").then(function(d){lieux=(d&&d.lieux)||[];dessine()}).catch(function(){dessine()});
+})}
 async function cCaseFn(b){var l=PAN[+b.dataset.i];if(!l||!l.variantId)return;
-  var c=prompt("Case de rangement pour : "+l.libelle+" (ex : A1, B12 — vide pour effacer)",l.emplacement||"");if(c===null)return;
+  var c=await caseChoix(l.libelle,l.emplacement||"");if(c===null)return;
   try{var d=await api("/emplacement",{variantId:l.variantId,barcode:l.barcode||"",sku:l.sku||"",emplacement:c});PAN.forEach(function(x){if(x.variantId===l.variantId)x.emplacement=d.emplacement});lirePay();render()}catch(e){alert(e.message)}};
 async function scanCode(q,ctx,silent){
   var el=document.activeElement,id=el&&el.id,ps=el&&el.dataset&&el.dataset.ps;

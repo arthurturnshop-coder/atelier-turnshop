@@ -304,6 +304,6 @@ ACTS.cTopDel=async function(b){CTOP.splice(+b.dataset.i,1);CTOPPERSO=true;lirePa
 ACTS.cTopReset=async function(){try{await api("/caisse/produits-rapides",{produits:null});CTOP=null;CTOPPERSO=false;CTOPED=false;lirePay();render()}catch(e){alert(e.message)}};
 function emplFill(l,cb){if(l.emplacement||!l.variantId)return;api("/emplacement?variantId="+encodeURIComponent(l.variantId)+"&barcode="+encodeURIComponent(l.barcode||"")+"&sku="+encodeURIComponent(l.sku||"")).then(function(d){if(d&&d.emplacement){l.emplacement=d.emplacement;cb()}}).catch(function(){})}
 ACTS.lnCase=async function(b){var dv=b.dataset.k==="dv";if(dv)dvLire();var l=(dv?DV.ed.lignes:CRE.lns)[+b.dataset.i];if(!l||!l.variantId)return;
-  var c=prompt("Case de rangement pour : "+l.libelle+" (ex : A1, B52 — vide pour effacer)",l.emplacement||"");if(c===null)return;
+  var c=await caseChoix(l.libelle,l.emplacement||"");if(c===null)return;
   try{var d=await api("/emplacement",{variantId:l.variantId,barcode:l.barcode||"",sku:l.sku||"",emplacement:c});l.emplacement=d.emplacement;if(dv)dvR();else render()}catch(e){alert(e.message)}};
 `;
