@@ -448,7 +448,7 @@ body:has(.acc){background:#f4f4f2}
 .acc .tkl{background:#fff;border-radius:10px!important;padding:10px 12px;margin-bottom:8px}
 .acc .tkl1{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:600}
 .acc .tku{font-size:11.5px;margin:2px 0 8px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-.acc input.tkp{border:0;background:none;padding:0;min-height:0;width:52px;text-align:right;font-size:11.5px;color:#7a807b}
+.acc input.tkp{border:1px solid #d6d9d6;border-radius:6px;background:#fff;padding:3px 6px;min-height:0;width:68px;text-align:right;font-size:12.5px;font-weight:600;color:#111;cursor:text}.acc input.tkp:hover{border-color:#9aa39c}.acc input.tkp:focus{border-color:var(--g);outline:0}
 .acc .tkl2{display:flex;justify-content:space-between;align-items:center}
 .acc .qty{display:flex;align-items:center;gap:10px;font-size:13px}
 .acc .qty button{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;font-size:15px;line-height:1}
