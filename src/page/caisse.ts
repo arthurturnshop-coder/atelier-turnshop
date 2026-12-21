@@ -326,6 +326,7 @@ function caisseAcc(hLeft,brut,net,rem,aco){
 async function ajouterProduit(p,ctx){
   if(ctx==="fav"){if(!p.variantId||(CTOP||[]).length>=6)return;lirePay();(CTOP=CTOP||[]).push({variantId:p.variantId,libelle:p.libelle,prixCents:Math.round((Number(String(p.prix).replace(",","."))||0)*100),sku:p.sku||"",barcode:p.barcode||"",emplacement:p.emplacement||""});CTOPPERSO=true;try{await api("/caisse/produits-rapides",{produits:CTOP})}catch(e){alert(e.message)}render();return}
   if(ctx==="cre"){var ln0={type:"piece",libelle:p.libelle,quantite:1,prix:String(p.prix).replace(".",","),variantId:p.variantId,sku:p.sku,barcode:p.barcode||"",marque:p.marque||"",emplacement:p.emplacement||""};(CRE.lns=CRE.lns||[]).push(ln0);render();emplFill(ln0,function(){render()});setTimeout(function(){var e=document.querySelector("[data-ps='cre']");if(e)e.focus()},60);return}
+  if(ctx==="cmc"){cmcAdd(p);return}
   if(ctx==="etq"){ETQ.push({titre:p.libelle,prix:String(p.prix),barcode:p.barcode||"",sku:p.sku||"",qte:1});render();return}
   if(ctx.indexOf("mait")===0){await maitLier(ctx,p);return}
   if(ctx==="dvs"){await dvAjoutProduit(p);return}

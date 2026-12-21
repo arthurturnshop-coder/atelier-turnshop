@@ -598,6 +598,13 @@ body:has(.cx){background:#f4f4f2}
 .cx .cxsi{margin-top:6px;min-height:30px;font-size:12px}
 .cxdl .link{color:#999!important}
 .cxdq .cxk{white-space:nowrap;font-size:12px}.cxdq .cxq button{width:24px!important;height:24px!important;min-width:24px!important;flex:0 0 24px}
+
+body:has(.cx) .cmcseg{display:inline-flex;margin:0 8px;white-space:nowrap}
+body:has(.cx) .cmcseg button{padding:6px 12px;font-size:12px}
+body:has(.cx) .cmcseg button.cmcrouge{color:#b91c1c}
+body:has(.cx) .cmcvert{color:#3d6b47;font-size:17px}
+body:has(.cx) .cxck{display:inline-flex;gap:6px;align-items:center;margin-right:16px;font-size:13px}
+body:has(.cx) .cxck input{width:auto;margin:0}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;

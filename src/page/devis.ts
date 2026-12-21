@@ -155,7 +155,7 @@ async function cCmdClient0(){
   var pay={carte:pxCents(CPAY.carte),especes:pxCents(CPAY.especes),virement:pxCents(CPAY.virement),bon_achat:pxCents(CPAY.bon_achat)};
   var bonFid=remiseCents();if(bonFid>0)pay.bon_achat+=bonFid;
   var sum=pay.carte+pay.especes+pay.virement+pay.bon_achat;
-  if(sum<=0){alert("Saisis d'abord ce que le client paie (carte, espèces, virement ou bon d'achat), puis clique sur « Commander pour le client ».");return}
+  if(sum<=0&&!window.CCZERO){alert("Saisis d'abord ce que le client paie (carte, espèces, virement ou bon d'achat), puis clique sur « Commander pour le client ».");return}
   if(sum>tot){var ex=sum-tot;if(pay.especes>=ex)pay.especes-=ex;else{alert("Le client paie "+eur(sum)+" pour "+eur(tot)+" de commande.");return}sum=tot}
   var adr={adresse:CLIV.adresse||"",cp:CLIV.cp||"",ville:CLIV.ville||""};
   if(dom){
@@ -165,17 +165,18 @@ async function cCmdClient0(){
     if(!adr.ville.trim())adr.ville=(prompt("Ville ?")||"").trim();
     if(!adr.adresse||!adr.cp||!adr.ville){alert("Il faut l'adresse, le code postal et la ville pour livrer à domicile.");return}
   }
-  var mdpP=await demandeCode("Qui encaisse l acompte ?");if(mdpP===null)return;
+  var mdpP=sum>0?await demandeCode("Qui encaisse l acompte ?"):"";if(mdpP===null)return;
   var pl=[["carte",pay.carte],["especes",pay.especes],["virement",pay.virement],["bon_achat",pay.bon_achat]].filter(function(x){return x[1]>0}).map(function(x){return{moyen:x[0],montant:String(x[1]/100).replace(".",",")}});
   try{
     var r=await cartVersDevis();if(!r)return;var p=await api("/devis-simples/rattacher",{id:r.id});await api("/devis-simples/commande-client",{repairId:p.reparationId});await api("/devis-lignes/remise-client",{repairId:p.reparationId,valeur:true});
+    if(window.CCNOTE){try{await api("/reparations/maj",{repairId:p.reparationId,note:window.CCNOTE})}catch(en){}}
     if(dom)await api("/reparations/livraison",{repairId:p.reparationId,adresse:adr.adresse,cp:adr.cp,ville:adr.ville});
     var f=await api("/reparation?id="+p.reparationId);
     // Articles non cochés « à commander » (déjà en main, ex : les gants) : marqués retirés ; seuls les cochés (ex : le casque) sont commandés.
     var skip={};if(PAN.some(function(l){return l.cmd})){var used={};PAN.forEach(function(l){if(l.cmd)return;var mm=((f.devis&&f.devis.lignes)||[]).filter(function(x){return x.type==="piece"&&x.libelle===l.libelle&&!used[x.id]})[0];if(mm){used[mm.id]=1;skip[mm.id]=1}});
       for(var sid in skip)await api("/devis/ligne/retire",{id:+sid,v:true})}
     var m=await cmdAuto(cmdLignesPieces(f).filter(function(id){return !skip[id]}));
-    var ac=await api("/reparations/acompte",{mdpCaissier:mdpP,repairId:p.reparationId,paiements:pl});try{if(ac&&ac.vente){await rdvInfos();var tmp=document.createElement("div");tmp.innerHTML=recuHtml(ac.vente);var rr=tmp.querySelector("[data-recu]")||tmp;rr.className="printme";impImprimer(rr.outerHTML,"","",true)}}catch(ep){}
+    var ac=sum>0?await api("/reparations/acompte",{mdpCaissier:mdpP,repairId:p.reparationId,paiements:pl}):null;try{if(ac&&ac.vente){await rdvInfos();var tmp=document.createElement("div");tmp.innerHTML=recuHtml(ac.vente);var rr=tmp.querySelector("[data-recu]")||tmp;rr.className="printme";impImprimer(rr.outerHTML,"","",true)}}catch(ep){}
     var du=tot-sum;
     CPOP=false;CCMD=false;cartVide();CMD=null;CCL=null;FICHE=null;CUR=null;TAB="enc";ATSUB="devis";DV.list=null;DV.ed=null;DV.res=null;DV.hint="";
     DV.msg="Commande client créée ("+(dom?"livraison à domicile":"retrait en boutique")+") : "+m+" Acompte de "+eur(sum)+" encaissé"+(du>0?", reste à payer "+eur(du):", soldé")+".";

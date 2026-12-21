@@ -152,6 +152,7 @@ function newCliForm(){var pre=newPre();
 function cloInit(){if(!CLO.d&&!CLOBUSY){CLOBUSY=true;api("/caisse/session").then(function(d){CLO.d=d;CLOBUSY=false;render()}).catch(function(){CLOBUSY=false})}}
 function vAccueil(){
   if(CUR){vProfil();return}
+  if(typeof CMC!=="undefined"&&CMC){vCmdCli();return}
   var RL={prise:"Nouvelle prise en charge",rdv:"Nouveau rendez-vous",devis:"Nouveau devis"};
   cloInit();
   var jr=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});jr=jr.charAt(0).toUpperCase()+jr.slice(1);

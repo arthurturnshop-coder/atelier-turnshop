@@ -96,6 +96,7 @@ ACTS.psAdd=async function(b){
   var ctx=b.dataset.ctx,p=(PSRES[ctx]||[])[+b.dataset.pi],x=p&&p.variantes[+b.dataset.vi];if(!x)return;
   var vt=x.titre&&x.titre!=="Default Title"?" - "+x.titre:"";
   var l={libelle:(p.titre+vt).slice(0,200),prix:String(x.prix||"0").replace(".",","),variantId:x.id,sku:x.sku||"",barcode:x.barcode||"",marque:p.marque||""};
+  if(ctx==="cmc"){cmcAdd({libelle:l.libelle,prix:l.prix,variantId:l.variantId,sku:l.sku,barcode:l.barcode,stock:x.stock});return}
   if(ctx==="assoc"){ACTS.stAssocie(x);return}
   if(ctx.indexOf("mait")===0){maitLier(ctx,l);return}
   if(ctx.indexOf("jum")===0){jumLier(ctx,l);return}
