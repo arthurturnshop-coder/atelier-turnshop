@@ -66,7 +66,7 @@ function vCreer(){
   if(m==="prise"){
     var T=creTot();
     if((CRE.lns||[]).length)h+=CRE.lns.map(function(l,i){return"<div class='cxl2'><div class='cxln'><span class='cxlt'>"+esc(l.libelle)+"</span><span class='cxq'><button type='button' data-act='creQ' data-i='"+i+"' data-d='-1'>−</button><b>"+l.quantite+"</b><button type='button' data-act='creQ' data-i='"+i+"' data-d='1'>+</button></span><b class='cxp'>"+eur(creLn(l))+"</b></div>"
-      +"<div class='cxsub'><input class='cxpu' data-cpx='"+i+"' inputmode='decimal' value='"+esc(l.prix)+"' title='Prix à l unité : modifiable'> € / unité"+(l.barcode?" · EAN "+esc(l.barcode):(l.sku?" · sku "+esc(l.sku):""))+"<span class='cxrem'>Remise <input class='cxrm' data-crm='"+i+"' value='"+esc(l.rem||"")+"' placeholder='% ou €'></span></div></div>"}).join("");
+      +"<div class='cxsub'><input class='cxpu' data-cpx='"+i+"' inputmode='decimal' value='"+esc(l.prix)+"' title='Prix à l unité : modifiable'> € / unité"+(l.barcode?" · EAN "+esc(l.barcode):(l.sku?" · sku "+esc(l.sku):""))+(l.emplacement?" · 📍 "+esc(l.emplacement):"")+"<span class='cxrem'>Remise <input class='cxrm' data-crm='"+i+"' value='"+esc(l.rem||"")+"' placeholder='% ou €'></span></div></div>"}).join("");
     else h+="<div class='muted' style='margin-bottom:6px'>Aucune ligne : tu peux aussi les ajouter après sur la fiche.</div>";
     if(T.remise)h+="<div class='muted'>Remise plusieurs prestations : -"+eur(T.remise)+"</div>";
     h+="<div class='cxtot'><span>Total estimé</span><b>"+eur(T.net)+"</b></div>"+creAcompteHtml();
