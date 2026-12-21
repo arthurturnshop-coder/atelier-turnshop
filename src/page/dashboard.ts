@@ -166,6 +166,7 @@ function vAccueil(){
   var mag=(CLO.d&&CLO.d.magasin)||MAG||"";
   var h="<div class='acc'><div class='acc-top'><div><h1>Accueil</h1><div class='acc-sub'>"+esc(jr)+(mag?" · "+esc(mag):"")+"</div></div><div class='acc-btns'><button class='sec' data-act='dashDevis'>Devis</button><button class='sec' data-act='dashCmd'>Commande client</button><button class='sec' data-act='dashRet'>Retour SAV</button><button data-act='creer' data-k='prise'>+ Créer une prise en charge</button></div></div>";
   if(RACC)h+="<div class='card avbox'><b>"+RL[RACC]+"</b><div class='muted'>Cherche le client ci-dessous (ou crée-le), puis « Créer une prise en charge ».</div><button class='link' data-act='raccFin'>Annuler</button></div>";
+  if(RACC){
   if(SEARCHED&&!RES.length)h+="<div class='card'>Aucun client trouvé.</div>";
   if(SEARCHED&&!NEWCLI)h+="<div class='actions'><button class='sec' data-act='showNewPre' data-q='"+esc(v("q"))+"'>+ Créer un client « "+esc(v("q"))+" »</button></div>";
   RES.forEach(function(c,i){
@@ -173,6 +174,7 @@ function vAccueil(){
     h+="<div class='card'><button class='sec' data-act='cliCaisse' data-i='"+i+"' title='Mettre en caisse' style='float:right;padding:6px 10px'>🛒</button><b>"+esc(c.name||"Sans nom")+"</b>"+(enCours?" <span class='tag'>"+enCours+" en cours</span>":"")
       +"<div class='muted'>"+esc(c.phone||"")+(c.phone&&c.email?" · ":"")+esc(c.email||"")+"</div>"
       +"<div class='actions'><button class='sec' data-act='open' data-i='"+i+"'>Voir le profil</button><button data-act='priseEnCharge' data-i='"+i+"'>Créer une prise en charge</button></div></div>"});
+  }
   var ouv=!!(CLO.d&&!caisseBloquee()),charge=!CLO.d;
   var tabs=blocTaches();
   if(CPOP){h+=tabs}
