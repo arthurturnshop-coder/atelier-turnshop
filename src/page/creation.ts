@@ -65,7 +65,8 @@ function vCreer(){
   h+="<div class='cxch' style='margin-bottom:8px'>"+(m==="prise"?"<span class='cxb'>"+esc(({"à faire":"À faire","diagnostic":"Diagnostic","en attente de pièce":"À commander"})[st]||st)+"</span>":"")+"<span class='cxb'>"+esc(echLab)+"</span></div>";
   if(m==="prise"){
     var T=creTot();
-    if((CRE.lns||[]).length)h+=CRE.lns.map(function(l,i){return"<div class='cxln'><span class='cxlt'>"+esc(l.libelle)+"</span><span class='cxq'><button type='button' data-act='creQ' data-i='"+i+"' data-d='-1'>−</button><b>"+l.quantite+"</b><button type='button' data-act='creQ' data-i='"+i+"' data-d='1'>+</button></span><b class='cxp'>"+eur(pxCents(l.prix)*l.quantite)+"</b></div>"}).join("");
+    if((CRE.lns||[]).length)h+=CRE.lns.map(function(l,i){return"<div class='cxl2'><div class='cxln'><span class='cxlt'>"+esc(l.libelle)+"</span><span class='cxq'><button type='button' data-act='creQ' data-i='"+i+"' data-d='-1'>−</button><b>"+l.quantite+"</b><button type='button' data-act='creQ' data-i='"+i+"' data-d='1'>+</button></span><b class='cxp'>"+eur(creLn(l))+"</b></div>"
+      +"<div class='cxsub'><input class='cxpu' data-cpx='"+i+"' inputmode='decimal' value='"+esc(l.prix)+"' title='Prix à l unité : modifiable'> € / unité"+(l.barcode?" · EAN "+esc(l.barcode):(l.sku?" · sku "+esc(l.sku):""))+"<span class='cxrem'>Remise <input class='cxrm' data-crm='"+i+"' value='"+esc(l.rem||"")+"' placeholder='% ou €'></span></div></div>"}).join("");
     else h+="<div class='muted' style='margin-bottom:6px'>Aucune ligne : tu peux aussi les ajouter après sur la fiche.</div>";
     if(T.remise)h+="<div class='muted'>Remise plusieurs prestations : -"+eur(T.remise)+"</div>";
     h+="<div class='cxtot'><span>Total estimé</span><b>"+eur(T.net)+"</b></div>"+creAcompteHtml();
@@ -74,7 +75,9 @@ function vCreer(){
   else h+="<button class='cxgo' data-act='creOk'"+(CRE.busy?" disabled":"")+">"+(m==="devis"?"Créer le devis":(m==="rdv"?"Créer le rendez-vous":"Créer la prise en charge"))+"</button><div class='cxlinks'><button class='link' data-act='creRap'"+(CRE.busy?" disabled":"")+">Créer et compléter sur la fiche</button><button class='link' data-act='creAnnule'>Annuler</button></div>";
   h+="</div></div></div></div>";
   app.innerHTML=h;creRestore()}
-function creTot(){var t=0,nb=0;(CRE.lns||[]).forEach(function(l){t+=l.quantite*pxCents(l.prix);if(l.presta)nb+=1});var r=0;if(PRESTA&&PRESTA.multi&&PRESTA.multi.remiseCents&&nb>=PRESTA.multi.seuil)r=PRESTA.multi.remiseCents;return{brut:t,remise:r,net:Math.max(0,t-r)}}
+function creRemC(l){var s=String(l.rem||"").trim().replace(",","."),b=Math.round(l.quantite*pxCents(l.prix));if(!s)return 0;if(/%\s*$/.test(s))return Math.min(b,Math.round(b*(parseFloat(s)||0)/100));return Math.min(b,pxCents(s))}
+function creLn(l){return Math.max(0,Math.round(l.quantite*pxCents(l.prix))-creRemC(l))}
+function creTot(){var t=0,nb=0;(CRE.lns||[]).forEach(function(l){t+=creLn(l);if(l.presta)nb+=1});var r=0;if(PRESTA&&PRESTA.multi&&PRESTA.multi.remiseCents&&nb>=PRESTA.multi.seuil)r=PRESTA.multi.remiseCents;return{brut:t,remise:r,net:Math.max(0,t-r)}}
 function creDevisHtml(){
   prestaLoad();CRE.lns=CRE.lns||[];
   var P=(PRESTA?PRESTA.prestations:[]).filter(function(x){return x.actif}).sort(function(a,b){return(b.usage||0)-(a.usage||0)});
@@ -149,7 +152,7 @@ async function creRun(payer,rapide){
     var d=await api("/reparations",{customerId:cid,trottinetteId:tid,panne:(m==="devis"?"Devis : ":"")+pn,etat:v("cr-e"),remarques:v("cr-r"),notePrivee:v("cr-n"),boite:v("cr-b"),affaires:affairesLire("cr"),codeAcces:v("cr-k"),dateDepot:v("cr-d"),enMagasin:!(abs&&abs.checked),sousGarantie:!!(gar&&gar.checked),repday:!!(document.getElementById("cr-rep")&&document.getElementById("cr-rep").checked),echeance:v("cr-ech"),statut:v("cr-st")});
     if(CRPH.length){var ph=CRPH;CRPH=[];try{await phEnvoyer(d.id,ph)}catch(ep){alert("La prise en charge est créée, mais une photo n a pas pu être ajoutée : "+ep.message)}}
     await affairesAutreSave(d.id,"cr",affairesLire("cr").indexOf("Autre")>=0?affairesAutreLire("cr"):"");
-    for(var li=0;li<lns.length;li++)await api("/devis/ligne",{repairId:d.id,type:lns[li].type,libelle:lns[li].libelle,quantite:lns[li].quantite,prix:lns[li].prix,variantId:lns[li].variantId||"",sku:lns[li].sku||"",barcode:lns[li].barcode||"",marque:lns[li].marque||""});
+    for(var li=0;li<lns.length;li++)await api("/devis/ligne",{repairId:d.id,type:lns[li].type,libelle:lns[li].libelle,quantite:lns[li].quantite,prix:creRemC(lns[li])>0?(creLn(lns[li])/Math.max(1,lns[li].quantite)/100).toFixed(2).replace(".",","):lns[li].prix,variantId:lns[li].variantId||"",sku:lns[li].sku||"",barcode:lns[li].barcode||"",marque:lns[li].marque||""});
     if(payer){try{await api("/reparations/acompte",{mdpCaissier:codeP,repairId:d.id,paiements:pays});ACS=[];bigOk("Acompte encaissé","")}catch(e2){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e2.message+" (tu peux l encaisser sur la fiche).");payer=false}}
     if(CRE.dm){try{await api("/demandes-site/statut",{id:CRE.dm,statut:"devis"});DMS=null}catch(e3){}}
     CRE.busy=false;CRE.tid=0;CREF={};ATSUB="liste";
@@ -163,3 +166,7 @@ function marqLoad(){if(MARQ===null&&!MARQBUSY){MARQBUSY=true;api("/marques").the
 function marqOpts(){var seen={},out=[];(MARQ||[]).concat(MARQ_BASE).forEach(function(m){var k=String(m||"").trim().toLowerCase();if(k&&!seen[k]){seen[k]=1;out.push(String(m).trim())}});return out.map(function(m){return"<option value='"+esc(m)+"'>"}).join("")}
 function marqDL(){marqLoad();return"<datalist id='dl-marques'>"+marqOpts()+"</datalist>"}
 `;
+document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||typeof CRE==="undefined"||!CRE.lns)return;
+  if(t.dataset.cpx!==undefined){var l=CRE.lns[+t.dataset.cpx];if(l){l.prix=String(t.value).trim()||"0";render()}}
+  else if(t.dataset.crm!==undefined){var m=CRE.lns[+t.dataset.crm];if(m){m.rem=String(t.value).trim();render()}}});
+document.addEventListener("keydown",function(e){var t=e.target;if(e.key==="Enter"&&t&&t.dataset&&(t.dataset.cpx!==undefined||t.dataset.crm!==undefined))t.blur()});

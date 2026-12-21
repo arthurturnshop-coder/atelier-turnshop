@@ -576,6 +576,7 @@ body:has(.cx){background:#f4f4f2}
 .cxrh{font-weight:700;font-size:14px;margin-bottom:8px}
 .cxb{background:#e3efe6;color:#1d4a2c;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:600}
 .cxln{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0}.cxlt{flex:1;min-width:0}.cxp{white-space:nowrap}
+.cxl2{padding:6px 0;border-bottom:1px solid #eef0ed}.cxl2 .cxln{padding:0}.cxsub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#7a807b;margin-top:3px}.cxsub input{width:64px!important;min-height:0!important;margin:0!important;padding:3px 6px!important;font-size:12px!important;border:1px solid #d6d9d6!important;border-radius:6px!important;background:#fff!important;text-align:right}.cxsub .cxrem{margin-left:auto}.cxsub .cxrem input{width:70px!important}
 .cxq{display:inline-flex;align-items:center;gap:6px}.cxq button{width:22px;height:22px;min-height:0;padding:0;border-radius:50%!important;border:1px solid #ccc!important;background:#fff!important;color:#111!important;font-size:13px;line-height:1;margin:0}
 .cxtot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #e6e6e1;margin-top:8px;padding-top:10px}.cxtot b{font-size:22px}
 .cxac{background:#f4f4f2;border-radius:10px;padding:10px;margin-top:10px}
