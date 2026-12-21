@@ -199,6 +199,7 @@ input,select,textarea{border:1px solid #bbb;background:#fff;padding:11px}
 input:focus,select:focus,textarea:focus{outline:2px solid #111;outline-offset:0}
 button{width:auto;min-width:0;min-height:42px;padding:10px 20px;font-size:15px;font-weight:600;letter-spacing:.03em}
 button:hover{outline:1px solid #111;outline-offset:2px}
+nav button:hover,nav button:focus{outline:0!important}
 button.sec:hover{outline:1px solid #111;outline-offset:2px}
 button.link{padding:4px 0}
 .card{border:1px solid #cfcfcf;padding:16px;box-shadow:none}
