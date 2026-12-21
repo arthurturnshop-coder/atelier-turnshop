@@ -205,7 +205,7 @@ function daccRender(){
     +(D.msg?"<div class='pmsg'>"+esc(D.msg)+"</div>":"")
     +(D.pieces.length?"<div class='dacc-lb'>Pièces du devis</div><div class='dacc-pl'>"+D.pieces.map(function(l,i){return"<label class='dacc-p'><input type='checkbox' data-dacc='"+i+"'"+(l.on?" checked":"")+"><span class='dacc-l'>"+esc(l.libelle)+"</span><span class='dacc-n'>× "+l.quantite+"</span></label>"}).join("")+"</div>":"<div class='muted' style='margin:10px 0'>Aucune pièce sur ce devis (ou déjà commandées).</div>")
     +"<div class='dacc-f'><button class='dacc-b2' data-act='daccFaire'"+bz+">✅ Tout est en stock : À faire</button>"+(D.pieces.length?"<button id='dacc-cmd' data-act='daccCmd'"+bz+(n?"":" disabled")+">🛒 Commander les pièces cochées ("+n+")</button>":"")+"</div>"
-    +"<div class='dacc-c'><button class='link' data-act='daccFerme'>Annuler</button></div></div>"}
+    +"</div>"}
 document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.dacc===undefined||!DACC)return;DACC.pieces[+t.dataset.dacc].on=t.checked;var c=document.getElementById("dacc-cmd");if(c){var k=daccN();c.textContent="🛒 Commander les pièces cochées ("+k+")";c.disabled=!k||DACC.busy}});
 ACTS.tPass=async function(b){
   try{var f=await api("/reparation?id="+b.dataset.rid);
