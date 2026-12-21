@@ -35,7 +35,7 @@ function pecRow(t){
   if(!det||det===t.texte)det=t.texte||"";
   var id=t.id,rid=t.reparationId,A="";
   if(b[0]==="Demande de RDV")A="<button class='sec' data-act='pecRdv' data-a='refuser' data-id='"+id+"' data-rid='"+rid+"'>Refuser</button><button data-act='pecRdv' data-a='accepter' data-id='"+id+"' data-rid='"+rid+"'>Accepter</button>";
-  else if(b[0]==="Devis accepté"||b[0]==="Paiement réalisé")A="<button class='sec' data-act='pecFaire' data-id='"+id+"' data-rid='"+rid+"'>Passer en « À faire »</button><button class='sec' data-act='tPass' data-id='"+id+"' data-rid='"+rid+"' data-c='"+esc(t.client||"")+"' data-t='"+esc(t.trott||"")+"'>Passer en « À commander »</button>";
+  else if(b[0]==="Devis accepté"||b[0]==="Paiement réalisé")A="<button class='sec' data-act='ouvrirFiche' data-id='"+rid+"'>Voir la fiche</button><button data-act='tPass' data-id='"+id+"' data-rid='"+rid+"' data-c='"+esc(t.client||"")+"' data-t='"+esc(t.trott||"")+"'>À faire / À commander</button>";
   else if(b[0]==="Pièce en retard")A="<button class='sec' data-act='tFait' data-id='"+id+"' data-v='1'>Pièce reçue</button><button class='sec' data-act='pecGoCmd'>Voir la commande</button>";
   else if(b[0]==="RMA")A="<button class='sec' data-act='tFait' data-id='"+id+"' data-gar='"+rid+"' data-v='1'>Fournisseur relancé</button><button class='sec' data-act='ouvrirFiche' data-id='"+rid+"'>Voir le RMA</button>";
   else A="<button class='sec' data-act='ouvrirFiche' data-id='"+rid+"'>Voir la fiche</button><button class='sec' data-act='tFait' data-id='"+id+"' data-v='1'>Fait</button>";
