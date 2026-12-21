@@ -1,7 +1,7 @@
 export const CREATION = `// ---------- Création directe : prise en charge / rendez-vous / devis (dans l'Atelier) ----------
 var CREF={};
 function creRestore(){Object.keys(CREF).forEach(function(k){var e=document.getElementById(k);if(!e)return;if(e.type==="checkbox")e.checked=CREF[k];else if(e.tagName==="SELECT"){for(var i=0;i<e.options.length;i++){if(e.options[i].value===CREF[k]&&!e.options[i].disabled){e.value=CREF[k];break}}}else e.value=CREF[k]});var n=document.getElementById("ct-new"),sl=document.getElementById("ct-sel");if(n&&sl)n.style.display=sl.value==="new"?"":"none"}
-function creSave(e){var t=e.target;if(!t||!t.id||!/^(cr|ct|cn)-/.test(t.id)||ATSUB!=="creer")return;CREF[t.id]=t.type==="checkbox"?t.checked:t.value}
+function creSave(e){var t=e.target;if(!t||!t.id||!/^(cr|ct|cn)-/.test(t.id)||(ATSUB!=="creer"&&ATSUB!=="devis"))return;CREF[t.id]=t.type==="checkbox"?t.checked:t.value}
 document.addEventListener("input",creSave);document.addEventListener("change",creSave);
 var LISTES=null;
 var CRPH=[];
@@ -89,8 +89,8 @@ function creDevisHtml(){
   if(L.length)h+="<div class='cxtiles'>"+L.map(function(x){var n=0;CRE.lns.forEach(function(l){if(l.presta&&l.libelle===x.nom)n+=l.quantite});return"<button type='button' class='cxtile"+(n?" on":"")+"' data-act='crePresta' data-id='"+x.id+"'><span>"+esc(x.nom)+"</span><b>"+eur(x.prixCents)+"</b>"+(n?"<i>"+n+"</i>":"")+"</button>"}).join("")+"</div>";
   h+="<details class='cxd'><summary>Ajouter une ligne libre (pièce ou main-d'œuvre)</summary><div class='dl' style='margin-top:8px'><select id='cr-lt' class='t'><option value='piece'>Pièce</option><option value='main_oeuvre'>Main-d'œuvre</option></select><input id='cr-ll' class='lb' placeholder='Libellé'><input id='cr-lq' class='q' inputmode='decimal' value='1' title='Main-d œuvre : tu peux mettre des heures (1,5 ; 1,25…)'><input id='cr-lp' class='p' placeholder='Prix €'><button class='sec' data-act='creLigne'>Ajouter</button></div></details>";
   return h}
-function creAcompteHtml(){
-  var T=creTot(),MN={carte:"Carte",especes:"Espèces",virement:"Virement"},reste=Math.max(0,T.net-acsSum());
+function creAcompteHtml(net0){
+  var T=creTot(),MN={carte:"Carte",especes:"Espèces",virement:"Virement"},reste=Math.max(0,(net0==null?T.net:net0)-acsSum());
   var h="<div class='cxac'><div class='caplab'>Acompte</div>";
   if(ACS.length)h+=ACS.map(function(x,i){return"<div class='hrow'><span>"+MN[x.moyen]+" · <b>"+eur(x.cents)+"</b></span><button class='link' data-act='creAcRetire' data-i='"+i+"'>✕ retirer</button></div>"}).join("");
   h+=moyBtns(ACM,"creMoy")+"<input id='cr-am' placeholder='Montant de l acompte €' style='margin-top:6px'>"
