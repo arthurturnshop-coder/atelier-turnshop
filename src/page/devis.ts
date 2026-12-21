@@ -219,10 +219,6 @@ ACTS.daccCmd=async function(){if(!DACC||DACC.busy)return;var ids=DACC.pieces.fil
 
 // ---- Caisse de l'accueil : favoris, quantités +/-, encaissement en un clic ----
 ACTS.cQteD=function(b){var l=PAN[+b.dataset.i];if(!l)return;lirePay();l.quantite=Math.max(1,l.quantite+(+b.dataset.d));render()};
-ACTS.cFav=function(b){var f=(CFAV||[])[+b.dataset.i];if(!f)return;lirePay();PAN.push({libelle:f.libelle,quantite:1,prix:String(f.prixCents/100).replace(".",","),type:"article"});render()};
-ACTS.cFavEd=function(){if(CFAVED)CFAVED=null;else{CFAVED=[];for(var i=0;i<6;i++){var f=(CFAV||[])[i]||{libelle:"",prixCents:0};CFAVED.push({libelle:f.libelle,prix:f.libelle?String(f.prixCents/100).replace(".",","):""})}}render()};
-ACTS.cFavSave=async function(){var l=[];for(var i=0;i<6;i++){var a=v("fav-l"+i)||(document.querySelector("[data-fav='l"+i+"']")||{}).value||"",p=(document.querySelector("[data-fav='p"+i+"']")||{}).value||"";if(String(a).trim())l.push({libelle:String(a).trim(),prixCents:pxCents(p)})}
-  try{var d=await api("/caisse/favoris",{favoris:l});CFAV=d.favoris;CFAVED=null;render()}catch(e){alert(e.message)}};
 ACTS.cPayEsp=function(){if(!PAN.length||CNET<=0)return;lirePay();CESP={recu:CNET};render()};
 ACTS.cEspRecu=function(b){CESP={recu:+b.dataset.v};render()};
 ACTS.cEspNon=function(){CESP=null;render()};
@@ -232,4 +228,7 @@ ACTS.pecRdv=async function(b){try{var d=await api("/reparations/rdv",{repairId:+
 ACTS.pecFaire=async function(b){try{await api("/reparations/maj",{repairId:+b.dataset.rid,statut:"à faire"});await api("/taches/maj",{id:+b.dataset.id,fait:true});tacheRecharge()}catch(e){alert(e.message)}};
 ACTS.pecGoCmd=function(){TAB="cmd";render()};
 ACTS.cTop=function(b){var f=(CTOP||[])[+b.dataset.i];if(!f)return;lirePay();return ajouterProduit({libelle:f.libelle,prix:f.prixCents/100,variantId:f.variantId,sku:f.sku,barcode:f.barcode,emplacement:f.emplacement},"caisse")};
+ACTS.cTopEd=function(){CTOPED=!CTOPED;lirePay();render()};
+ACTS.cTopDel=async function(b){CTOP.splice(+b.dataset.i,1);CTOPPERSO=true;lirePay();try{await api("/caisse/produits-rapides",{produits:CTOP})}catch(e){alert(e.message)}render()};
+ACTS.cTopReset=async function(){try{await api("/caisse/produits-rapides",{produits:null});CTOP=null;CTOPPERSO=false;CTOPED=false;lirePay();render()}catch(e){alert(e.message)}};
 `;

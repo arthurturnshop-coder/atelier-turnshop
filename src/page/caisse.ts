@@ -252,21 +252,21 @@ function caisseHtml(){
   if(!CPOP&&iL>=0&&iR>iL)h=h.slice(0,iL)+"<div class='cgrid'><div class='cL'>"+h.slice(iL+8,iR)+"</div><div class='cR'>"+h.slice(iR+8)+"</div></div>";
   h+=bas+"</div>";
   return h}
-var CFAV=null,CFAVBUSY=false,CFAVED=null,CESP=null,CTOP=null,CTOPBUSY=false;
-function topLoad(){if(CTOP===null&&!CTOPBUSY){CTOPBUSY=true;api("/caisse/top-produits").then(function(d){CTOP=d.produits;CTOPBUSY=false;render()}).catch(function(){CTOP=[];CTOPBUSY=false})}}
-function favLoad(){if(CFAV===null&&!CFAVBUSY){CFAVBUSY=true;api("/caisse/favoris").then(function(d){CFAV=d.favoris;CFAVBUSY=false;render()}).catch(function(){CFAV=[];CFAVBUSY=false})}}
+var CESP=null,CTOP=null,CTOPBUSY=false,CTOPED=false,CTOPPERSO=false;
+function topLoad(){if(CTOP===null&&!CTOPBUSY){CTOPBUSY=true;api("/caisse/top-produits").then(function(d){CTOP=d.produits;CTOPPERSO=!!d.perso;CTOPBUSY=false;render()}).catch(function(){CTOP=[];CTOPBUSY=false})}}
 function ligneCents(l){return l.quantite*pxCents(l.prix)}
 function caisseAcc(hLeft,brut,net,rem,aco){
-  favLoad();topLoad();
+  topLoad();
   var h=hLeft;
   // Colonne gauche : barre de scan, accès rapide, article libre, devis / prise en charge
   h+="<div class='scanbar'>"+prodBox("caisse")+"</div>";
-  h+="<div class='favs'><div class='favh'><span>Accès rapide</span><button class='link' data-act='cFavEd'>Gérer les favoris</button></div>";
-  if(CFAVED){
-    h+=CFAVED.map(function(f,i){return"<div class='favedit'><input data-fav='l"+i+"' value='"+esc(f.libelle)+"' placeholder='Libellé'><input data-fav='p"+i+"' value='"+esc(f.prix)+"' placeholder='Prix €' style='width:90px'></div>"}).join("")+"<div class='actions'><button data-act='cFavSave'>Enregistrer</button><button class='sec' data-act='cFavEd'>Annuler</button></div>"}
-  else h+="<div class='favgrid'>"+(CFAV||[]).map(function(f,i){return"<button class='favb' data-act='cFav' data-i='"+i+"'><span>"+esc(f.libelle)+"</span><b>"+eur(f.prixCents)+"</b></button>"}).join("")+"</div>";
+  h+="<div class='favs'><div class='favh'><span>"+(CTOPPERSO?"Produits rapides":"Les plus vendus en caisse")+"</span><button class='link' data-act='cTopEd'>"+(CTOPED?"Terminé":"Changer les références")+"</button></div>";
+  if(CTOPED){
+    h+=(CTOP||[]).map(function(f,i){return"<div class='favedit'><span style='flex:1'>"+esc(f.libelle)+" · "+eur(f.prixCents)+"</span><button class='link rouge' data-act='cTopDel' data-i='"+i+"'>Retirer</button></div>"}).join("")
+      +((CTOP||[]).length<6?"<div class='muted' style='margin:6px 0 2px'>Ajouter une référence (reste "+(6-(CTOP||[]).length)+") :</div>"+prodBox("fav"):"<div class='muted'>6 références max : retire-en une pour en ajouter.</div>")
+      +"<div class='actions'><button class='sec' data-act='cTopReset'>Revenir aux plus vendus</button></div>"}
+  else h+="<div class='favgrid'>"+(CTOP||[]).map(function(f,i){return"<button class='favb' data-act='cTop' data-i='"+i+"'><span>"+esc(f.libelle)+"</span><b>"+eur(f.prixCents)+(f.emplacement?" · "+esc(f.emplacement):"")+"</b></button>"}).join("")+"</div>";
   h+="</div>";
-  if(CTOP&&CTOP.length)h+="<div class='favs'><div class='favh'><span>Les plus vendus en caisse</span></div><div class='favgrid'>"+CTOP.map(function(f,i){return"<button class='favb' data-act='cTop' data-i='"+i+"'><span>"+esc(f.libelle)+"</span><b>"+eur(f.prixCents)+(f.emplacement?" · "+esc(f.emplacement):"")+"</b></button>"}).join("")+"</div></div>";
   h+="<div class='libre'><div class='favh'><span>Article libre</span></div><div class='dl'><input id='cl' class='lb' placeholder='Article (libellé)'><input id='cq2' class='q' type='number' min='1' value='1'><input id='cp' class='p' placeholder='Prix €'><button class='sec' data-act='cAdd'>Ajouter</button></div></div>";
   h+="<div class='cdecide'><span class='muted'>Le client ne se décide pas maintenant ?</span><button class='sec' data-act='cEnDevis'>Créer un devis</button><button class='sec' data-act='cEnPec'>Créer une prise en charge</button></div>";
   var iL=h.indexOf("<!--L-->");
@@ -319,6 +319,7 @@ function caisseAcc(hLeft,brut,net,rem,aco){
   if(CLO.open&&CLO.d&&CLO.d.ouverte&&!CREC){r=cloHtml();bas=histoHtml()}
   return "<div class='caisse'>"+(CREP?affBanner(CAFF)+"<div class='card avbox'><b>Facturation de la réparation n°"+CREP+"</b><div class='muted'>Les lignes du devis sont dans le panier. À l'encaissement, la commande est créée dans Shopify.</div><button class='link' data-act='cpFerme'>↩ Retour à la prise en charge</button></div>":"")+"<div class='cgrid'><div class='cL'>"+h.slice(iL+8)+"</div><div class='cR'>"+r+"</div></div>"+bas+"</div>"}
 async function ajouterProduit(p,ctx){
+  if(ctx==="fav"){if(!p.variantId||(CTOP||[]).length>=6)return;lirePay();(CTOP=CTOP||[]).push({variantId:p.variantId,libelle:p.libelle,prixCents:Math.round((Number(String(p.prix).replace(",","."))||0)*100),sku:p.sku||"",barcode:p.barcode||"",emplacement:p.emplacement||""});CTOPPERSO=true;try{await api("/caisse/produits-rapides",{produits:CTOP})}catch(e){alert(e.message)}render();return}
   if(ctx==="cre"){(CRE.lns=CRE.lns||[]).push({type:"piece",libelle:p.libelle,quantite:1,prix:String(p.prix).replace(".",","),variantId:p.variantId,sku:p.sku,barcode:p.barcode||"",marque:p.marque||""});render();setTimeout(function(){var e=document.querySelector("[data-ps='cre']");if(e)e.focus()},60);return}
   if(ctx==="etq"){ETQ.push({titre:p.libelle,prix:String(p.prix),barcode:p.barcode||"",sku:p.sku||"",qte:1});render();return}
   if(ctx.indexOf("mait")===0){await maitLier(ctx,p);return}
