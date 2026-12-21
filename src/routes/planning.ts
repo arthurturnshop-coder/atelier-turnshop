@@ -14,7 +14,7 @@ export async function magasinDemande(c: any, brut: unknown): Promise<string> {
   const u = c.get("user");
   const m = clean(brut, 20) || u.magasin || "";
   if (!MAGASINS.includes(m)) throw new AppError(400, "Magasin inconnu.");
-  if (!u.secours) {
+  if (!u.secours && u.role !== "admin" && !u.tous) {
     const [row] = await sql`SELECT magasins FROM utilisateurs WHERE prenom = ${u.prenom} AND actif = true`;
     if (!row || !magasinsDe(row).includes(m)) throw new AppError(403, "Pas d'accès à ce magasin.");
   }
