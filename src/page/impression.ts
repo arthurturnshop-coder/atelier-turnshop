@@ -220,7 +220,7 @@ function cloHist(){
 function mvForm(){return"<div class='card' style='background:#f7f7f7'><div class='step'>Entrée / sortie d espèces</div><div class='seg' style='margin:6px 0'><button class='"+(CLO.mvs!=="sortie"?"on":"")+"' data-act='cloMvSens' data-m='entree'>➕ Entrée de cash</button><button class='"+(CLO.mvs==="sortie"?"on":"")+"' data-act='cloMvSens' data-m='sortie'>➖ Sortie de cash</button></div><div class='dl'><input id='clo-mm' class='p' placeholder='Montant €'><input id='clo-mo' class='lb' placeholder='Motif (ex : reversement dépôt-vente)'><button data-act='cloMouv'>Enregistrer</button></div></div>"}
 function cloHtml(){
   var blq=caisseBloquee();
-  if(!CLO.open&&!blq)return"<div class='actions' style='margin-top:12px'><button class='sec' data-act='cloOuvre'>Caisse : ouvrir / clôturer</button></div>";
+  if(!CLO.open&&!blq)return"<div class='actions clo-tog' style='margin-top:12px'><button class='sec' data-act='cloOuvre'>Caisse : ouvrir / clôturer</button></div>";
   var d=CLO.d;if(!d)return"<div class='card' id='clo-card'>Chargement...</div>";
   var h="<div class='card' id='clo-card'><div class='step'>Caisse · "+esc(d.magasin)+"</div>";
   if(d.ouverte){

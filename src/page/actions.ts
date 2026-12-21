@@ -14,6 +14,7 @@ function recupPop(id){var o=document.createElement("div");o.style.cssText="posit
   document.getElementById("rp-oui").onclick=async function(){try{await api("/reparations/maj",{repairId:id,statut:"récupéré"});o.remove();bigOk("Trottinette récupérée","");if(FICHE)recharger(FICHE.id)}catch(e){alert(e.message)}}}
 function cReset(){CDROP=false;CAUSE=0;CACL=null;CLIV={adresse:"",cp:"",ville:""};CREP=null;CAFF=[];CRAFF=[];CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CCLI=null;CFID=null;CUSE=false;CAVON=[];CMSG=""}
 var ACTS={
+  chDet:function(){CHDET=!CHDET;render()},
   offrePop:function(){OFP=true;OFD=null;offrePopRender();api("/marketing/offres").then(function(d){OFD=d;offrePopRender()}).catch(function(){OFD={avantages:[],offres:[]};offrePopRender()})},
   offreFerme:function(){OFP=false;offrePopRender()},
   mkType:function(b){window.MKTT=b.dataset.t;var a=document.getElementById("mk-t1"),c=document.getElementById("mk-t2");a.className=b.dataset.t==="idee"?"on":"sec";c.className=b.dataset.t==="big"?"on":"sec"},

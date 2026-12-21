@@ -196,6 +196,7 @@ function caisseHtml(){
   var h="<div class='caisse'><h3>Caisse"+(CPOP?"":" <button class='sec' data-act='cVjOuvre' title='Ventes du jour' style='float:right;width:48px;height:48px;padding:0;font-size:24px'>📋</button>"+((PAN.length||CCLI||CREP)?" <button class='sec' data-act='cNouv' title='Nouvelle vente (vide panier et client)' style='float:right;margin-right:8px;width:48px;height:48px;padding:0;font-size:24px'>↻</button>":""))+"</h3>";
   if(CREC)h+="<div class='card'><b>Vente enregistrée</b>"+affBanner(CRAFF)+recuHtml(CREC)+shopHtml(CREC)+avisBtns(CREC)+"<div class='actions'><button data-act='cPrint' data-id='"+CREC.id+"'>Imprimer le reçu</button><button class='sec' data-act='cEmail' data-id='"+CREC.id+"'>✉ Envoyer par email</button><button class='sec' data-act='cFermeRecu'>Fermer</button></div></div>";
   if(CREP)h+=affBanner(CAFF)+"<div class='card avbox'><b>Facturation de la réparation n°"+CREP+"</b><div class='muted'>Les lignes du devis sont dans le panier. À l'encaissement, la commande est créée dans Shopify.</div><button class='link' data-act='cpFerme'>↩ Retour à la prise en charge</button></div>";
+  h+="<!--L-->";
   h+="<div class='card'><div class='step'>Client</div>"+("<div class='search'><input id='q' placeholder='Nom, scan carte, e-mail ou téléphone' autofocus><button data-act='search'>Chercher</button></div><div id='qlive' class='qlive'></div>"+(NEWCLI?newCliForm():"<div class='newbtn'><button class='sec' data-act='showNew'>+ Nouveau client</button></div>"));
   if(CCLI)h+="<div style='margin-top:8px'><b>"+esc(CCLI.name)+"</b> <span class='muted'>"+esc(CCLI.phone||"")+"</span> <button class='link' data-act='cClient0'>Retirer</button></div>"+avisBandeau(CCLI.id)+"<div class='actions' style='margin-top:4px'><button class='sec' data-act='cProfil'>Voir le profil</button><button class='sec' data-act='cProfilMod'>Modifier</button></div>"+(CCLI.anniversaire?"<div class='card avbox' style='margin-top:6px'><b>🎂 C'est son anniversaire !</b><div class='muted'>"+CCLI.anniversaire.annees+" an"+(CCLI.anniversaire.annees>1?"s":"")+" que le compte existe : proposer la révision à "+eur(CCLI.anniversaire.prixCents)+".</div></div>":"");
   else h+="<div class='muted' style='margin-top:6px'>Vente sans client."+(CPOP?"":"")+"</div>";
@@ -209,7 +210,8 @@ function caisseHtml(){
     h+="</div>"}
   h+="</div>";
   if(CREP&&CPOP&&CMODE==="acompte"&&FICHE)return h+acompteHtml(FICHE)+modeBar()+"</div>";
-  h+="<div class='card'><div class='step'>Panier</div>";
+  var hh0=h;h="";
+  h+="<div class='card'><div class='step'>Ticket en cours"+(PAN.length?" · "+PAN.length+" article"+(PAN.length>1?"s":""):"")+"</div>";
   if(!PAN.length)h+="<div class='muted'>Panier vide. Ajoute un article ci-dessous.</div>";
   else h+="<table class='panier' style='width:100%;border-collapse:collapse'><tr><th style='text-align:left'>Article</th><th>Qté</th><th>Prix €</th><th></th></tr>"+PAN.map(function(l,i){return"<tr><td>"+esc(l.libelle)+" <span class='tag warn pmtag' style='"+((l.prix0!==undefined&&l.prix0!==l.prix)?"":"display:none")+"'>Prix manuel</span>"+((l.barcode||l.sku)?"<div class='muted' style='font-size:12px'>"+(l.barcode?"EAN "+esc(l.barcode):"")+(l.barcode&&l.sku?" · ":"")+(l.sku?"sku "+esc(l.sku):"")+"</div>":"")+(l.emplacement?"<div style='font-size:13px'><b>📍 "+esc(l.emplacement)+"</b></div>":"")+(l.trott?"":"<input data-remln='"+i+"' value='"+esc(l.rem||"")+"' placeholder='% ou € de remise' style='display:block;margin-top:4px;width:150px;font-size:13px'>")+serieHtml(l,i)+(CREP?"":"<label class='muted' style='font-size:13px;display:block'><input type='checkbox' style='width:auto;margin:0 6px 0 0' data-cmdln='"+i+"'"+(l.cmd?" checked":"")+"> 🛒 À commander (pas en stock)</label>")+"</td><td><input type='number' min='1' value='"+l.quantite+"' data-act='cQte' data-i='"+i+"'></td><td><input value='"+esc(l.prix)+"' data-act='cPrix' data-i='"+i+"'></td><td><button class='link' data-act='cDel' data-i='"+i+"'>Retirer</button></td></tr>"}).join("")+"</table>";
   h+=cUpsHtml();
@@ -217,8 +219,12 @@ function caisseHtml(){
   if(PAN.length&&nonT.length){
     if(CVEH)h+="<div class='dl' style='margin-top:6px'><select id='cveh-l'>"+nonT.map(function(x){return"<option value='"+x.i+"'>"+esc(x.l.libelle)+"</option>"}).join("")+"</select><button data-act='cVehOk'>Enregistrer le véhicule</button><button class='link' data-act='cVehNon'>Annuler</button></div>";
     else h+="<div style='margin-top:4px'><button class='link' data-act='cVehOpen' style='font-size:12px;opacity:.7'>🛴 Enregistrer un véhicule</button></div>"}
+  h+="</div>";var hTick=h;h="";
+  h+="<div class='card'><div class='step'>Ajouter un article</div>";
   h+="<div style='margin-top:8px'>"+prodBox("caisse")+"</div>";
   h+="<div class='dl' style='margin-top:8px'><input id='cl' class='lb' placeholder='Article (libellé)'><input id='cq2' class='q' type='number' min='1' value='1'><input id='cp' class='p' placeholder='Prix €'><button data-act='cAdd'>Ajouter</button></div></div>";
+  var hAdd=h;h=hh0;
+  if(CPOP)h+=hTick+hAdd;else h+=hAdd+"<!--R-->"+hTick;
   if(CDEV){prestaLoad();var lp=(PRESTA?PRESTA.prestations:[]).filter(function(x){return x.actif});
     h+="<div class='card'><div class='step'>Prestations</div>"+(lp.length?"<div class='presta'>"+lp.slice().sort(function(a,b){return (b.usage||0)-(a.usage||0)}).slice(0,8).map(function(x){var F=PRFAM[prFam(x.nom)];return"<button class='sec' style='border-left:5px solid "+F[1]+";background:"+F[2]+"' data-act='cdPresta' data-id='"+x.id+"'><b>"+esc(x.nom)+"</b><br><span class='muted'>"+eur(x.prixCents)+"</span></button>"}).join("")+"</div>"+(lp.length>8?"<button class='sec' data-act='prPop' style='margin:4px 0'>Voir toutes les prestations ("+lp.length+")</button>":""):"<div class='muted'>Aucune prestation. Un admin peut en créer dans ⚙ Paramètres.</div>")+(PRPOP?prPopHtml(lp):"")+"</div>"}
   if(CDEV)return h+"<div class='card'><div class='big'>Total TTC : "+eur(brut)+"</div><button data-act='cEnDevis' style='width:100%;margin-top:6px;padding:14px;font-size:17px'>📝 Enregistrer le devis</button><div class='muted'>"+esc(CMSG)+"</div></div></div>";
@@ -238,7 +244,10 @@ function caisseHtml(){
     +"<div class='actions'><button class='sec' data-act='cTout' data-m='carte'>Tout en carte</button><button class='sec' data-act='cTout' data-m='especes'>Tout en espèces</button><button class='sec' data-act='cTout' data-m='virement'>Tout en virement</button></div>"
     +(CCMD?"<button data-act='cCmdClient' style='width:100%;margin-top:6px;padding:14px;font-size:17px'>📦 Encaisser et créer la commande</button><div class='muted'>"+esc(CMSG)+"</div><div class='muted' style='font-size:13px;margin-top:8px'>Coche « à commander » sur les articles pas en stock (ex : le casque), saisis ce que le client paie, puis « Encaisser et créer la commande » : la commande est créée, les pièces cochées partent dans « À commander » et les autres articles (ex : les gants) sont notés retirés.</div></div>":"<button data-act='cEncaisser' style='width:100%;margin-top:6px;padding:14px;font-size:17px'>Encaisser</button><div class='muted'>"+esc(CMSG)+"</div>"
     +"<div class='muted' style='margin-top:10px'>Le client ne se décide pas maintenant ?</div><div class='actions'><button class='sec' data-act='cEnDevis'>Mettre en devis</button><button class='sec' data-act='cEnPec'>Faire réparer en boutique</button><button class='sec' data-act='cCmdClient'>📦 Commander pour le client</button></div><div class='muted' style='font-size:13px'>Commande + vente : coche « à commander » sur les articles pas en stock (ex : le casque), encaisse le total, puis « Commander pour le client » : les autres articles (ex : les gants) sont notés retirés.</div></div>");
-  h+=(CPOP?(CCMD?"":modeBar()):histoHtml()+cloHtml())+"</div>";
+  var bas=(CPOP?(CCMD?"":modeBar()):histoHtml()+cloHtml());
+  var iL=h.indexOf("<!--L-->"),iR=h.indexOf("<!--R-->");
+  if(!CPOP&&iL>=0&&iR>iL)h=h.slice(0,iL)+"<div class='cgrid'><div class='cL'>"+h.slice(iL+8,iR)+"</div><div class='cR'>"+h.slice(iR+8)+"</div></div>";
+  h+=bas+"</div>";
   return h}
 async function ajouterProduit(p,ctx){
   if(ctx==="cre"){(CRE.lns=CRE.lns||[]).push({type:"piece",libelle:p.libelle,quantite:1,prix:String(p.prix).replace(".",","),variantId:p.variantId,sku:p.sku,barcode:p.barcode||"",marque:p.marque||""});render();setTimeout(function(){var e=document.querySelector("[data-ps='cre']");if(e)e.focus()},60);return}

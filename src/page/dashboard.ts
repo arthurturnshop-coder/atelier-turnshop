@@ -1,15 +1,15 @@
 export const DASHBOARD = `// ---------- Dashboard ----------
-var CICO={upsell:"🛒",offre:"🏷️",fidelite:"💳",autre:"📌"};
+var CICO={upsell:"",offre:"",fidelite:"",autre:""};
 function blocConsignes(){
   var T="<div class='card cons'><div class='cons-h'><b>Consignes du jour</b>";
   if(!CONS)return T+"</div><div class='muted'>Chargement…</div></div>";
   if(EDITCONS){
     return T+"</div><div class='cons-g'>"+Object.keys(CLAB).map(function(k){
-      return"<div class='ct ct-"+k+"'><div class='ct-l'>"+CICO[k]+" "+esc(CLAB[k])+"</div><textarea id='c-"+k+"' rows='2'>"+esc(CONS[k]||"")+"</textarea></div>"}).join("")
+      return"<div class='ct ct-"+k+"'><div class='ct-l'>"+esc(CLAB[k])+"</div><textarea id='c-"+k+"' rows='2'>"+esc(CONS[k]||"")+"</textarea></div>"}).join("")
       +"</div><div class='cons-b'><button data-act='saveCons'>Enregistrer</button><button class='sec' data-act='cancelCons'>Annuler</button></div></div>"}
   var ks=Object.keys(CLAB).filter(function(k){return CONS[k]});
   return T+(ROLE==="admin"?"<button class='sec cons-e' data-act='editCons'>Modifier</button>":"")+"</div>"+(ks.length?"<div class='cons-g'>"+ks.map(function(k){
-      return"<div class='ct ct-"+k+"'><div class='ct-l'>"+CICO[k]+" "+esc(CLAB[k])+"</div><div class='ct-t'>"+esc(CONS[k])+"</div></div>"}).join("")+"</div>"
+      return"<div class='ct ct-"+k+"'><div class='ct-l'>"+esc(CLAB[k])+"</div><div class='ct-t'>"+esc(CONS[k])+"</div></div>"}).join("")+"</div>"
     :"<div class='muted'>Aucune consigne pour l'instant.</div>")+"</div>"}
 var TACH=null,TACHBUSY=false,TREC=null,TRECBUSY=false,TTAB="ponct",TRECP=null,TRECPB=false,PRF={txt:"",f:"m1"};
 var TSEQ=0;
@@ -18,10 +18,28 @@ function tacheRecharge(){TSEQ++;TACH=null;TACHBUSY=false;render()}
 function trecpLoad(){if(TRECP===null&&!TRECPB){TRECPB=true;api("/taches/recurrentes?prive=1").then(function(d){TRECP=d;TRECPB=false;render()}).catch(function(){TRECP=[];TRECPB=false;render()})}}
 function trecLoad(){if(TREC===null&&!TRECBUSY){TRECBUSY=true;api("/taches/recurrentes").then(function(d){TREC=d;TRECBUSY=false;render()}).catch(function(){TREC=[];TRECBUSY=false;render()})}}
 function jourCourt(d){return d?d.slice(8,10)+"/"+d.slice(5,7):""}
+function pecBadge(t){
+  var x=t.texte||"";
+  if(/^Demande RDV/i.test(x))return["Demande de RDV","rdv"];
+  if(/^Devis accepté/i.test(x))return["Devis accepté","ok"];
+  if(/^Devis refusé/i.test(x))return["Devis refusé","ko"];
+  if(/^Paiement en ligne/i.test(x))return["Paiement réalisé","ok"];
+  if(/^Créneau accepté/i.test(x))return["Créneau accepté","ok"];
+  if(/^Demande annulée/i.test(x))return["Demande annulée","ko"];
+  if(t.creePar==="Garantie"||/garantie/i.test(x))return["Garantie","ret"];
+  return["À traiter","rma"]}
+function pecRow(t){
+  var b=pecBadge(t),pc="PC-"+String(t.reparationId).padStart(4,"0"),det=(t.texte||"").replace(/PC-[0-9]+ ?:? ?/,"");
+  if(!det||det===t.texte)det=t.texte||"";
+  return"<div class='pecrow'><span class='pb pb-"+b[1]+"'>"+esc(b[0])+"</span><div class='pecmid'><div class='pect'>"+esc(pc)+(t.client?" · "+esc(t.client):"")+"</div><div class='pecs'>"+(t.trott?"🛴 "+esc(t.trott)+" · ":"")+esc(det)+"</div></div><div class='pecb'>"
+    +(t.tel?"<a class='btn sm' href='tel:"+esc(t.tel.replace(/ /g,""))+"'>Appeler</a>":"")
+    +"<button class='sec' data-act='ouvrirFiche' data-id='"+t.reparationId+"'>Voir la fiche</button>"
+    +(/^Devis accepté|^Paiement en ligne/.test(t.texte||"")?"<button data-act='tPass' data-id='"+t.id+"' data-rid='"+t.reparationId+"' data-c='"+esc(t.client||"")+"' data-t='"+esc(t.trott||"")+"'>À faire / À commander</button>":"")
+    +"<button class='sec' data-act='tFait' data-id='"+t.id+"'"+(t.creePar==="Relance garantie"?" data-gar='"+t.reparationId+"'":"")+" data-v='1' title='Marquer comme traité'>✓ Fait</button></div></div>"}
 function blocTaches(){
   tacheLoad();
-  var rec=TTAB==="rec",pec=TTAB==="pec",pri=TTAB==="pri",l=(TACH||[]).filter(function(t){return pri?t.prive:t.prive?false:rec?t.recurrente:pec?(!t.recurrente&&t.reparationId):(!t.recurrente&&!t.reparationId)}),nPec=(TACH||[]).filter(function(t){return !t.prive&&!t.recurrente&&t.reparationId&&!t.fait}).length,auj=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
-  var h="<div class='card taches'><div class='ttabs'><button class='"+(rec||pec||pri?"sec":"")+"' data-act='tTab' data-v='ponct'>À faire</button><button class='"+(pec?"":"sec")+"' data-act='tTab' data-v='pec'>Prise en charge"+(nPec?" ("+nPec+")":"")+"</button><button class='"+(rec?"":"sec")+"' data-act='tTab' data-v='rec'>Récurrentes</button><button class='"+(pri?"":"sec")+"' data-act='tTab' data-v='pri' title='Privé (visible que par toi)' aria-label='Privé'>&#128065;</button></div>";
+  var rec=TTAB==="rec",pec=TTAB==="pec",pri=TTAB==="pri",l=(TACH||[]).filter(function(t){return pri?t.prive:t.prive?false:rec?t.recurrente:pec?(!t.recurrente&&t.reparationId):(!t.recurrente&&!t.reparationId)}),nPec=(TACH||[]).filter(function(t){return !t.prive&&!t.recurrente&&t.reparationId&&!t.fait}).length,nPon=(TACH||[]).filter(function(t){return !t.prive&&!t.recurrente&&!t.reparationId&&!t.fait}).length,auj=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+  var h="<div class='card taches'><div class='ttabs'><button class='"+(rec||pec||pri?"sec":"")+"' data-act='tTab' data-v='ponct'>To do Mag"+(nPon?" ("+nPon+")":"")+"</button><button class='"+(pec?"":"sec")+"' data-act='tTab' data-v='pec'>Prises en charge"+(nPec?" ("+nPec+")":"")+"</button><button class='"+(rec?"":"sec")+"' data-act='tTab' data-v='rec'>Récurrentes</button><button class='"+(pri?"":"sec")+"' data-act='tTab' data-v='pri' title='Privé (visible que par toi)' aria-label='Privé'>&#128065;</button><span class='thint'>Les tâches cochées s'effacent à minuit</span></div>";
   if(pec)h+="<div class='muted' style='margin-top:8px'>Tout ce qui concerne l'atelier : rendez-vous à confirmer, relances de devis, garanties, pièces à rappeler.</div>";
   else if(pri){
     h+="<div class='dl' style='margin-top:8px'><input id='tt-txt' class='lb' placeholder='Nouvelle tâche privée'><input id='tt-date' type='date' class='p'><button data-act='tAddP'>Ajouter</button></div>"}
@@ -31,10 +49,11 @@ function blocTaches(){
   else if(rec)h+="<div class='muted' style='margin-top:8px'>Tâches qui reviennent toutes seules. Elles se modifient uniquement dans ⚙ Paramètres.</div>";
   if(!l.length)h+="<div class='muted' style='margin-top:8px'>"+(pri?"Rien de privé à faire.":rec?"Aucune tâche récurrente à faire pour l'instant.":pec?"Rien à traiter côté atelier.":"Rien à faire. Les papiers volants peuvent partir.")+"</div>";
   l.forEach(function(t){
+    if(pec&&!t.fait){h+=pecRow(t);return}
     var late=!t.fait&&t.echeance&&t.echeance<auj;
     h+="<div class='tache"+(t.fait?" fait":"")+((t.priorite||t.epingle)&&!t.fait?" top":"")+"'>"
       +"<button class='chk' data-act='tFait' data-id='"+t.id+"'"+(t.reparationId&&t.creePar==="Relance garantie"?" data-gar='"+t.reparationId+"'":"")+" data-v='"+(t.fait?"0":"1")+"'>"+(t.fait?"✓":"")+"</button>"
-      +"<div class='tx'>"+(t.priorite&&!t.fait?"<span class='tag warn'>PRIORITÉ</span> ":"")+(t.epingle&&!t.fait?"<span class='tag'>Épinglée</span> ":"")+esc(t.texte)
+      +"<div class='tx'>"+(t.priorite&&!t.fait?"<span class='tag warn'>Urgent</span> ":"")+(t.epingle&&!t.fait?"<span class='tag'>Épinglée</span> ":"")+esc(t.texte)
       +(t.echeance?" <span class='tag"+(late?" warn":"")+"'>"+jourCourt(t.echeance)+"</span>":"")
       +"<div class='muted'>"+(t.fait&&t.faitPar?"Fait par "+esc(t.faitPar):(t.creePar?"Par "+esc(t.creePar):""))+"</div>"+(t.reparationId&&!t.fait&&(t.client||t.trott)?"<div><b>"+esc(t.client||"")+"</b>"+(t.trott?" · 🛴 "+esc(t.trott):"")+"</div>":"")
       +(t.reparationId&&!t.fait?"<div class='actions' style='margin:4px 0'>"+(t.tel?"<a class='btn' href='tel:"+esc(t.tel.replace(/ /g,""))+"'>Appeler "+esc(t.tel)+"</a><a class='btn' href='sms:"+esc(t.tel.replace(/ /g,""))+"?&body="+encodeURIComponent("Bonjour, petit rappel de votre rendez-vous chez TURN Shop pour votre "+(t.trott||"trottinette")+". À bientôt !")+"'>Envoyer un SMS</a>":"")+"<button class='sec' data-act='ouvrirFiche' data-id='"+t.reparationId+"'>Ouvrir la fiche</button>"+(/^Devis accepté/.test(t.texte||"")?"<button data-act='tPass' data-id='"+t.id+"' data-rid='"+t.reparationId+"' data-c='"+esc(t.client||"")+"' data-t='"+esc(t.trott||"")+"'>🔧 À faire / À commander</button>":"")+"</div>":"")+"</div>"
@@ -114,12 +133,20 @@ function jourDetail(j){
   h+="<div class='muted' style='margin-top:6px'>dont acomptes : "+eur(j.dontAcomptesCents||0)+" ("+(j.nbAcomptes||0)+")"+(pm.bon_achat?" · payé en bon d'achat : "+eur(pm.bon_achat)+" (pas de l'argent encaissé)":"")+"</div>";
   h+="<div class='muted'>"+(j.nbVentes||0)+" vente(s)/facture(s) · CA facturé : <b>"+eur(j.caFactureCents||0)+"</b> (acomptes déjà versés réintégrés)</div></div>";
   return h}
+var CHDET=false;
 function blocChiffres(){
   if(!CHIF)return"<div class='card'><b>Chiffres du jour</b><div class='muted'>Chargement…</div></div>";
-  var items=[["receptionsAujourdhui","Réceptions aujourd'hui"],["reparees","Trottinettes réparées aujourd'hui"],["enCours","Réparations en cours"],["pretesARendre","Prêtes à rendre"],["recuperees","Récupérées aujourd'hui"],["nouveauxClients","Nouveaux clients"],["avisProgrammes","Avis Google programmés"]];
-  return"<div class='card'><b>Chiffres du jour</b><div class='chiffres' style='margin-top:8px'>"+items.map(function(i){
-    return"<div class='chiffre'><b>"+esc(CHIF[i[0]]==null?0:CHIF[i[0]])+"</b><span>"+esc(i[1])+"</span></div>"}).join("")
-    +(CHIF.jour?jourDetail(CHIF.jour):"<div class='chiffre'><b>"+eur(CHIF.caCaisseCents||0)+"</b><span>Encaissé en caisse aujourd'hui</span></div>")+"<div class='chiffre'><b>"+eur(CHIF.caMoisCents||0)+"</b><span>CA de "+new Date().toLocaleDateString("fr-FR",{month:"long"})+" (mois en cours)</span></div></div>"+(ROLE==="admin"?"<div class='actions' style='margin-top:8px'><button class='sec' data-act='avisRatt'>📣 Demander un avis aux clients récents qui n en ont pas reçu</button></div>":"")+"</div>"}
+  var T=function(k,l,money){var v=CHIF[k]==null?0:CHIF[k];return"<div class='chiffre'><b>"+(money?eur(v):esc(v))+"</b><span>"+esc(l)+"</span></div>"};
+  var mois=new Date().toLocaleDateString("fr-FR",{month:"long"});
+  var h="<div class='card'><b>Chiffres du jour</b><div class='chg'>Atelier</div><div class='chiffres'>"
+    +T("receptionsAujourdhui","Réceptions aujourd'hui")+T("enCours","Réparations en cours")+T("reparees","Trottinettes réparées")+T("pretesARendre","Prêtes à rendre")+T("recuperees","Récupérées aujourd'hui")+"</div>"
+    +"<div class='chg'>Ventes et clients</div><div class='chiffres c4'>"
+    +"<div class='chiffre'><b>"+eur(CHIF.jour?(CHIF.jour.encaisseNetCents||0):(CHIF.caCaisseCents||0))+"</b><span>Encaissé aujourd'hui (net)</span></div>"
+    +"<div class='chiffre'><b>"+eur(CHIF.caMoisCents||0)+"</b><span>CA de "+esc(mois)+"</span></div>"
+    +T("nouveauxClients","Nouveaux clients")+T("avisProgrammes","Avis Google programmés")+"</div>"
+    +"<div class='chfoot'>"+(CHIF.jour?"<button class='link' data-act='chDet'>"+(CHDET?"▾":"▸")+" Détail de l'encaissé du jour</button>":"<span></span>")+(ROLE==="admin"?"<button class='link' data-act='avisRatt'>Demander un avis aux clients récents qui n'en ont pas reçu</button>":"")+"</div>";
+  if(CHDET&&CHIF.jour){var jd=jourDetail(CHIF.jour);h+=jd.slice(jd.indexOf("</div>")+6)}
+  return h+"</div>"}
 async function loadAccueil(){
   try{CONS=await api("/consignes")}catch(e){CONS=CONS||{}}
   try{CHIF=await api("/chiffres")}catch(e){CHIF=CHIF||null}
@@ -130,18 +157,31 @@ function newPre(){var q=NEWPRE.trim(),r={pn:"",nm:"",tel:"",em:""};if(!q)return 
 function newCliForm(){var pre=newPre();
   return"<div class='card'><b>Nouveau client</b><input id='pn' placeholder='Prénom' value='"+esc(pre.pn)+"'><input id='nm' placeholder='Nom' value='"+esc(pre.nm)+"'><input id='tel' placeholder='Téléphone' value='"+esc(pre.tel)+"'><input id='em' placeholder='Email' value='"+esc(pre.em)+"'>"
     +"<button data-act='addC'>Créer le client</button><button class='sec' data-act='cancelNew'>Annuler</button></div>"}
+function cloInit(){if(!CLO.d&&!CLOBUSY){CLOBUSY=true;api("/caisse/session").then(function(d){CLO.d=d;CLOBUSY=false;render()}).catch(function(){CLOBUSY=false})}}
 function vAccueil(){
   if(CUR){vProfil();return}
   var RL={prise:"Nouvelle prise en charge",rdv:"Nouveau rendez-vous",devis:"Nouveau devis"};
-  var h="<div class='dash'><div class='dleft'><div class='dtop'><div class='dtl'>"+(RACC?"<div class='card avbox'><b>"+RL[RACC]+"</b><div class='muted'>Cherche le client ci-dessous (ou crée-le), puis « Créer une prise en charge ».</div><button class='link' data-act='raccFin'>Annuler</button></div>":"")+"<div class='sub dshbtns'><button data-act='creer' data-k='prise'>🛠 Créer une prise en charge</button><button class='sec' data-act='dashDevis'>📝 Devis</button><button class='sec' data-act='dashCmd'>📦 Commande client</button><button class='sec' data-act='dashRet'>↩ Retour SAV</button></div>";
+  cloInit();
+  var jr=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});jr=jr.charAt(0).toUpperCase()+jr.slice(1);
+  var mag=(CLO.d&&CLO.d.magasin)||MAG||"";
+  var h="<div class='acc'><div class='acc-top'><div><h1>Accueil</h1><div class='acc-sub'>"+esc(jr)+(mag?" · "+esc(mag):"")+"</div></div><div class='acc-btns'><button class='sec' data-act='dashDevis'>Devis</button><button class='sec' data-act='dashCmd'>Commande client</button><button class='sec' data-act='dashRet'>Retour SAV</button><button data-act='creer' data-k='prise'>+ Créer une prise en charge</button></div></div>";
+  if(RACC)h+="<div class='card avbox'><b>"+RL[RACC]+"</b><div class='muted'>Cherche le client ci-dessous (ou crée-le), puis « Créer une prise en charge ».</div><button class='link' data-act='raccFin'>Annuler</button></div>";
   if(SEARCHED&&!RES.length)h+="<div class='card'>Aucun client trouvé.</div>";
   if(SEARCHED&&!NEWCLI)h+="<div class='actions'><button class='sec' data-act='showNewPre' data-q='"+esc(v("q"))+"'>+ Créer un client « "+esc(v("q"))+" »</button></div>";
   RES.forEach(function(c,i){
     var enCours=0;c.trottinettes.forEach(function(t){enCours+=t.reparations.filter(function(r){return r.statut!=="récupéré"}).length});
-    h+="<div class='card'><button class='sec' data-act='cliCaisse' data-i='"+i+"' title='Mettre en caisse' style='float:right;width:56px;height:56px;padding:0;font-size:26px;margin:0'>🛒</button><b>"+esc(c.name||"Sans nom")+"</b>"+(enCours?" <span class='tag'>"+enCours+" en cours</span>":"")
+    h+="<div class='card'><button class='sec' data-act='cliCaisse' data-i='"+i+"' title='Mettre en caisse' style='float:right;padding:6px 10px'>🛒</button><b>"+esc(c.name||"Sans nom")+"</b>"+(enCours?" <span class='tag'>"+enCours+" en cours</span>":"")
       +"<div class='muted'>"+esc(c.phone||"")+(c.phone&&c.email?" · ":"")+esc(c.email||"")+"</div>"
       +"<div class='actions'><button class='sec' data-act='open' data-i='"+i+"'>Voir le profil</button><button data-act='priseEnCharge' data-i='"+i+"'>Créer une prise en charge</button></div></div>"});
-  h+="</div>"+blocConsignes()+"</div>"+blocTaches()+blocDemandes()+blocPieces()+blocGaranties()+blocChiffres()+blocDefi()+"</div><div class='dright'>"+(CPOP?"":caisseHtml())+"</div></div>";
+  var ouv=!!(CLO.d&&!caisseBloquee()),charge=!CLO.d;
+  var tabs=blocTaches();
+  if(CPOP){h+=tabs}
+  else if(ouv||charge){
+    h+="<div class='acc-card acaisse'><div class='acc-ch'><div class='acc-ct'>Caisse"+(mag?" · "+esc(mag):"")+(ouv?" <span class='pill ok'>Ouverte</span>":"")+"</div>"+(ouv?"<div class='acc-cb'><button class='sec' data-act='cVjOuvre'>Ventes du jour</button><button class='sec' data-act='cloOuvre'>Clôturer la caisse</button></div>":"")+"</div>"+caisseHtml()+"</div>"+tabs}
+  else{
+    var per=CLO.d.ouverte&&CLO.d.ouverte.perimee;
+    h+="<div class='acc-row2'>"+tabs+"<div class='acc-card acferm'><div class='acc-ch'><div class='acc-ct'>Caisse"+(mag?" · "+esc(mag):"")+"</div><span class='pill'>Fermée</span></div><div class='muted' style='margin-bottom:10px'>"+(per?"Ferme la caisse de la veille pour continuer.":"Ouvre la caisse pour accéder aux ventes.")+"</div>"+(CLO.open?cloHtml():"<button data-act='cloOuvre' style='width:100%'>"+(per?"Fermer la caisse de la veille":"Ouvrir la caisse")+"</button>")+"</div></div>"}
+  h+=blocDemandes()+blocPieces()+blocGaranties()+"<div class='acc-bot'>"+blocChiffres()+blocConsignes()+"</div>"+blocDefi()+"</div>";
   app.innerHTML=h;caisseBind();
   var q=document.getElementById("q");if(q)q.addEventListener("keydown",function(e){if(e.key==="Enter")ACTS.search()});
   if(!CONS||!CHIF)loadAccueil()}
