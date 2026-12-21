@@ -117,6 +117,10 @@ const caseDe = async (variantId: string, codes: string[]): Promise<string> => {
   const [l] = (await sql`SELECT emplacement FROM stock_produits WHERE code IN ${sql(cs)} AND archive_le IS NULL AND emplacement <> '' ORDER BY qte DESC LIMIT 1`) as any[];
   return l?.emplacement ?? "";
 };
+app.get("/api/emplacement", async (c) => {
+  const vid = clean(c.req.query("variantId"), 80);
+  return c.json({ emplacement: vid ? await caseDe(vid, [clean(c.req.query("barcode"), 80), clean(c.req.query("sku"), 80)]) : "" });
+});
 app.post("/api/emplacement", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const variantId = clean(b.variantId, 80);

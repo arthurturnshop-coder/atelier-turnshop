@@ -2,7 +2,8 @@ export const DEVIS = `// ---------- Devis simples (sans prise en charge) -------
 var DV={list:null,ed:null,res:null,msg:"",hint:"",fin:false};
 function dvNum(id){return"DV-"+("0000"+id).slice(-4)}
 function dvVide(){return{id:0,clientId:0,nom:"",telephone:"",email:"",trottinette:"",objet:"",reparationId:null,lignes:[{libelle:"",quantite:1,prixCents:0}]}}
-function dvTotal(l){return l.reduce(function(t,x){return t+(x.quantite||1)*(x.prixCents||0)},0)}
+function dvUnit(x){var t=String(x.rem||"").trim().replace(",","."),b=x.prixCents||0;if(!t)return b;if(/%$/.test(t))return Math.max(0,Math.round(b*(1-Math.min(100,parseFloat(t)||0)/100)));return Math.max(0,b-Math.round((parseFloat(t)||0)*100))}
+function dvTotal(l){return l.reduce(function(t,x){return t+(x.quantite||1)*dvUnit(x)},0)}
 function vDevis(){
   if(DV.ed){vDevisEd();return}
   if(DV.list===null){app.innerHTML=subHtml()+"<div class='card'>Chargement…</div>";api("/devis-simples").then(function(d){DV.list=d.devis;render()}).catch(function(e){DV.list=[];DV.msg=e.message;render()});return}
@@ -40,10 +41,10 @@ function vDevisEd(){
   h+="</div>";
   // Récapitulatif
   h+="<div class='cxside'><div class='cxs'><div class='cxh' style='justify-content:space-between'><b>Devis</b><span class='muted' style='font-size:12px'>Prix TTC</span></div>";
-  d.lignes.forEach(function(l,i){h+="<div class='cxdl'><div class='cxdt'><input id='dl"+i+"' class='cxdn' placeholder='Pièce ou main-d œuvre' value='"+esc(l.libelle)+"'><b>"+eur((l.quantite||1)*(l.prixCents||0))+"</b><button class='link' data-act='dvDelL' data-i='"+i+"' title='Retirer la ligne'>✕</button></div>"
-    +"<div class='cxdq'><span class='cxq'><button type='button' data-act='dvQ' data-i='"+i+"' data-d='-1'>−</button><input id='dq"+i+"' class='cxqi' value='"+(l.quantite||1)+"' inputmode='numeric'><button type='button' data-act='dvQ' data-i='"+i+"' data-d='1'>+</button></span><input id='dp"+i+"' class='cxpi' placeholder='Prix €' value='"+(l.prixCents?(l.prixCents/100).toFixed(2).replace(".",","):"")+"'><label class='cxk' style='margin-left:auto'><input type='checkbox' id='dc"+i+"'"+(l.cmd?" checked":"")+"> À commander</label></div>"
+  d.lignes.forEach(function(l,i){h+="<div class='cxdl'><div class='cxdt'><input id='dl"+i+"' class='cxdn' placeholder='Pièce ou main-d œuvre' value='"+esc(l.libelle)+"'><b>"+eur((l.quantite||1)*dvUnit(l))+"</b><button class='link' data-act='dvDelL' data-i='"+i+"' title='Retirer la ligne'>✕</button></div>"
+    +"<div class='cxdq'><span class='cxq'><button type='button' data-act='dvQ' data-i='"+i+"' data-d='-1'>−</button><input id='dq"+i+"' class='cxqi' value='"+(l.quantite||1)+"' inputmode='numeric'><button type='button' data-act='dvQ' data-i='"+i+"' data-d='1'>+</button></span><input id='dp"+i+"' class='cxpi' placeholder='Prix €' value='"+(l.prixCents?(l.prixCents/100).toFixed(2).replace(".",","):"")+"'><input id='dr"+i+"' class='cxpi' style='width:84px' value='"+esc(l.rem||"")+"' placeholder='Remise' title='Remise sur cette ligne : 10% ou 5 (en €)'><label class='cxk' style='margin-left:auto'><input type='checkbox' id='dc"+i+"'"+(l.cmd?" checked":"")+"> À commander</label></div>"
     +"<input id='ds"+i+"' class='cxsi' placeholder='N° de série (facultatif, séparés par une virgule)' value='"+esc(l.series||"")+"'>"
-    +((l.barcode||l.sku)?"<div class='muted' style='font-size:11px'>"+(l.barcode?"EAN "+esc(l.barcode):"")+(l.barcode&&l.sku?" · ":"")+(l.sku?"sku "+esc(l.sku):"")+"</div>":"")+"</div>"});
+    +((l.barcode||l.sku||l.emplacement)?"<div class='muted' style='font-size:11px'>"+[l.barcode?"EAN "+esc(l.barcode):"",l.sku&&!l.barcode?"sku "+esc(l.sku):"",l.variantId?"<button type='button' class='link' data-act='lnCase' data-k='dv' data-i='"+i+"' title='Case de rangement : cliquer pour la définir ou la changer'>📍 "+(l.emplacement?esc(l.emplacement):"Case")+"</button>":""].filter(Boolean).join(" · ")+"</div>":"")+(dvUnit(l)!==(l.prixCents||0)?"<div class='muted' style='font-size:11px'>Remise : -"+eur(((l.prixCents||0)-dvUnit(l))*(l.quantite||1))+"</div>":"")+"</div>"});
   h+="<div class='cxtot'><span>Total TTC</span><b>"+eur(dvTotal(d.lignes))+"</b></div>";
   if((d.commandeClient||rat||DV.fin)&&d.id)h+="<button class='cxgo' data-act='dvTermine'>✅ Terminer : fermer le devis</button>";
   if(!rat)h+="<button class='"+((d.commandeClient||rat||DV.fin)&&d.id?"cxsec":"cxgo")+"' data-act='dvSave'>Enregistrer le devis</button><button class='cxsec' data-act='dvSaveMail'>Enregistrer et envoyer au client</button>";
@@ -65,8 +66,8 @@ function dvR(){DV.nolire=true;render()}
 function dvLire(){
   var d=DV.ed;if(!d||!document.getElementById("dn"))return;
   d.nom=v("dn");d.telephone=v("dt");d.email=v("de");d.trottinette=v("dtr");d.objet=v("dob");
-  d.lignes=d.lignes.map(function(l,i){var p=Number(String(v("dp"+i)).replace(",","."))||0;return{libelle:v("dl"+i),quantite:Math.max(1,Number(v("dq"+i))||1),prixCents:Math.round(p*100),series:v("ds"+i),cmd:document.getElementById("dc"+i)?document.getElementById("dc"+i).checked:!!l.cmd,variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||""}})}
-function dvPayload(){var d=DV.ed;return{id:d.id,clientId:d.clientId,nom:d.nom,telephone:d.telephone,email:d.email,trottinette:d.trottinette,objet:d.objet,lignes:d.lignes.map(function(l){return{libelle:l.libelle,quantite:l.quantite,prix:(l.prixCents/100).toFixed(2),series:l.series||"",variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||""}})}}
+  d.lignes=d.lignes.map(function(l,i){var p=Number(String(v("dp"+i)).replace(",","."))||0;return{libelle:v("dl"+i),quantite:Math.max(1,Number(v("dq"+i))||1),prixCents:Math.round(p*100),series:v("ds"+i),cmd:document.getElementById("dc"+i)?document.getElementById("dc"+i).checked:!!l.cmd,variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||"",emplacement:l.emplacement||"",rem:(document.getElementById("dr"+i)?document.getElementById("dr"+i).value:(l.rem||""))}})}
+function dvPayload(){var d=DV.ed;return{id:d.id,clientId:d.clientId,nom:d.nom,telephone:d.telephone,email:d.email,trottinette:d.trottinette,objet:d.objet,lignes:d.lignes.map(function(l){return{libelle:l.libelle,quantite:l.quantite,prix:(dvUnit(l)/100).toFixed(2),series:l.series||"",variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||""}})}}
 ACTS.dvNouveau=function(){DV.cm=null;DV.fam=null;DV.hint="";DV.ed=dvVide();DV.res=null;DV.msg="";FICHE=null;TAB="enc";ATSUB="devis";render()};
 ACTS.dvOuvre=function(b){DV.cm=null;DV.fam=null;DV.hint="";var d=DV.list[+b.dataset.i];DV.ed=JSON.parse(JSON.stringify(d));if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes;DV.res=null;DV.msg="";render()};
 ACTS.dvRetour=function(){DV.cm=null;DV.ed=null;DV.list=null;DV.msg="";DV.fin=false;render()};
@@ -94,7 +95,8 @@ ACTS.prAjoute=function(b){
 async function dvAjoutProduit(p){
   dvLire();var r=await api("/maitres/resoudre",{libelle:p.libelle,prix:String(p.prix).replace(".",","),variantId:p.variantId,sku:p.sku,barcode:p.barcode});
   var ls=DV.ed.lignes,vide=ls.length&&!ls[ls.length-1].libelle&&!ls[ls.length-1].prixCents;
-  var nl={libelle:r.libelle,quantite:1,prixCents:r.prixCents,variantId:p.variantId||"",sku:p.sku||"",barcode:p.barcode||""};if(vide)ls[ls.length-1]=nl;else ls.push(nl);
+  var nl={libelle:r.libelle,quantite:1,prixCents:r.prixCents,variantId:p.variantId||"",sku:p.sku||"",barcode:p.barcode||"",emplacement:p.emplacement||""};if(vide)ls[ls.length-1]=nl;else ls.push(nl);
+  emplFill(nl,function(){dvR()});
   DV.hint=r.maitre?"Produit maître mis sur le devis : "+r.maitre.nom+" (produit choisi : "+r.maitre.origine+")":"";dvR()}
 ACTS.dvAddL=function(){dvLire();DV.ed.lignes.push({libelle:"",quantite:1,prixCents:0});dvR()};
 ACTS.dvDelL=function(b){dvLire();DV.ed.lignes.splice(+b.dataset.i,1);if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes;dvR()};
@@ -273,4 +275,8 @@ ACTS.cTop=function(b){var f=(CTOP||[])[+b.dataset.i];if(!f)return;lirePay();retu
 ACTS.cTopEd=function(){CTOPED=!CTOPED;lirePay();render()};
 ACTS.cTopDel=async function(b){CTOP.splice(+b.dataset.i,1);CTOPPERSO=true;lirePay();try{await api("/caisse/produits-rapides",{produits:CTOP})}catch(e){alert(e.message)}render()};
 ACTS.cTopReset=async function(){try{await api("/caisse/produits-rapides",{produits:null});CTOP=null;CTOPPERSO=false;CTOPED=false;lirePay();render()}catch(e){alert(e.message)}};
+function emplFill(l,cb){if(l.emplacement||!l.variantId)return;api("/emplacement?variantId="+encodeURIComponent(l.variantId)+"&barcode="+encodeURIComponent(l.barcode||"")+"&sku="+encodeURIComponent(l.sku||"")).then(function(d){if(d&&d.emplacement){l.emplacement=d.emplacement;cb()}}).catch(function(){})}
+ACTS.lnCase=async function(b){var dv=b.dataset.k==="dv";if(dv)dvLire();var l=(dv?DV.ed.lignes:CRE.lns)[+b.dataset.i];if(!l||!l.variantId)return;
+  var c=prompt("Case de rangement pour : "+l.libelle+" (ex : A1, B52 — vide pour effacer)",l.emplacement||"");if(c===null)return;
+  try{var d=await api("/emplacement",{variantId:l.variantId,barcode:l.barcode||"",sku:l.sku||"",emplacement:c});l.emplacement=d.emplacement;if(dv)dvR();else render()}catch(e){alert(e.message)}};
 `;
