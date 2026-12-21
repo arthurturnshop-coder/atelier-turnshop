@@ -498,7 +498,7 @@ body:is(:has(#vues),:has(#pl),:has(.atsub)){background:#f4f4f2}
 body:is(:has(#vues),:has(#pl)) .vues{gap:6px;margin:0 0 12px}
 body:is(:has(#vues),:has(#pl)) .vues button[class]{flex:0 0 auto;min-height:32px;margin:0;border-radius:999px!important;border:1px solid #dcdcd6!important;background:#fff!important;color:#333!important;font-size:13px;font-weight:600;padding:2px 12px}
 body:is(:has(#vues),:has(#pl)) .vues button.on[class]{background:#111!important;border-color:#111!important;color:#fff!important}
-body:is(:has(#vues),:has(#pl)) .vues button b{margin-left:6px;background:#efefeb;color:#555;border-radius:999px;padding:0 7px;font-size:12px}
+body:is(:has(#vues),:has(#pl)) .vues button b{margin-left:5px;background:none!important;color:#777;border-radius:0;padding:0;font-size:13px;font-weight:600}
 body:is(:has(#vues),:has(#pl)) .vues button.on b{background:rgba(255,255,255,.22);color:#fff}
 body:has(#vues) .kan{grid-template-columns:repeat(6,minmax(215px,1fr));gap:12px}
 body:has(#vues) .kcol{background:#ebebe7;border:0;border-radius:14px;padding:10px}
