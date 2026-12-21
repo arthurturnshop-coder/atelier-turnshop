@@ -233,9 +233,9 @@ function cloHtml(){
       +"<tr><td><b>Espèces</b><div class='muted'>fond de caisse compris</div></td><td id='clo-att'>"+eur(att)+"</td><td><input id='clo-compte' data-att='"+att+"' placeholder='Compte le tiroir'></td><td id='clo-ecart'>-</td></tr>"
       +"<tr><td><b>Virement</b><div class='muted'>virements reçus</div></td><td>"+eur(aV)+"</td><td><input id='clo-c-vir' data-att='"+aV+"' placeholder='0,00'></td><td id='clo-e-vir'>-</td></tr></table>"
       +"<div id='clo-msg' class='climsg'>Saisis ce que tu constates pour chaque moyen de paiement.</div>"
-      +cntHtml("clo-compte").replace("<details open","<details")
-      +"<details class='card' style='margin:8px 0'><summary style='cursor:pointer;font-weight:700'>Détail des encaissements du jour</summary>"+cloTotaux(d.live)+"</details>"
-      +"<details class='card' style='margin:8px 0'><summary style='cursor:pointer;font-weight:700'>Contrôler ticket par ticket</summary>"+ptgBloc(d)+"</details>"
+      +cntHtml("clo-compte")
+      +"<details open class='card' style='margin:8px 0'><summary style='cursor:pointer;font-weight:700'>Détail des encaissements du jour</summary>"+cloTotaux(d.live)+"</details>"
+      +"<details open class='card' style='margin:8px 0'><summary style='cursor:pointer;font-weight:700'>Contrôler ticket par ticket</summary>"+ptgBloc(d)+"</details>"
       +"<div class='dl'><input id='clo-note' placeholder='Note (facultatif)'></div>"
       +"<div class='actions'><button class='sec' data-act='cloFerme'>Retour à la caisse</button><button data-act='cloFermer'>Valider la clôture</button></div></div>"}
   else{

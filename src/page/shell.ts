@@ -477,7 +477,7 @@ body:has(.acc){background:#f4f4f2}
 .acc .pb{border-radius:999px!important;min-width:0;padding:4px 12px}
 .acc .pb-ret{background:#fdf0dc;color:#a15c00}
 
-.clo1{max-width:640px}
+.clo1{max-width:none}.cR #clo-card{background:none!important;box-shadow:none;padding:0;margin:0}
 .clo1 .clot{width:100%;border-collapse:collapse;margin:10px 0}
 .clo1 .clot th{font-size:12px;color:#777;font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid #e6e8e5}
 .clo1 .clot td{padding:10px 8px;border-bottom:1px solid #eef0ed;font-size:14px;vertical-align:middle}

@@ -316,6 +316,7 @@ function caisseAcc(hLeft,brut,net,rem,aco){
   // Vente terminée : montant, ticket, e-mail, nouvelle vente
   if(CREC)r="<div class='tk done'><div class='tkh'><b>Vente enregistrée</b></div>"+affBanner(CRAFF)+recuHtml(CREC)+shopHtml(CREC)+avisBtns(CREC)+"<div class='actions'><button class='sec' data-act='cPrint' data-id='"+CREC.id+"'>Imprimer le ticket</button><button class='sec' data-act='cEmail' data-id='"+CREC.id+"'>Envoyer par e-mail</button></div><button data-act='cFermeRecu' class='bignv'>Nouvelle vente</button></div>";
   var bas=histoHtml()+cloHtml();
+  if(CLO.open&&CLO.d&&CLO.d.ouverte&&!CREC){r=cloHtml();bas=histoHtml()}
   return "<div class='caisse'>"+(CREP?affBanner(CAFF)+"<div class='card avbox'><b>Facturation de la réparation n°"+CREP+"</b><div class='muted'>Les lignes du devis sont dans le panier. À l'encaissement, la commande est créée dans Shopify.</div><button class='link' data-act='cpFerme'>↩ Retour à la prise en charge</button></div>":"")+"<div class='cgrid'><div class='cL'>"+h.slice(iL+8)+"</div><div class='cR'>"+r+"</div></div>"+bas+"</div>"}
 async function ajouterProduit(p,ctx){
   if(ctx==="cre"){(CRE.lns=CRE.lns||[]).push({type:"piece",libelle:p.libelle,quantite:1,prix:String(p.prix).replace(".",","),variantId:p.variantId,sku:p.sku,barcode:p.barcode||"",marque:p.marque||""});render();setTimeout(function(){var e=document.querySelector("[data-ps='cre']");if(e)e.focus()},60);return}
