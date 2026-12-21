@@ -44,27 +44,35 @@ await sql`INSERT INTO process_pages (titre, categorie, contenu, ordre, maj_par) 
 - Ticket coupé ou trop petit : refaire les réglages papier 80 mm, marges à 0, échelle 100 %.
 - Caractères bizarres : réinstaller le driver de la marque (et pas un driver « générique »).`}, 5, 'Départ' WHERE NOT EXISTS (SELECT 1 FROM process_pages WHERE titre = ${"Installer l'imprimante à tickets de caisse"})`;
 await sql`CREATE TABLE IF NOT EXISTS process_pj (id SERIAL PRIMARY KEY, page_id INT NOT NULL, nom TEXT NOT NULL, mime TEXT NOT NULL, data BYTEA NOT NULL, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
-const PJ_MIMES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"];
+const PJ_MIMES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"];
+// Onglets de la page Process : procédures, bible du réparateur (tutos), documents, messages types.
+await sql`ALTER TABLE process_pages ADD COLUMN IF NOT EXISTS type TEXT NOT NULL DEFAULT 'proc'`;
+await sql`ALTER TABLE process_pages ADD COLUMN IF NOT EXISTS meta JSONB NOT NULL DEFAULT '{}'::jsonb`;
+const TYPES = ["proc", "tuto", "doc", "sms"];
+const META = ["modeles", "duree", "niveau", "outils", "video", "description"];
 
 app.get("/api/process", async (c) => {
-  const rows = (await sql`SELECT id, titre, categorie, contenu, ordre, maj_le, maj_par FROM process_pages ORDER BY ordre, id`) as any[];
+  const rows = (await sql`SELECT id, type, meta, titre, categorie, contenu, ordre, maj_le, maj_par FROM process_pages ORDER BY ordre, id`) as any[];
   const pjs = (await sql`SELECT id, page_id, nom FROM process_pj ORDER BY id`) as any[];
-  return c.json(rows.map((r) => ({ pjs: pjs.filter((p) => p.page_id === r.id).map((p) => ({ id: p.id, nom: p.nom })), id: r.id, titre: r.titre, categorie: r.categorie, contenu: r.contenu, majLe: r.maj_le, majPar: r.maj_par })));
+  return c.json(rows.map((r) => ({ pjs: pjs.filter((p) => p.page_id === r.id).map((p) => ({ id: p.id, nom: p.nom })), id: r.id, type: r.type || "proc", meta: typeof r.meta === "string" ? JSON.parse(r.meta || "{}") : (r.meta ?? {}), titre: r.titre, categorie: r.categorie, contenu: r.contenu, majLe: r.maj_le, majPar: r.maj_par })));
 });
 
 app.post("/api/process/enregistrer", async (c) => {
   exigeResponsable(c);
   const b = await c.req.json().catch(() => ({}));
-  const titre = clean(b.titre, 120), categorie = clean(b.categorie, 60) || "Général", contenu = String(b.contenu ?? "").slice(0, 20000);
+  const type = TYPES.includes(b.type) ? b.type : "proc";
+  const titre = clean(b.titre, 120), categorie = clean(b.categorie, 60) || (type === "proc" ? "Général" : ""), contenu = String(b.contenu ?? "").slice(0, 20000);
+  const meta: Record<string, string> = {};
+  for (const k of META) { const v = clean(b.meta?.[k], k === "description" ? 300 : 200); if (v) meta[k] = v; }
   if (!titre) throw new AppError(400, "Donne un titre.");
   const u = c.get("user") as any;
   if (Number(b.id) > 0) {
-    const [r] = (await sql`UPDATE process_pages SET titre = ${titre}, categorie = ${categorie}, contenu = ${contenu}, maj_le = now(), maj_par = ${u.prenom} WHERE id = ${Number(b.id)} RETURNING id`) as any[];
+    const [r] = (await sql`UPDATE process_pages SET type = ${type}, meta = ${JSON.stringify(meta)}::jsonb, titre = ${titre}, categorie = ${categorie}, contenu = ${contenu}, maj_le = now(), maj_par = ${u.prenom} WHERE id = ${Number(b.id)} RETURNING id`) as any[];
     if (!r) throw new AppError(404, "Page introuvable.");
     return c.json({ id: r.id, message: "Page enregistrée." });
   }
   const [{ m }] = (await sql`SELECT COALESCE(max(ordre), 0)::int AS m FROM process_pages`) as any[];
-  const [r] = (await sql`INSERT INTO process_pages (titre, categorie, contenu, ordre, maj_par) VALUES (${titre}, ${categorie}, ${contenu}, ${m + 10}, ${u.prenom}) RETURNING id`) as any[];
+  const [r] = (await sql`INSERT INTO process_pages (type, meta, titre, categorie, contenu, ordre, maj_par) VALUES (${type}, ${JSON.stringify(meta)}::jsonb, ${titre}, ${categorie}, ${contenu}, ${m + 10}, ${u.prenom}) RETURNING id`) as any[];
   return c.json({ id: r.id, message: "Page créée." });
 });
 
@@ -81,8 +89,10 @@ app.post("/api/process/pj", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const [pg] = (await sql`SELECT id FROM process_pages WHERE id = ${Number(b.pageId)}`) as any[];
   if (!pg) throw new AppError(404, "Page introuvable.");
-  const mime = String(b.mime ?? "").toLowerCase();
-  if (!PJ_MIMES.includes(mime)) throw new AppError(400, "Format accepté : PDF ou photo (JPG, PNG, WEBP, GIF).");
+  const ext = String(b.nom ?? "").toLowerCase().split(".").pop() ?? "";
+  const parExt: Record<string, string> = { pdf: "application/pdf", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
+  const mime = String(b.mime ?? "").toLowerCase() || parExt[ext] || "";
+  if (!PJ_MIMES.includes(mime)) throw new AppError(400, "Format accepté : PDF, Word, Excel ou photo (JPG, PNG, WEBP, GIF).");
   const data = Buffer.from(String(b.data ?? ""), "base64");
   if (!data.length) throw new AppError(400, "Fichier vide.");
   if (data.length > 4 * 1024 * 1024) throw new AppError(400, "Fichier trop lourd (4 Mo maximum).");
