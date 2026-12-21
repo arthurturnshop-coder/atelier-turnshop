@@ -454,7 +454,7 @@ body:has(.acc){background:#f4f4f2}
 .acc .qty button{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;font-size:15px;line-height:1}
 .acc .tkr{display:flex;align-items:center;gap:14px;font-size:12px}
 .acc button.link.rouge{color:#b42318}
-.acc details.tkrem{margin-top:6px;font-size:12px;color:#777}.acc details.tkrem input{margin-top:4px;width:100%;box-sizing:border-box}
+.acc details.tkrem{margin-top:6px;font-size:12px;color:#777}.acc details.tkrem input{margin:0;width:90px;box-sizing:border-box}.acc .remrow{display:flex;gap:6px;margin-top:4px;align-items:center}.acc .remrow select{width:auto;min-height:0;padding:3px 6px;font-size:12px;margin:0}
 .acc .upsrap{background:#fdf1e0;color:#8a4b00;border-radius:8px!important;padding:8px 12px;font-size:12px;margin:10px 0}
 .acc .tkt{margin-top:10px;border-top:0}
 .acc .tkrow{display:flex;justify-content:space-between;font-size:12.5px;color:#666;margin:4px 0}

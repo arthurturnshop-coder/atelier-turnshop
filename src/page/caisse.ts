@@ -53,7 +53,9 @@ function avApplicable(a,brut){
   return brut>=a.seuilCents}
 function avRemise(a,brut){if(a.effet==="euros")return Math.round(a.valeur*100);if(a.effet==="pourcent")return Math.round((a.portee==="pieces"?basePieces():brut)*a.valeur/100);return 0}
 function avChoisis(brut){return(CAV||[]).filter(function(a){return avApplicable(a,brut)&&CAVON.indexOf(a.id)>=0})}
-function avRemTotal(brut){var reste=brut,s=0;avChoisis(brut).forEach(function(a){var c=Math.min(avRemise(a,brut),reste);reste-=c;s+=c});return s+multiRem(brut)}
+function lnRemC(l){var v=Number(String(l.remV||"").replace(",","."))||0;if(!(v>0)||l.trott)return 0;var b=l.quantite*pxCents(l.prix);return Math.min(b,l.remT==="pct"?Math.round(b*Math.min(100,v)/100):Math.round(v*100))}
+function lnRemTotal(){return PAN.reduce(function(s,l){return s+lnRemC(l)},0)}
+function avRemTotal(brut){var reste=brut-lnRemTotal(),s=lnRemTotal();avChoisis(brut).forEach(function(a){var c=Math.min(avRemise(a,brut),reste);reste-=c;s+=c});return s+multiRem(brut)}
 function avLabel(a){return a.effet==="euros"?"-"+a.valeur+" €":a.effet==="pourcent"?"-"+a.valeur+" %":"cadeau offert"}
 function avCondition(a){
   var pre=(a.portee==="pieces"?"pièces et accessoires uniquement · ":"")+(a.clientRequis?"client identifié (carte) · ":"");
@@ -239,6 +241,7 @@ function caisseHtml(){
     h+="</div>"}
   h+="<div class='card'><div class='step'>Paiement</div><div>Sous-total : "+eur(brut)+"</div>";
   avChoisis(brut).forEach(function(a){h+="<div>"+(a.effet==="cadeau"?"Cadeau à remettre : ":"Offre : ")+esc(a.libelle)+(a.effet==="cadeau"?"":" : -"+eur(Math.min(avRemise(a,brut),brut)))+"</div>"});
+  PAN.forEach(function(l){if(lnRemC(l))h+="<div>Remise "+esc(l.libelle)+" : -"+eur(lnRemC(l))+"</div>"});
   if(multiRem(brut))h+="<div>Remise plusieurs prestations : -"+eur(multiRem(brut))+"</div>";
   if(rem)h+="<div>Remise fidélité : -"+eur(rem)+"</div>";
   if(aco)h+="<div>Acompte déjà versé : -"+eur(aco)+"</div>";
@@ -279,7 +282,7 @@ function caisseAcc(hLeft,brut,net,rem,aco){
     +serieHtml(l,i)
     +"<div class='tkl2'><div class='qty'><button class='sec' data-act='cQteD' data-i='"+i+"' data-d='-1'>−</button><span>"+l.quantite+"</span><button class='sec' data-act='cQteD' data-i='"+i+"' data-d='1'>+</button></div>"
     +"<div class='tkr'>"+((CREP||l.trott)?"":"<label class='muted'><input type='checkbox' style='width:auto;margin:0 4px 0 0' data-cmdln='"+i+"'"+(l.cmd?" checked":"")+"> À commander</label>")+"<button class='link rouge' data-act='cDel' data-i='"+i+"'>Retirer</button></div></div>"
-    +(l.trott?"":"<details class='tkrem'><summary>Remise</summary><input data-remln='"+i+"' value='"+esc(l.rem||"")+"' placeholder='% ou € de remise'></details>")+"</div>"}).join("");
+    +(l.trott?"":"<details class='tkrem'"+(l.remV?" open":"")+"><summary>Remise"+(lnRemC(l)?" : -"+eur(lnRemC(l)):"")+"</summary><div class='remrow'><select data-remt='"+i+"'><option value='eur'"+(l.remT==="pct"?"":" selected")+">en €</option><option value='pct'"+(l.remT==="pct"?" selected":"")+">en %</option></select><input data-remv='"+i+"' inputmode='decimal' value='"+esc(l.remV||"")+"' placeholder='"+(l.remT==="pct"?"ex : 10":"ex : 5")+"'></div></details>")+"</div>"}).join("");
   if(typeof CONS!=="undefined"&&CONS&&CONS.upsell)r+="<div class='upsrap'>Upsell du jour : "+esc(CONS.upsell)+"</div>";
   r+=cUpsHtml();
   var nonT=PAN.map(function(l,i){return{l:l,i:i}}).filter(function(x){return !x.l.trott});
@@ -294,6 +297,7 @@ function caisseAcc(hLeft,brut,net,rem,aco){
     r+="</div>"}
   r+="<div class='tkt'><div class='tkrow'><span>Sous-total</span><span>"+eur(brut)+"</span></div>";
   avChoisis(brut).forEach(function(a){r+="<div class='tkrow'><span>"+(a.effet==="cadeau"?"Cadeau à remettre : ":"Offre : ")+esc(a.libelle)+"</span><span>"+(a.effet==="cadeau"?"":"-"+eur(Math.min(avRemise(a,brut),brut)))+"</span></div>"});
+  PAN.forEach(function(l){if(lnRemC(l))r+="<div class='tkrow'><span>Remise : "+esc(l.libelle)+(l.remT==="pct"?" ("+esc(l.remV)+" %)":"")+"</span><span>-"+eur(lnRemC(l))+"</span></div>"});
   if(multiRem(brut))r+="<div class='tkrow'><span>Remise plusieurs prestations</span><span>-"+eur(multiRem(brut))+"</span></div>";
   if(rem)r+="<div class='tkrow'><span>Remise fidélité</span><span>-"+eur(rem)+"</span></div>";
   if(aco)r+="<div class='tkrow'><span>Acompte déjà versé</span><span>-"+eur(aco)+"</span></div>";

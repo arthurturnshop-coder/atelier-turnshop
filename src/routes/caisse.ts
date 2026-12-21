@@ -310,6 +310,16 @@ async function encaisserCorps(c: any, cle: string) {
   const src = b.livraison?.adresse ? b.livraison : (repLiv?.livraison ?? {});
   const liv = { adresse: clean(src.adresse, 200), cp: clean(src.cp, 10), ville: clean(src.ville, 80) };
   if (livLigne && (!liv.adresse || !liv.cp || !liv.ville)) throw new AppError(400, "Livraison : indique l'adresse, le code postal et la ville.");
+  // Remise par ligne (en € ou en %) : le prix reste celui de la ligne, la remise apparaît à part sur la facture.
+  const remLignes: { libelle: string; effet: string; cents: number; txt: string }[] = [];
+  lignes.forEach((l: any, i: number) => {
+    const n = nettoyees[i]; const v = Number(String(l.remV ?? "").replace(",", ".")) || 0;
+    if (!(v > 0) || n.trott) return;
+    const base = n.quantite * n.prixCents, pct = l.remT === "pct";
+    const cents = Math.min(base, pct ? Math.round(base * Math.min(100, v) / 100) : Math.round(v * 100));
+    if (cents > 0) remLignes.push({ libelle: n.libelle, effet: pct ? "pourcent" : "euros", cents, txt: pct ? ` (${String(Math.min(100, v)).replace(".", ",")} %)` : "" });
+  });
+  const totalRemLignes = remLignes.reduce((s, r) => s + r.cents, 0);
   const brut = nettoyees.reduce((s: number, l: any) => s + l.quantite * l.prixCents, 0);
   const basePieces = nettoyees.filter((l: any) => l.type === "piece" && !l.trott && !/^Livraison à domicile/i.test(String(l.libelle))).reduce((s: number, l: any) => s + l.quantite * l.prixCents, 0);
 
@@ -339,7 +349,7 @@ async function encaisserCorps(c: any, cle: string) {
   if (ids.length) {
     const actifs = await avantagesActifs();
     const ctx = clientId ? await contexteClient(clientId) : null;
-    let reste = brut;
+    let reste = brut - totalRemLignes;
     for (const id of ids) {
       const a = actifs.find((x) => x.id === id);
       if (!a || !estApplicable(a, brut, ctx, basePieces, clientId)) continue;
@@ -353,6 +363,7 @@ async function encaisserCorps(c: any, cle: string) {
     const rm = await remiseMulti(nettoyees, brut);
     if (rm > 0) appliques.push({ id: null as any, libelle: "Remise plusieurs prestations", effet: "euros", cents: rm });
   }
+  for (const r of remLignes) appliques.push({ id: null as any, libelle: `Remise : ${r.libelle}${r.txt}`, effet: r.effet, cents: r.cents });
   const remAvantages = appliques.reduce((s, a) => s + a.cents, 0);
   let remiseCents = 0;
   if (b.utiliserFidelite === true) {
