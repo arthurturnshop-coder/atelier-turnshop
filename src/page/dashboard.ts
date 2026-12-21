@@ -157,7 +157,7 @@ function vAccueil(){
   cloInit();
   var jr=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});jr=jr.charAt(0).toUpperCase()+jr.slice(1);
   var mag=(CLO.d&&CLO.d.magasin)||MAG||"";
-  var h="<div class='acc'><div class='acc-top'><div><h1>Accueil</h1><div class='acc-sub'>"+esc(jr)+(mag?" · "+esc(mag):"")+"</div></div><div class='acc-btns'><button class='sec' data-act='dashDevis'>Devis</button><button class='sec' data-act='dashCmd'>Commande client</button><button data-act='creer' data-k='prise'>+ Créer une prise en charge</button></div></div>";
+  var h="<div class='acc'><div class='acc-top'><div><h1>Accueil</h1><div class='acc-sub'>"+esc(jr)+(mag?" · "+esc(mag):"")+"</div></div><div class='acc-btns'><button class='sec' data-act='dvNouveau'>+ Devis</button><button class='sec' data-act='dashCmd'>Commande client</button><button data-act='creer' data-k='prise'>+ Créer une prise en charge</button></div></div>";
   if(RACC)h+="<div class='card avbox'><b>"+RL[RACC]+"</b><div class='muted'>Cherche le client ci-dessous (ou crée-le), puis « Créer une prise en charge ».</div><button class='link' data-act='raccFin'>Annuler</button></div>";
   if(RACC){
   if(SEARCHED&&!RES.length)h+="<div class='card'>Aucun client trouvé.</div>";
