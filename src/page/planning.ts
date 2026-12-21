@@ -191,7 +191,7 @@ document.addEventListener("pointercancel",function(e){if(DRAG&&e.pointerId===DRA
 function pointerFin(e){
   if(!DRAG||e.pointerId!==DRAG.pid)return;
   var d=DRAG;DRAG=null;
-  if(!d.moved){d.el.style.transform="";PSEL=d.id;PPEND=null;renderPlan();var pp=document.getElementById("ppanel");if(pp)pp.scrollIntoView({block:"nearest"});return}
+  if(!d.moved){d.el.style.transform="";if(d.el.dataset.pl==="1"){PSEL=null;PPEND=null;ouvrirFiche(d.id);return}PSEL=d.id;PPEND=null;renderPlan();var pp=document.getElementById("ppanel");if(pp)pp.scrollIntoView({block:"nearest"});return}
   dragNettoie(d);
   var oldz=document.getElementById("pdrop");if(oldz)oldz.remove();
   var cb=dropCible(e,d);
