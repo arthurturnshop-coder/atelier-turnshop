@@ -458,6 +458,15 @@ body:has(.acc){background:#f4f4f2}
 .acc .urgp{display:inline-block;background:#fdecea;color:#b42318;font-size:11px;font-weight:700;border-radius:999px!important;padding:2px 9px}
 .acc .pb{border-radius:999px!important;min-width:0;padding:4px 12px}
 .acc .pb-ret{background:#fdf0dc;color:#a15c00}
+
+.clo1{max-width:640px}
+.clo1 .clot{width:100%;border-collapse:collapse;margin:10px 0}
+.clo1 .clot th{font-size:12px;color:#777;font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid #e6e8e5}
+.clo1 .clot td{padding:10px 8px;border-bottom:1px solid #eef0ed;font-size:14px;vertical-align:middle}
+.clo1 .clot input{width:110px;margin:0}
+.clo1 .clot td.cok{color:#2e6b45;font-weight:700}.clo1 .clot td.cko{color:#b42318;font-weight:700}
+.clo1 .climsg{padding:10px 12px;border-radius:8px;background:#f4f4f2;color:#666;font-size:13px;margin:8px 0}
+.clo1 .climsg.ok{background:#e1f1e5;color:#2e6b45;font-weight:700}.clo1 .climsg.ko{background:#fdecea;color:#b42318;font-weight:700}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
