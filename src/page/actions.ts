@@ -285,7 +285,7 @@ var ACTS={
       else if(f.charAt(0)==="m"){b.unite="mois";b.intervalle=1;b.jourMois=+f.slice(1)}
       await api("/recurrentes",b);PRF.txt="";TRECP=null;tacheRecharge()}catch(e){alert(e.message)}},
   rcpSuppr:async function(b){if(!confirm("Supprimer cette récurrence privée ?"))return;try{await api("/recurrentes/supprimer",{id:+b.dataset.id});TRECP=null;tacheRecharge()}catch(e){alert(e.message)}},
-  tAdd:async function(){var t=v("tt-txt");if(!t)return;try{await api("/taches",{texte:t,echeance:v("tt-date"),priorite:!!document.getElementById("tt-prio").checked,epingle:!!document.getElementById("tt-pin").checked});tacheRecharge()}catch(e){alert(e.message)}},
+  tAdd:async function(){var t=v("tt-txt");if(!t)return;try{await api("/taches",{texte:t,echeance:v("tt-date"),priorite:!!document.getElementById("tt-prio").checked});tacheRecharge()}catch(e){alert(e.message)}},
   tFait:async function(b){if(b.dataset.gar&&b.dataset.v==="1"){garPop(+b.dataset.gar,+b.dataset.id);return}try{await api("/taches/maj",{id:+b.dataset.id,fait:b.dataset.v==="1"});tacheRecharge()}catch(e){alert(e.message)}},
   tPin:async function(b){try{await api("/taches/maj",{id:+b.dataset.id,epingle:b.dataset.v==="1"});tacheRecharge()}catch(e){alert(e.message)}},
   tPrio:async function(b){try{await api("/taches/maj",{id:+b.dataset.id,priorite:b.dataset.v==="1"});tacheRecharge()}catch(e){alert(e.message)}},
