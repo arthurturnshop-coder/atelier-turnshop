@@ -584,6 +584,7 @@ body:has(.cx){background:#f4f4f2}
 .cxlinks{display:flex;justify-content:space-between;margin-top:10px}.cxlinks .link{font-size:12px;min-height:0;padding:0}
 .cx .link{background:none;border:0;color:#2d5a3d;font-weight:600;cursor:pointer;min-height:0;padding:0;margin:0;text-decoration:none}
 .cx .pecnb{width:auto;min-height:30px}
+.pclos{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,#f1f1ee 0,#f1f1ee 6px,#f8f8f6 6px,#f8f8f6 12px);pointer-events:none;z-index:0}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
