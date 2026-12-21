@@ -398,6 +398,66 @@ nav button.navcli{margin:0 0 0 auto!important;align-self:center;border:1px solid
 .acc input[type=checkbox]{min-height:0;padding:0;width:16px!important;height:16px;margin:0}
 .acc label{display:inline-flex;align-items:center;gap:6px}
 .acc .cons-e{background:none!important;border:0!important;color:var(--g)!important;padding:0!important;min-height:0!important}
+
+/* ---- Accueil : coins arrondis (annule le *{border-radius:0}), fond gris, cartes blanches ---- */
+body:has(.acc){background:#f4f4f2}
+.acc .card,.acc .acc-card{border-radius:12px!important;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);border:0!important}
+.acc .card .card{border-radius:10px!important;background:#fafaf8;box-shadow:none}
+.acc button,.acc input,.acc select,.acc textarea,.acc summary{border-radius:8px!important}
+.acc .acc-card{padding:20px}
+.acc .pill,.acc .tag,.acc .pec-l{border-radius:999px!important}
+.acc .chiffre{border-radius:10px!important}
+.acc .acferm,.acc .acaisse{border-radius:12px!important}
+.acc .cR{background:#f6f6f3;border:0;border-radius:12px!important;padding:16px}
+.acc .acaisse .caisse .card{background:none;box-shadow:none;border:0!important;padding:0;margin:0 0 12px}
+.acc .acaisse .caisse .card.ccli{margin:0 0 6px}
+.acc .crow{display:flex;gap:8px;align-items:center}
+.acc .crow input{flex:1;min-width:0}
+.acc .orng{color:#c26a00}
+.acc .scanbar{margin:10px 0 14px}
+.acc .scanbar input{width:100%;box-sizing:border-box;border:2px solid #2e6b45;min-height:46px;font-size:14px;padding-left:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10'/%3E%3C/svg%3E") 14px center no-repeat}
+.acc .favh{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#666;font-weight:600;margin:12px 0 6px}
+.acc .favgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.acc button.favb{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;min-height:74px;padding:10px 12px;background:#f4f4f2;color:#222;border:0;font-weight:500;font-size:12.5px;gap:6px}
+.acc button.favb b{color:#2e6b45;font-size:13px}
+.acc button.favb:hover{background:#ebebe7}
+.acc .favedit{display:flex;gap:8px;margin:4px 0}.acc .favedit input:first-child{flex:1}
+.acc .libre .dl{display:flex;gap:8px}.acc .libre .dl .lb{flex:1}.acc .libre .dl .q{width:70px}.acc .libre .dl .p{width:100px}
+.acc .cdecide{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0 4px}
+.acc .tk{display:block;border:0!important;border-left:0!important;background:none!important;box-shadow:none!important;padding:0!important;margin:0!important}
+.acc .tkh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;font-size:14px}
+.acc .tkl{background:#fff;border-radius:10px!important;padding:10px 12px;margin-bottom:8px}
+.acc .tkl1{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:600}
+.acc .tku{font-size:11.5px;margin:2px 0 8px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.acc input.tkp{border:0;background:none;padding:0;min-height:0;width:52px;text-align:right;font-size:11.5px;color:#7a807b}
+.acc .tkl2{display:flex;justify-content:space-between;align-items:center}
+.acc .qty{display:flex;align-items:center;gap:10px;font-size:13px}
+.acc .qty button{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;font-size:15px;line-height:1}
+.acc .tkr{display:flex;align-items:center;gap:14px;font-size:12px}
+.acc button.link.rouge{color:#b42318}
+.acc details.tkrem{margin-top:6px;font-size:12px;color:#777}.acc details.tkrem input{margin-top:4px;width:100%;box-sizing:border-box}
+.acc .upsrap{background:#fdf1e0;color:#8a4b00;border-radius:8px!important;padding:8px 12px;font-size:12px;margin:10px 0}
+.acc .tkt{margin-top:10px;border-top:0}
+.acc .tkrow{display:flex;justify-content:space-between;font-size:12.5px;color:#666;margin:4px 0}
+.acc .tkpay{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 12px}
+.acc .tkpay span{font-size:14px;font-weight:600}.acc .tkpay b{font-size:30px;font-weight:800}
+.acc .paytiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.acc button.pt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:62px;padding:8px;background:#2e6b45;color:#fff;border:1px solid #2e6b45}
+.acc button.pt b{font-size:14px;color:inherit}.acc button.pt span{font-size:10.5px;font-weight:500;color:inherit!important;opacity:.9}
+.acc button.pt.ptv{background:#fff;color:#222;border:1px solid #d6d9d6}
+.acc details.mixte{margin-top:12px;font-size:12px;color:#555}.acc details.mixte summary{cursor:pointer}
+.acc .mixte .pay{display:flex;align-items:center;gap:10px;margin:6px 0}.acc .mixte .pay span{width:70px}.acc .mixte .pay input{flex:1}
+.acc .espbox{background:#fff;border-radius:10px!important;padding:12px}
+.acc .espb{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+.acc .rendu{font-size:15px;margin:6px 0}
+.acc .tk.done .bignv{width:100%;min-height:54px;font-size:16px;margin-top:10px}
+.acc .avbox2{background:#fff;border-radius:10px!important;padding:10px 12px;margin:8px 0}
+
+.acc .tform{display:flex;gap:8px;align-items:center;margin:4px 0 10px}.acc .tform .lb{flex:1}
+.acc .urgl{font-size:12.5px;color:#555;white-space:nowrap}
+.acc .urgp{display:inline-block;background:#fdecea;color:#b42318;font-size:11px;font-weight:700;border-radius:999px!important;padding:2px 9px}
+.acc .pb{border-radius:999px!important;min-width:0;padding:4px 12px}
+.acc .pb-ret{background:#fdf0dc;color:#a15c00}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;

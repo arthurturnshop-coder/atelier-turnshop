@@ -66,7 +66,8 @@ function remiseCents(){var brut=panierTotal();return CUSE&&CFID?Math.min(Math.ro
 var CNET=0;
 function renduTxt(){var t=0;["pc","pe","pv","pb"].forEach(function(i){var e=document.getElementById(i);t+=pxCents(e?e.value:"")||0});var x=t-CNET;return CNET>0&&x>0&&CPAY&&(document.getElementById("pe")?pxCents(document.getElementById("pe").value)>=x:true)?"💶 À rendre au client : "+eur(x):""}
 document.addEventListener("input",function(e){if(e.target&&/^p[cevb]$/.test(e.target.id)){var r=document.getElementById("pay-rendu");if(r)r.textContent=renduTxt()}});
-function lirePay(){CPAY={carte:v("pc"),especes:v("pe"),virement:v("pv"),bon_achat:v("pb")}}
+var PAYFORCE=null;
+function lirePay(){if(PAYFORCE){CPAY=PAYFORCE;PAYFORCE=null;return}CPAY={carte:v("pc"),especes:v("pe"),virement:v("pv"),bon_achat:v("pb")}}
 function dateLongue(d){try{return new Date(d).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Paris"})}catch(e){return d||""}}
 function serieHtml(l,i){
   if(l.trott){var q=Math.max(1,l.quantite|0),h="<div style='margin-top:6px'><b>🛴 N° de série (facultatif)</b>";
@@ -197,9 +198,10 @@ function caisseHtml(){
   if(CREC)h+="<div class='card'><b>Vente enregistrée</b>"+affBanner(CRAFF)+recuHtml(CREC)+shopHtml(CREC)+avisBtns(CREC)+"<div class='actions'><button data-act='cPrint' data-id='"+CREC.id+"'>Imprimer le reçu</button><button class='sec' data-act='cEmail' data-id='"+CREC.id+"'>✉ Envoyer par email</button><button class='sec' data-act='cFermeRecu'>Fermer</button></div></div>";
   if(CREP)h+=affBanner(CAFF)+"<div class='card avbox'><b>Facturation de la réparation n°"+CREP+"</b><div class='muted'>Les lignes du devis sont dans le panier. À l'encaissement, la commande est créée dans Shopify.</div><button class='link' data-act='cpFerme'>↩ Retour à la prise en charge</button></div>";
   h+="<!--L-->";
-  h+="<div class='card'><div class='step'>Client</div>"+("<div class='search'><input id='q' placeholder='Nom, scan carte, e-mail ou téléphone' autofocus><button data-act='search'>Chercher</button></div><div id='qlive' class='qlive'></div>"+(NEWCLI?newCliForm():"<div class='newbtn'><button class='sec' data-act='showNew'>+ Nouveau client</button></div>"));
+  if(CPOP)h+="<div class='card'><div class='step'>Client</div>"+("<div class='search'><input id='q' placeholder='Nom, scan carte, e-mail ou téléphone' autofocus><button data-act='search'>Chercher</button></div><div id='qlive' class='qlive'></div>"+(NEWCLI?newCliForm():"<div class='newbtn'><button class='sec' data-act='showNew'>+ Nouveau client</button></div>"));
+  else h+="<div class='card ccli'><div class='crow'><input id='q' placeholder='Client : nom, scan carte, e-mail ou téléphone' autocomplete='off'><button class='sec' data-act='search'>Chercher</button>"+(NEWCLI?"":"<button class='sec' data-act='showNew'>+ Nouveau client</button>")+"</div><div id='qlive' class='qlive'></div>"+(NEWCLI?newCliForm():"");
   if(CCLI)h+="<div style='margin-top:8px'><b>"+esc(CCLI.name)+"</b> <span class='muted'>"+esc(CCLI.phone||"")+"</span> <button class='link' data-act='cClient0'>Retirer</button></div>"+avisBandeau(CCLI.id)+"<div class='actions' style='margin-top:4px'><button class='sec' data-act='cProfil'>Voir le profil</button><button class='sec' data-act='cProfilMod'>Modifier</button></div>"+(CCLI.anniversaire?"<div class='card avbox' style='margin-top:6px'><b>🎂 C'est son anniversaire !</b><div class='muted'>"+CCLI.anniversaire.annees+" an"+(CCLI.anniversaire.annees>1?"s":"")+" que le compte existe : proposer la révision à "+eur(CCLI.anniversaire.prixCents)+".</div></div>":"");
-  else h+="<div class='muted' style='margin-top:6px'>Vente sans client."+(CPOP?"":"")+"</div>";
+  else h+="<div class='muted' style='margin-top:6px'>Vente sans client"+(CPOP?".":" · <span class='orng'>pense à demander l'email</span>")+"</div>";
   if(CCLI&&!CREP){acoLoad();if(CACL&&CACL.id===CCLI.id&&(CACL.list||[]).length)h+="<div class='card avbox'><b>💶 Acompte déjà versé par ce client</b>"+CACL.list.map(function(a){var on=CAUSE===a.repairId;return"<div class='hrow'><span>"+pcn(a.repairId)+" · <b>"+eur(a.resteCents)+"</b></span><button class='"+(on?"":"sec")+"' data-act='cAcoUse' data-id='"+a.repairId+"'>"+(on?"✓ Déduit de cette vente":"Déduire de cette vente")+"</button></div>"}).join("")+"<div class='muted'>Si c'est pour cet achat (ex : chargeur), déduis-le pour ne pas faire payer deux fois.</div></div>"}
   if(CCLI&&CFID){
     var gagne=Math.floor(net/100/CFID.regle.eurosPourPalier);
@@ -210,6 +212,7 @@ function caisseHtml(){
     h+="</div>"}
   h+="</div>";
   if(CREP&&CPOP&&CMODE==="acompte"&&FICHE)return h+acompteHtml(FICHE)+modeBar()+"</div>";
+  if(!CPOP&&!CDEV)return caisseAcc(h,brut,net,rem,aco);
   var hh0=h;h="";
   h+="<div class='card'><div class='step'>Ticket en cours"+(PAN.length?" · "+PAN.length+" article"+(PAN.length>1?"s":""):"")+"</div>";
   if(!PAN.length)h+="<div class='muted'>Panier vide. Ajoute un article ci-dessous.</div>";
@@ -249,6 +252,69 @@ function caisseHtml(){
   if(!CPOP&&iL>=0&&iR>iL)h=h.slice(0,iL)+"<div class='cgrid'><div class='cL'>"+h.slice(iL+8,iR)+"</div><div class='cR'>"+h.slice(iR+8)+"</div></div>";
   h+=bas+"</div>";
   return h}
+var CFAV=null,CFAVBUSY=false,CFAVED=null,CESP=null;
+function favLoad(){if(CFAV===null&&!CFAVBUSY){CFAVBUSY=true;api("/caisse/favoris").then(function(d){CFAV=d.favoris;CFAVBUSY=false;render()}).catch(function(){CFAV=[];CFAVBUSY=false})}}
+function ligneCents(l){return l.quantite*pxCents(l.prix)}
+function caisseAcc(hLeft,brut,net,rem,aco){
+  favLoad();
+  var h=hLeft;
+  // Colonne gauche : barre de scan, accès rapide, article libre, devis / prise en charge
+  h+="<div class='scanbar'>"+prodBox("caisse")+"</div>";
+  h+="<div class='favs'><div class='favh'><span>Accès rapide</span><button class='link' data-act='cFavEd'>Gérer les favoris</button></div>";
+  if(CFAVED){
+    h+=CFAVED.map(function(f,i){return"<div class='favedit'><input data-fav='l"+i+"' value='"+esc(f.libelle)+"' placeholder='Libellé'><input data-fav='p"+i+"' value='"+esc(f.prix)+"' placeholder='Prix €' style='width:90px'></div>"}).join("")+"<div class='actions'><button data-act='cFavSave'>Enregistrer</button><button class='sec' data-act='cFavEd'>Annuler</button></div>"}
+  else h+="<div class='favgrid'>"+(CFAV||[]).map(function(f,i){return"<button class='favb' data-act='cFav' data-i='"+i+"'><span>"+esc(f.libelle)+"</span><b>"+eur(f.prixCents)+"</b></button>"}).join("")+"</div>";
+  h+="</div>";
+  h+="<div class='libre'><div class='favh'><span>Article libre</span></div><div class='dl'><input id='cl' class='lb' placeholder='Article (libellé)'><input id='cq2' class='q' type='number' min='1' value='1'><input id='cp' class='p' placeholder='Prix €'><button class='sec' data-act='cAdd'>Ajouter</button></div></div>";
+  h+="<div class='cdecide'><span class='muted'>Le client ne se décide pas maintenant ?</span><button class='sec' data-act='cEnDevis'>Créer un devis</button><button class='sec' data-act='cEnPec'>Créer une prise en charge</button></div>";
+  var iL=h.indexOf("<!--L-->");
+  // Colonne droite : ticket en cours
+  var r="<div class='tk'><div class='tkh'><b>Ticket en cours</b>"+(PAN.length?"<span class='muted'>"+PAN.length+" article"+(PAN.length>1?"s":"")+"</span>":"")+"</div>";
+  if(!PAN.length)r+="<div class='muted'>Panier vide. Scanne ou choisis un article.</div>";
+  r+=PAN.map(function(l,i){
+    return"<div class='tkl'><div class='tkl1'><div class='tkn'>"+esc(l.libelle)+" <span class='tag warn pmtag' style='"+((l.prix0!==undefined&&l.prix0!==l.prix)?"":"display:none")+"'>Prix manuel</span></div><b>"+eur(ligneCents(l))+"</b></div>"
+    +"<div class='muted tku'><input class='tkp' value='"+esc(l.prix)+"' data-act='cPrix' data-i='"+i+"'> € / unité"+((l.barcode||l.sku)?" · "+(l.barcode?"EAN "+esc(l.barcode):"sku "+esc(l.sku)):"")+(l.emplacement?" · 📍 "+esc(l.emplacement):"")+"</div>"
+    +serieHtml(l,i)
+    +"<div class='tkl2'><div class='qty'><button class='sec' data-act='cQteD' data-i='"+i+"' data-d='-1'>−</button><span>"+l.quantite+"</span><button class='sec' data-act='cQteD' data-i='"+i+"' data-d='1'>+</button></div>"
+    +"<div class='tkr'>"+((CREP||l.trott)?"":"<label class='muted'><input type='checkbox' style='width:auto;margin:0 4px 0 0' data-cmdln='"+i+"'"+(l.cmd?" checked":"")+"> À commander</label>")+"<button class='link rouge' data-act='cDel' data-i='"+i+"'>Retirer</button></div></div>"
+    +(l.trott?"":"<details class='tkrem'><summary>Remise</summary><input data-remln='"+i+"' value='"+esc(l.rem||"")+"' placeholder='% ou € de remise'></details>")+"</div>"}).join("");
+  if(typeof CONS!=="undefined"&&CONS&&CONS.upsell)r+="<div class='upsrap'>Upsell du jour : "+esc(CONS.upsell)+"</div>";
+  r+=cUpsHtml();
+  var nonT=PAN.map(function(l,i){return{l:l,i:i}}).filter(function(x){return !x.l.trott});
+  if(PAN.length&&nonT.length){
+    if(CVEH)r+="<div class='dl' style='margin-top:6px'><select id='cveh-l'>"+nonT.map(function(x){return"<option value='"+x.i+"'>"+esc(x.l.libelle)+"</option>"}).join("")+"</select><button data-act='cVehOk'>Enregistrer le véhicule</button><button class='link' data-act='cVehNon'>Annuler</button></div>";
+    else r+="<div><button class='link' data-act='cVehOpen' style='font-size:12px;opacity:.7'>Enregistrer un véhicule</button></div>"}
+  var dispo=(CAV||[]).filter(function(a){return avApplicable(a,brut)});
+  if(dispo.length){
+    r+="<div class='avbox2'><div class='step'>Offres et cadeaux disponibles</div>";
+    dispo.forEach(function(a){var on=CAVON.indexOf(a.id)>=0;
+      r+="<label class='avl'><input type='checkbox' data-act='cAv' data-id='"+a.id+"'"+(on?" checked":"")+"> <b>"+esc(a.libelle)+"</b> <span class='tag'>"+esc(avLabel(a))+"</span><div class='muted'>"+esc(avCondition(a))+"</div></label>"});
+    r+="</div>"}
+  r+="<div class='tkt'><div class='tkrow'><span>Sous-total</span><span>"+eur(brut)+"</span></div>";
+  avChoisis(brut).forEach(function(a){r+="<div class='tkrow'><span>"+(a.effet==="cadeau"?"Cadeau à remettre : ":"Offre : ")+esc(a.libelle)+"</span><span>"+(a.effet==="cadeau"?"":"-"+eur(Math.min(avRemise(a,brut),brut)))+"</span></div>"});
+  if(multiRem(brut))r+="<div class='tkrow'><span>Remise plusieurs prestations</span><span>-"+eur(multiRem(brut))+"</span></div>";
+  if(rem)r+="<div class='tkrow'><span>Remise fidélité</span><span>-"+eur(rem)+"</span></div>";
+  if(aco)r+="<div class='tkrow'><span>Acompte déjà versé</span><span>-"+eur(aco)+"</span></div>";
+  CNET=net;
+  r+="<div class='tkpay'><span>À payer</span><b>"+eur(net)+"</b></div></div>";
+  if(CCLI&&CFID&&CFID.disponibleEuros>0)r+="<div class='actions'><button class='"+(CUSE?"":"sec")+"' data-act='cUse' data-v='"+(CUSE?0:1)+"'>"+(CUSE?"✓ "+eur(remiseCents())+" utilisés (annuler)":"Utiliser les "+CFID.disponibleEuros.toFixed(2).replace(".",",")+" € de la cagnotte")+"</button></div>";
+  if(CCMD){
+    r+="<button data-act='cCmdClient' style='width:100%;margin-top:8px'>Encaisser et créer la commande</button><div class='muted'>"+esc(CMSG)+"</div>"
+    +"<div class='pay'><span>Carte</span><input id='pc' placeholder='0,00' value='"+esc(CPAY.carte)+"'></div><div class='pay'><span>Espèces</span><input id='pe' placeholder='0,00' value='"+esc(CPAY.especes)+"'></div><div class='pay'><span>Virement</span><input id='pv' placeholder='0,00' value='"+esc(CPAY.virement)+"'></div>"}
+  else{
+    if(CESP&&net>0){
+      var recu=CESP.recu||0,rendu=recu-net;
+      r+="<div class='espbox'><div class='muted'>Montant reçu du client</div><div class='espb'><button class='"+(recu===net?"":"sec")+"' data-act='cEspRecu' data-v='"+net+"'>Compte juste</button>"+[2000,5000,10000].filter(function(x){return x>=net}).map(function(x){return"<button class='"+(recu===x?"":"sec")+"' data-act='cEspRecu' data-v='"+x+"'>"+(x/100)+" €</button>"}).join("")+"</div>"
+      +(recu>net?"<div class='rendu'>Rendu monnaie : <b>"+eur(rendu)+"</b></div>":"")
+      +"<div class='actions'><button data-act='cPayGo' data-m='especes'"+(recu<net?" disabled":"")+">Valider l'encaissement</button><button class='sec' data-act='cEspNon'>Annuler</button></div></div>"}
+    else r+="<div class='paytiles'><button class='pt' data-act='cPayGo' data-m='carte'><b>Carte</b><span>Encaisser</span></button><button class='pt' data-act='cPayEsp'><b>Espèces</b><span>Rendu monnaie</span></button><button class='pt ptv' data-act='cPayGo' data-m='virement'><b>Virement</b><span>Encaisser</span></button></div>";
+    r+="<details class='mixte'><summary>Paiement mixte (carte + espèces + virement)</summary><div class='pay'><span>Carte</span><input id='pc' placeholder='0,00' value='"+esc(CPAY.carte)+"'></div><div class='pay'><span>Espèces</span><input id='pe' placeholder='0,00' value='"+esc(CPAY.especes)+"'></div><div class='pay'><span>Virement</span><input id='pv' placeholder='0,00' value='"+esc(CPAY.virement)+"'></div><button data-act='cEncaisser'>Encaisser</button></details>";
+    r+="<div class='muted'>"+esc(CMSG)+"</div>"}
+  r+="</div>";
+  // Vente terminée : montant, ticket, e-mail, nouvelle vente
+  if(CREC)r="<div class='tk done'><div class='tkh'><b>Vente enregistrée</b></div>"+affBanner(CRAFF)+recuHtml(CREC)+shopHtml(CREC)+avisBtns(CREC)+"<div class='actions'><button class='sec' data-act='cPrint' data-id='"+CREC.id+"'>Imprimer le ticket</button><button class='sec' data-act='cEmail' data-id='"+CREC.id+"'>Envoyer par e-mail</button></div><button data-act='cFermeRecu' class='bignv'>Nouvelle vente</button></div>";
+  var bas=histoHtml()+cloHtml();
+  return "<div class='caisse'>"+(CREP?affBanner(CAFF)+"<div class='card avbox'><b>Facturation de la réparation n°"+CREP+"</b><div class='muted'>Les lignes du devis sont dans le panier. À l'encaissement, la commande est créée dans Shopify.</div><button class='link' data-act='cpFerme'>↩ Retour à la prise en charge</button></div>":"")+"<div class='cgrid'><div class='cL'>"+h.slice(iL+8)+"</div><div class='cR'>"+r+"</div></div>"+bas+"</div>"}
 async function ajouterProduit(p,ctx){
   if(ctx==="cre"){(CRE.lns=CRE.lns||[]).push({type:"piece",libelle:p.libelle,quantite:1,prix:String(p.prix).replace(".",","),variantId:p.variantId,sku:p.sku,barcode:p.barcode||"",marque:p.marque||""});render();setTimeout(function(){var e=document.querySelector("[data-ps='cre']");if(e)e.focus()},60);return}
   if(ctx==="etq"){ETQ.push({titre:p.libelle,prix:String(p.prix),barcode:p.barcode||"",sku:p.sku||"",qte:1});render();return}

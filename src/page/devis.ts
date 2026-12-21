@@ -212,4 +212,19 @@ async function daccFin(){await api("/taches/maj",{id:DACC.tid,fait:true});try{aw
 ACTS.daccFaire=async function(){if(!DACC||DACC.busy)return;DACC.busy=true;try{await api("/reparations/maj",{repairId:DACC.rid,statut:"à faire"});await daccFin()}catch(e){DACC.busy=false;alert(e.message)}};
 ACTS.daccCmd=async function(){if(!DACC||DACC.busy)return;var ids=DACC.pieces.filter(function(l){return l.on}).map(function(l){return l.id});if(!ids.length){alert("Coche au moins une pièce à commander.");return}
   DACC.busy=true;try{var m=await cmdAuto(ids);if(m==="annulé"||m==="fournisseur inconnu"){DACC.busy=false;DACC.msg=m;daccRender();return}await daccFin();alert(m)}catch(e){DACC.busy=false;alert(e.message)}};
+
+// ---- Caisse de l'accueil : favoris, quantités +/-, encaissement en un clic ----
+ACTS.cQteD=function(b){var l=PAN[+b.dataset.i];if(!l)return;lirePay();l.quantite=Math.max(1,l.quantite+(+b.dataset.d));render()};
+ACTS.cFav=function(b){var f=(CFAV||[])[+b.dataset.i];if(!f)return;lirePay();PAN.push({libelle:f.libelle,quantite:1,prix:String(f.prixCents/100).replace(".",","),type:"article"});render()};
+ACTS.cFavEd=function(){if(CFAVED)CFAVED=null;else{CFAVED=[];for(var i=0;i<6;i++){var f=(CFAV||[])[i]||{libelle:"",prixCents:0};CFAVED.push({libelle:f.libelle,prix:f.libelle?String(f.prixCents/100).replace(".",","):""})}}render()};
+ACTS.cFavSave=async function(){var l=[];for(var i=0;i<6;i++){var a=v("fav-l"+i)||(document.querySelector("[data-fav='l"+i+"']")||{}).value||"",p=(document.querySelector("[data-fav='p"+i+"']")||{}).value||"";if(String(a).trim())l.push({libelle:String(a).trim(),prixCents:pxCents(p)})}
+  try{var d=await api("/caisse/favoris",{favoris:l});CFAV=d.favoris;CFAVED=null;render()}catch(e){alert(e.message)}};
+ACTS.cPayEsp=function(){if(!PAN.length||CNET<=0)return;lirePay();CESP={recu:CNET};render()};
+ACTS.cEspRecu=function(b){CESP={recu:+b.dataset.v};render()};
+ACTS.cEspNon=function(){CESP=null;render()};
+ACTS.cPayGo=function(b){if(!PAN.length||CNET<=0)return;lirePay();var m=b.dataset.m,p={carte:"",especes:"",virement:"",bon_achat:""};p[m]=(CNET/100).toFixed(2).replace(".",",");PAYFORCE=p;CESP=null;return ACTS.cEncaisser(b)};
+
+ACTS.pecRdv=async function(b){try{var d=await api("/reparations/rdv",{repairId:+b.dataset.rid,action:b.dataset.a});await api("/taches/maj",{id:+b.dataset.id,fait:true});if(d&&d.message)alert(d.message);tacheRecharge()}catch(e){alert(e.message)}};
+ACTS.pecFaire=async function(b){try{await api("/reparations/maj",{repairId:+b.dataset.rid,statut:"à faire"});await api("/taches/maj",{id:+b.dataset.id,fait:true});tacheRecharge()}catch(e){alert(e.message)}};
+ACTS.pecGoCmd=function(){TAB="cmd";render()};
 `;

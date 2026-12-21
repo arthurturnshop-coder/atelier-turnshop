@@ -12,7 +12,7 @@ function recupPop(id){var o=document.createElement("div");o.style.cssText="posit
   o.innerHTML="<div class='card' style='padding:30px 40px;text-align:center;max-width:480px'><div style='font-size:56px'>🛴</div><div style='font-size:26px;font-weight:800;margin:10px 0'>Trottinette récupérée par le client ?</div><div class='muted'>"+pcn(id)+"</div>"+recupAff(id)+"<div class='actions' style='justify-content:center;margin-top:18px'><button id='rp-oui' style='font-size:20px;padding:14px 28px'>✅ Oui, récupérée</button><button class='sec' id='rp-non' style='font-size:20px;padding:14px 28px'>Non, pas encore</button></div></div>";
   document.body.appendChild(o);document.getElementById("rp-non").onclick=function(){o.remove()};
   document.getElementById("rp-oui").onclick=async function(){try{await api("/reparations/maj",{repairId:id,statut:"récupéré"});o.remove();bigOk("Trottinette récupérée","");if(FICHE)recharger(FICHE.id)}catch(e){alert(e.message)}}}
-function cReset(){CDROP=false;CAUSE=0;CACL=null;CLIV={adresse:"",cp:"",ville:""};CREP=null;CAFF=[];CRAFF=[];CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CCLI=null;CFID=null;CUSE=false;CAVON=[];CMSG=""}
+function cReset(){CESP=null;CDROP=false;CAUSE=0;CACL=null;CLIV={adresse:"",cp:"",ville:""};CREP=null;CAFF=[];CRAFF=[];CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CCLI=null;CFID=null;CUSE=false;CAVON=[];CMSG=""}
 var ACTS={
   chDet:function(){CHDET=!CHDET;render()},
   offrePop:function(){OFP=true;OFD=null;offrePopRender();api("/marketing/offres").then(function(d){OFD=d;offrePopRender()}).catch(function(){OFD={avantages:[],offres:[]};offrePopRender()})},

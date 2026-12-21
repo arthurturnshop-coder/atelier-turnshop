@@ -26,16 +26,20 @@ function pecBadge(t){
   if(/^Paiement en ligne/i.test(x))return["Paiement réalisé","ok"];
   if(/^Créneau accepté/i.test(x))return["Créneau accepté","ok"];
   if(/^Demande annulée/i.test(x))return["Demande annulée","ko"];
+  if(t.creePar==="Commande en retard")return["Pièce en retard","ret"];
+  if(t.creePar==="Relance garantie")return["RMA","rma"];
   if(t.creePar==="Garantie"||/garantie/i.test(x))return["Garantie","ret"];
   return["À traiter","rma"]}
 function pecRow(t){
   var b=pecBadge(t),pc="PC-"+String(t.reparationId).padStart(4,"0"),det=(t.texte||"").replace(/PC-[0-9]+ ?:? ?/,"");
   if(!det||det===t.texte)det=t.texte||"";
-  return"<div class='pecrow'><span class='pb pb-"+b[1]+"'>"+esc(b[0])+"</span><div class='pecmid'><div class='pect'>"+esc(pc)+(t.client?" · "+esc(t.client):"")+"</div><div class='pecs'>"+(t.trott?"🛴 "+esc(t.trott)+" · ":"")+esc(det)+"</div></div><div class='pecb'>"
-    +(t.tel?"<a class='btn sm' href='tel:"+esc(t.tel.replace(/ /g,""))+"'>Appeler</a>":"")
-    +"<button class='sec' data-act='ouvrirFiche' data-id='"+t.reparationId+"'>Voir la fiche</button>"
-    +(/^Devis accepté|^Paiement en ligne/.test(t.texte||"")?"<button data-act='tPass' data-id='"+t.id+"' data-rid='"+t.reparationId+"' data-c='"+esc(t.client||"")+"' data-t='"+esc(t.trott||"")+"'>À faire / À commander</button>":"")
-    +"<button class='sec' data-act='tFait' data-id='"+t.id+"'"+(t.creePar==="Relance garantie"?" data-gar='"+t.reparationId+"'":"")+" data-v='1' title='Marquer comme traité'>✓ Fait</button></div></div>"}
+  var id=t.id,rid=t.reparationId,A="";
+  if(b[0]==="Demande de RDV")A="<button class='sec' data-act='pecRdv' data-a='refuser' data-id='"+id+"' data-rid='"+rid+"'>Refuser</button><button data-act='pecRdv' data-a='accepter' data-id='"+id+"' data-rid='"+rid+"'>Accepter</button>";
+  else if(b[0]==="Devis accepté"||b[0]==="Paiement réalisé")A="<button class='sec' data-act='pecFaire' data-id='"+id+"' data-rid='"+rid+"'>Passer en « À faire »</button><button class='sec' data-act='tPass' data-id='"+id+"' data-rid='"+rid+"' data-c='"+esc(t.client||"")+"' data-t='"+esc(t.trott||"")+"'>Passer en « À commander »</button>";
+  else if(b[0]==="Pièce en retard")A="<button class='sec' data-act='tFait' data-id='"+id+"' data-v='1'>Pièce reçue</button><button class='sec' data-act='pecGoCmd'>Voir la commande</button>";
+  else if(b[0]==="RMA")A="<button class='sec' data-act='tFait' data-id='"+id+"' data-gar='"+rid+"' data-v='1'>Fournisseur relancé</button><button class='sec' data-act='ouvrirFiche' data-id='"+rid+"'>Voir le RMA</button>";
+  else A="<button class='sec' data-act='ouvrirFiche' data-id='"+rid+"'>Voir la fiche</button><button class='sec' data-act='tFait' data-id='"+id+"' data-v='1'>Fait</button>";
+  return"<div class='pecrow'><span class='pb pb-"+b[1]+"'>"+esc(b[0])+"</span><div class='pecmid'><div class='pect'>"+esc(pc)+(t.client?" · "+esc(t.client):"")+"</div><div class='pecs'>"+(t.trott?esc(t.trott)+" · ":"")+esc(det)+"</div></div><div class='pecb'>"+A+"</div></div>"}
 function blocTaches(){
   tacheLoad();
   var rec=false,pec=TTAB==="pec",pri=TTAB==="pri",l=(TACH||[]).filter(function(t){return pri?t.prive:t.prive?false:pec?t.reparationId:!t.reparationId}),nPec=(TACH||[]).filter(function(t){return !t.prive&&t.reparationId&&!t.fait}).length,nPon=(TACH||[]).filter(function(t){return !t.prive&&!t.reparationId&&!t.fait}).length,nPri=(TACH||[]).filter(function(t){return t.prive&&!t.fait}).length,auj=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -152,7 +156,7 @@ function vAccueil(){
   cloInit();
   var jr=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});jr=jr.charAt(0).toUpperCase()+jr.slice(1);
   var mag=(CLO.d&&CLO.d.magasin)||MAG||"";
-  var h="<div class='acc'><div class='acc-top'><div><h1>Accueil</h1><div class='acc-sub'>"+esc(jr)+(mag?" · "+esc(mag):"")+"</div></div><div class='acc-btns'><button class='sec' data-act='dashDevis'>Devis</button><button class='sec' data-act='dashCmd'>Commande client</button><button class='sec' data-act='dashRet'>Retour SAV</button><button data-act='creer' data-k='prise'>+ Créer une prise en charge</button></div></div>";
+  var h="<div class='acc'><div class='acc-top'><div><h1>Accueil</h1><div class='acc-sub'>"+esc(jr)+(mag?" · "+esc(mag):"")+"</div></div><div class='acc-btns'><button class='sec' data-act='dashDevis'>Devis</button><button class='sec' data-act='dashCmd'>Commande client</button><button data-act='creer' data-k='prise'>+ Créer une prise en charge</button></div></div>";
   if(RACC)h+="<div class='card avbox'><b>"+RL[RACC]+"</b><div class='muted'>Cherche le client ci-dessous (ou crée-le), puis « Créer une prise en charge ».</div><button class='link' data-act='raccFin'>Annuler</button></div>";
   if(RACC){
   if(SEARCHED&&!RES.length)h+="<div class='card'>Aucun client trouvé.</div>";
