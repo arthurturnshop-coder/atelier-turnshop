@@ -77,13 +77,18 @@ function vParam(){
   S.brevo=h;h="";
   trecLoad();
   if(TREC){var JS=["","lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
-    h+="<div class='card'><div class='step'>To-do list récurrente</div><div class='muted'>Ces tâches reviennent toutes seules dans l'onglet « Récurrentes » du Dashboard, à la fréquence choisie. Elles ne se modifient qu'ici.</div>";
+    h+="<div class='card'><div class='step'>To-do list récurrente</div><div class='muted'>Ces tâches s'ajoutent toutes seules dans « To do Mag » de l'Accueil le jour prévu, à la fréquence choisie. Elles ne se modifient qu'ici.</div>";
     if(!TREC.length)h+="<div class='muted' style='margin:8px 0'>Aucune tâche récurrente.</div>";
     TREC.forEach(function(r){h+="<div class='avrow'><div><b>"+esc(r.texte)+"</b>"+(r.priorite?" <span class='tag warn'>priorité</span>":"")+(r.actif?"":" <span class='tag'>désactivée</span>")+"<div class='muted'>"+esc(r.libelle)+" · prochaine fois : "+jourCourt(r.prochaine)+"</div></div><div class='actions'><button class='sec' data-act='rcEdit' data-id='"+r.id+"'>Modifier</button><button class='sec' data-act='rcEtat' data-id='"+r.id+"' data-v='"+(r.actif?"0":"1")+"'>"+(r.actif?"Désactiver":"Activer")+"</button><button class='danger' data-act='rcSuppr' data-id='"+r.id+"'>Supprimer</button></div></div>"});
     h+="<div class='step' style='margin-top:10px'>"+(RCEDIT?"Modifier la tâche":"Nouvelle tâche récurrente")+"</div><input id='rc-txt' placeholder='Ex : Vider les poubelles, faire la caisse, commander les consommables' value='"+esc(RCF.txt)+"'>"
       +"<div class='muted'>Quand ?</div><select id='rc-f'>"+rcOptions().map(function(o){return"<option value='"+o[0]+"'"+(o[0]===RCF.f?" selected":"")+">"+esc(o[1])+"</option>"}).join("")+"</select>"
       +"<label class='muted' style='display:flex;gap:8px;align-items:center'><input type='checkbox' id='rc-p' style='width:auto;margin:0' "+(RCF.p?"checked":"")+"> Marquer comme priorité</label>"
-      +"<button data-act='rcSave'>"+(RCEDIT?"Enregistrer":"Ajouter")+"</button><div class='muted'>"+esc(RCMSG)+"</div></div>"}
+      +"<label class='muted' style='display:flex;gap:8px;align-items:center'><input type='checkbox' id='rc-pv' style='width:auto;margin:0'> Privée (To do Perso, visible que par moi)</label>"
+      +a+(RCEDIT?"Enregistrer":"Ajouter")+"</button><div class='muted'>"+esc(RCMSG)+"</div></div>"}
+  trecpLoad();
+  if(TREC&&TRECP&&TRECP.length){h+="<div class='card'><div class='step'>Mes tâches récurrentes privées</div><div class='muted'>Elles s'ajoutent dans « To do Perso » le jour prévu.</div>";
+    TRECP.forEach(function(r){h+="<div class='avrow'><div><b>"+esc(r.texte)+"</b>"+(r.actif?"":" <span class='tag'>désactivée</span>")+"<div class='muted'>"+esc(r.libelle)+" · prochaine fois : "+jourCourt(r.prochaine)+"</div></div><div class='actions'><button class='sec' data-act='rcpSuppr' data-id='"+r.id+"'>Supprimer</button></div></div>"});
+    h+="</div>"}
   S.todo=h;h="";
   modLoad();
   if(MODS)h+=modCard();

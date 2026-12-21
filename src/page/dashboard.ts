@@ -38,16 +38,15 @@ function pecRow(t){
     +"<button class='sec' data-act='tFait' data-id='"+t.id+"'"+(t.creePar==="Relance garantie"?" data-gar='"+t.reparationId+"'":"")+" data-v='1' title='Marquer comme traité'>✓ Fait</button></div></div>"}
 function blocTaches(){
   tacheLoad();
-  var rec=TTAB==="rec",pec=TTAB==="pec",pri=TTAB==="pri",l=(TACH||[]).filter(function(t){return pri?t.prive:t.prive?false:rec?t.recurrente:pec?(!t.recurrente&&t.reparationId):(!t.recurrente&&!t.reparationId)}),nPec=(TACH||[]).filter(function(t){return !t.prive&&!t.recurrente&&t.reparationId&&!t.fait}).length,nPon=(TACH||[]).filter(function(t){return !t.prive&&!t.recurrente&&!t.reparationId&&!t.fait}).length,auj=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
-  var h="<div class='card taches'><div class='ttabs'><button class='"+(rec||pec||pri?"sec":"")+"' data-act='tTab' data-v='ponct'>To do Mag"+(nPon?" ("+nPon+")":"")+"</button><button class='"+(pec?"":"sec")+"' data-act='tTab' data-v='pec'>Prises en charge"+(nPec?" ("+nPec+")":"")+"</button><button class='"+(rec?"":"sec")+"' data-act='tTab' data-v='rec'>Récurrentes</button><button class='"+(pri?"":"sec")+"' data-act='tTab' data-v='pri' title='Privé (visible que par toi)' aria-label='Privé'>&#128065;</button><span class='thint'>Les tâches cochées s'effacent à minuit</span></div>";
+  var rec=false,pec=TTAB==="pec",pri=TTAB==="pri",l=(TACH||[]).filter(function(t){return pri?t.prive:t.prive?false:pec?t.reparationId:!t.reparationId}),nPec=(TACH||[]).filter(function(t){return !t.prive&&t.reparationId&&!t.fait}).length,nPon=(TACH||[]).filter(function(t){return !t.prive&&!t.reparationId&&!t.fait}).length,nPri=(TACH||[]).filter(function(t){return t.prive&&!t.fait}).length,auj=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+  var h="<div class='card taches'><div class='ttabs'><button class='"+(pec||pri?"sec":"")+"' data-act='tTab' data-v='ponct'>To do Mag"+(nPon?" ("+nPon+")":"")+"</button><button class='"+(pri?"":"sec")+"' data-act='tTab' data-v='pri' title='Privé (visible que par toi)'>To do Perso"+(nPri?" ("+nPri+")":"")+"</button><button class='"+(pec?"":"sec")+"' data-act='tTab' data-v='pec'>Prises en charge"+(nPec?" ("+nPec+")":"")+"</button><span class='thint'>Les tâches cochées s'effacent à minuit</span></div>";
   if(pec)h+="<div class='muted' style='margin-top:8px'>Tout ce qui concerne l'atelier : rendez-vous à confirmer, relances de devis, garanties, pièces à rappeler.</div>";
   else if(pri){
     h+="<div class='dl' style='margin-top:8px'><input id='tt-txt' class='lb' placeholder='Nouvelle tâche privée'><input id='tt-date' type='date' class='p'><button data-act='tAddP'>Ajouter</button></div>"}
   else if(!rec){
     h+="<div class='dl' style='margin-top:8px'><input id='tt-txt' class='lb' placeholder='Nouvelle tâche (ex : commander pneus Kukirin)'><input id='tt-date' type='date' class='p'><button data-act='tAdd'>Ajouter</button></div>"
       +"<div class='muted' style='display:flex;gap:16px'><label><input type='checkbox' id='tt-prio' style='width:auto;margin:0'> Priorité</label><label><input type='checkbox' id='tt-pin' style='width:auto;margin:0'> Épingler en haut</label></div>"}
-  else if(rec)h+="<div class='muted' style='margin-top:8px'>Tâches qui reviennent toutes seules. Elles se modifient uniquement dans ⚙ Paramètres.</div>";
-  if(!l.length)h+="<div class='muted' style='margin-top:8px'>"+(pri?"Rien de privé à faire.":rec?"Aucune tâche récurrente à faire pour l'instant.":pec?"Rien à traiter côté atelier.":"Rien à faire. Les papiers volants peuvent partir.")+"</div>";
+  if(!l.length)h+="<div class='muted' style='margin-top:8px'>"+(pri?"Rien de privé à faire.":pec?"Rien à traiter côté atelier.":"Rien à faire. Les papiers volants peuvent partir.")+"</div>";
   l.forEach(function(t){
     if(pec&&!t.fait){h+=pecRow(t);return}
     var late=!t.fait&&t.echeance&&t.echeance<auj;
@@ -58,16 +57,6 @@ function blocTaches(){
       +"<div class='muted'>"+(t.fait&&t.faitPar?"Fait par "+esc(t.faitPar):(t.creePar?"Par "+esc(t.creePar):""))+"</div>"+(t.reparationId&&!t.fait&&(t.client||t.trott)?"<div><b>"+esc(t.client||"")+"</b>"+(t.trott?" · 🛴 "+esc(t.trott):"")+"</div>":"")
       +(t.reparationId&&!t.fait?"<div class='actions' style='margin:4px 0'>"+(t.tel?"<a class='btn' href='tel:"+esc(t.tel.replace(/ /g,""))+"'>Appeler "+esc(t.tel)+"</a><a class='btn' href='sms:"+esc(t.tel.replace(/ /g,""))+"?&body="+encodeURIComponent("Bonjour, petit rappel de votre rendez-vous chez TURN Shop pour votre "+(t.trott||"trottinette")+". À bientôt !")+"'>Envoyer un SMS</a>":"")+"<button class='sec' data-act='ouvrirFiche' data-id='"+t.reparationId+"'>Ouvrir la fiche</button>"+(/^Devis accepté/.test(t.texte||"")?"<button data-act='tPass' data-id='"+t.id+"' data-rid='"+t.reparationId+"' data-c='"+esc(t.client||"")+"' data-t='"+esc(t.trott||"")+"'>🔧 À faire / À commander</button>":"")+"</div>":"")+"</div>"
       +(rec?"":"<div class='tbtn'>"+(t.fait||pri?"":"<button class='link' data-act='tPrio' data-id='"+t.id+"' data-v='"+(t.priorite?"0":"1")+"'>"+(t.priorite?"Retirer priorité":"Priorité")+"</button> <button class='link' data-act='tPin' data-id='"+t.id+"' data-v='"+(t.epingle?"0":"1")+"'>"+(t.epingle?"Désépingler":"Épingler")+"</button> ")+"<button class='link' data-act='tSuppr' data-id='"+t.id+"'>Suppr.</button></div>")+"</div>"});
-  if(rec){
-    trecLoad();
-    var act=(TREC||[]).filter(function(r){return r.actif});
-    if(act.length){h+="<div class='step' style='margin-top:12px'>Planning des récurrences</div>";
-      act.forEach(function(r){h+="<div class='muted'>"+esc(r.texte)+" · "+esc(r.libelle)+" · prochaine fois : "+jourCourt(r.prochaine)+"</div>"})}}
-  if(pri){
-    trecpLoad();
-    h+="<div class='step' style='margin-top:12px'>Mes récurrences privées</div>";
-    (TRECP||[]).forEach(function(r){h+="<div class='avrow'><div><b>"+esc(r.texte)+"</b>"+(r.actif?"":" <span class='tag'>désactivée</span>")+"<div class='muted'>"+esc(r.libelle)+" · prochaine fois : "+jourCourt(r.prochaine)+"</div></div><div class='actions'><button class='danger' data-act='rcpSuppr' data-id='"+r.id+"'>Supprimer</button></div></div>"});
-    h+="<div class='dl' style='margin-top:6px'><input id='rp-txt' class='lb' placeholder='Ex : relevé de compte dans le logiciel' value='"+esc(PRF.txt)+"'><select id='rp-f'>"+rcOptions().map(function(o){return"<option value='"+o[0]+"'"+(o[0]===PRF.f?" selected":"")+">"+esc(o[1])+"</option>"}).join("")+"</select><button data-act='rcpAdd'>Ajouter</button></div>"}
   return h+"</div>"}
 function garPop(rid,tid){
   var o=document.getElementById("garpop");if(o)o.remove();
