@@ -139,7 +139,7 @@ button.link{background:none;color:#111;border:0;text-decoration:underline;min-he
 .pcard.tc3{background:#f1e8fb;border-color:#bd9be0;border-left-color:#7b3fc4}
 .pcard.tc4{background:#e0f5f5;border-color:#7cc7c8;border-left-color:#0f8b8d}
 .pcard.tc5{background:#fde8f1;border-color:#e59ab9;border-left-color:#c2185b}
-.pcard.sel{box-shadow:0 0 0 3px #111}
+.pcard.psel{box-shadow:0 0 0 3px #111}
 .pth.today{background:#2f6fd0}
 .pnow{position:absolute;left:0;right:0;height:0;border-top:2px solid #d00;z-index:2;pointer-events:none}
 .tchip{display:inline-block;background:#fff;border:1px solid #ddd;border-radius:6px;padding:2px 8px;font-size:13px}

@@ -78,7 +78,7 @@ function renderPlan(){
   var nl=P.nonPlanifiees||[];
   var er=P.enRetard||[];
   var ft=PFILT;
-  var item=function(r,late){return"<div class='pcard ucard"+(late?" late":(r.enMagasin===false?" abs":""))+(PSEL===r.id?" sel":"")+"' data-id='"+r.id+"' data-pl='0'><b>"+esc(r.client)+"</b><div>"+esc(r.trottinette)+"</div><div class='muted'>"+esc(r.statut)+" · "+(late?"<b style='color:#d00'>En retard</b> · prévue le "+esc(jourNum(jourParis(r.debut),{day:"numeric",month:"short"}))+" "+esc(hm(minParis(r.debut))):esc(r.panne)+(r.enMagasin===false?" · pas en magasin":""))+"</div></div>"};
+  var item=function(r,late){return"<div class='pcard ucard"+(late?" late":(r.enMagasin===false?" abs":""))+(PSEL===r.id?" psel":"")+"' data-id='"+r.id+"' data-pl='0'><b>"+esc(r.client)+"</b><div>"+esc(r.trottinette)+"</div><div class='muted'>"+esc(r.statut)+" · "+(late?"<b style='color:#d00'>En retard</b> · prévue le "+esc(jourNum(jourParis(r.debut),{day:"numeric",month:"short"}))+" "+esc(hm(minParis(r.debut))):esc(r.panne)+(r.enMagasin===false?" · pas en magasin":""))+"</div></div>"};
   var fb=function(k,ic,n,tt){return"<button class='pf"+(ft===k?" on":"")+"' data-act='pFilt' data-f='"+k+"' title='"+tt+"'>"+ic+" <b>"+n+"</b></button>"};
   side+="<div class='card pside"+(er.length?" late":"")+"'><div class='pfrow'>"+fb("tout","&#9776;",er.length+nl.length,"Tout")+fb("np","&#128197;",nl.length,"Non planifiées")+fb("late","&#9888;&#65039;",er.length,"En retard")+"</div>"
     +"<div class='muted' style='font-size:12px'>Glisse une carte sur le planning ou touche-la pour la planifier.</div>";
@@ -108,7 +108,7 @@ function renderPlan(){
     info.forEach(function(a){
       var top=(a.s-PH0)/15*PSLOT,ht=(a.e-a.s)/15*PSLOT-2;
       var abs=a.r.enMagasin===false,w=100/a.nv,l=a.voie*w;
-      main+="<div class='pcard tc"+couleurTech(techs,a.r.technicien)+(a.ovl?" ovl":"")+(abs?" abs":"")+(PSEL===a.r.id?" sel":"")+"' data-id='"+a.r.id+"' data-pl='1' style='top:"+top+"px;height:"+ht+"px;left:calc("+l+"% + 2px);width:calc("+w+"% - 4px);right:auto'><b>"+esc(a.r.client)+"</b><div>"+esc(a.r.trottinette)+"</div><div class='muted'>"+hm(a.s)+" · "+(a.e-a.s)+" min"+(col.tech?"":" · "+esc(a.r.technicien||""))+(abs?" · pas en magasin":"")+"</div></div>"});
+      main+="<div class='pcard tc"+couleurTech(techs,a.r.technicien)+(a.ovl?" ovl":"")+(abs?" abs":"")+(PSEL===a.r.id?" psel":"")+"' data-id='"+a.r.id+"' data-pl='1' style='top:"+top+"px;height:"+ht+"px;left:calc("+l+"% + 2px);width:calc("+w+"% - 4px);right:auto'><b>"+esc(a.r.client)+"</b><div>"+esc(a.r.trottinette)+"</div><div class='muted'>"+hm(a.s)+" · "+(a.e-a.s)+" min"+(col.tech?"":" · "+esc(a.r.technicien||""))+(abs?" · pas en magasin":"")+"</div></div>"});
     main+="</div></div>";
   });
   main+="</div></div>";
