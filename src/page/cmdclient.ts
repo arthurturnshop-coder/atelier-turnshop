@@ -26,15 +26,17 @@ function vCmdCli(){
     else h+="<div class='cx2'><input id='cmn-pn' placeholder='Prénom'><input id='cmn-nm' placeholder='Nom'><input id='cmn-tel' placeholder='Téléphone'><input id='cmn-em' placeholder='E-mail'></div>"}
   h+="</div><div class='cxs'>"+creSecH(2,"Produits")+prodBox("cmc")
     +"<div class='cxrow' style='margin-top:8px'><input id='cmc-hl' placeholder='Produit hors catalogue : libellé' value='"+esc(C.hl)+"'><input id='cmc-hq' class='cxqi' value='"+esc(C.hq)+"' inputmode='numeric' style='max-width:60px'><input id='cmc-hp' placeholder='Prix €' value='"+esc(C.hp)+"' inputmode='decimal' style='max-width:90px'><button class='sec' data-act='cmcHors'>Ajouter</button></div>";
-  C.lns.forEach(function(l,i){h+=caLn({name:esc(l.libelle),q:caQ("cmcQ",i,"<b>"+l.quantite+"</b>"),tot:eur(l.quantite*pxCents(l.prix)),
-    sub:"<input class='cxpu' id='cmc-p"+i+"' inputmode='decimal' value='"+esc(l.prix)+"' title='Prix à l unité : modifiable'> € / unité"+(l.barcode?" · EAN "+esc(l.barcode):(l.sku?" · sku "+esc(l.sku):""))+(l.stock==null?"":" · Stock : "+l.stock),
-    extra:"<div style='display:flex;justify-content:space-between;align-items:center;margin-top:4px'><span class='cxseg cmcseg' style='margin:0'><button type='button' class='"+(l.cmd?"on cmcrouge":"")+"' data-act='cmcSt' data-i='"+i+"' data-v='1'>À commander</button><button type='button' class='"+(l.cmd?"":"on")+"' data-act='cmcSt' data-i='"+i+"' data-v='0'>Remis maintenant</button></span><button class='link rouge' data-act='cmcDel' data-i='"+i+"'>Retirer</button></div>"})});
-  if(C.lns.length)h+="<div class='muted' style='margin-top:8px'>« Remis maintenant » : l'article est en stock, le client repart avec. Il est noté comme retiré.</div>";
+
+  if(false)h+="<div class='muted' style='margin-top:8px'>« Remis maintenant » : l'article est en stock, le client repart avec. Il est noté comme retiré.</div>";
   h+="</div><div class='cxs'>"+creSecH(3,"Suivi","facultatif")
     +"<label class='cxck'><input type='checkbox' id='cmc-sms'"+(C.sms?" checked":"")+"> Prévenir le client par SMS à l'arrivée</label> <label class='cxck'><input type='checkbox' id='cmc-autre'"+(C.autre?" checked":"")+"> Livrer dans l'autre magasin</label>"
     +"<textarea id='cmc-note' rows='2' placeholder='Note (ex : couleur, taille, délai annoncé au client)' style='margin-top:8px'>"+esc(C.note)+"</textarea></div></div>";
+  var L="";
+  C.lns.forEach(function(l,i){L+=caLn({name:esc(l.libelle),q:caQ("cmcQ",i,"<b>"+l.quantite+"</b>"),tot:eur(l.quantite*pxCents(l.prix)),
+    sub:"<input class='cxpu' id='cmc-p"+i+"' inputmode='decimal' value='"+esc(l.prix)+"' title='Prix à l unité : modifiable'> € / unité"+(l.barcode?" · EAN "+esc(l.barcode):(l.sku?" · sku "+esc(l.sku):""))+(l.stock==null?"":" · Stock : "+l.stock),
+    extra:"<div style='display:flex;justify-content:space-between;align-items:center;margin-top:4px'><span class='cxseg cmcseg' style='margin:0'><button type='button' class='"+(l.cmd?"on cmcrouge":"")+"' data-act='cmcSt' data-i='"+i+"' data-v='1'>À commander</button><button type='button' class='"+(l.cmd?"":"on")+"' data-act='cmcSt' data-i='"+i+"' data-v='0'>Remis maintenant</button></span><button class='link rouge' data-act='cmcDel' data-i='"+i+"'>Retirer</button></div>"})});
   var apay=C.pay==="tout"?T.all:(C.pay==="acompte"?Math.min(T.all,pxCents(C.ac)):0);
-  h+="<div class='cxside'><div class='cxs'><div class='cxrh'>Paiement</div>"
+  h+="<div class='cxside'><div class='cxs'><div class='cxrh'>Commande</div>"+(L||"<div class='muted' style='margin-bottom:6px'>Aucun produit : cherche-en un à gauche.</div>")
     +"<div class='cxln'><span>À commander ("+T.nc+")</span><b>"+eur(T.cmd)+"</b></div><div class='cxln'><span>Remis maintenant ("+T.nr+")</span><b>"+eur(T.rem)+"</b></div>"
     +"<div class='cxtot'><span>Total</span><b>"+eur(T.all)+"</b></div>"
     +"<div class='cxrh' style='font-size:12px'>Le client paie</div><div class='cxseg'>"+[["tout","Tout"],["acompte","Un acompte"],["liv","À la livraison"]].map(function(x){return"<button type='button' class='"+(C.pay===x[0]?"on":"")+"' data-act='cmcPay' data-v='"+x[0]+"'>"+x[1]+"</button>"}).join("")+"</div>"

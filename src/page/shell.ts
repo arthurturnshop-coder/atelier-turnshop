@@ -641,6 +641,17 @@ body:has(.cx) .cxck input{width:auto;margin:0}
 .cxl2 .cxlt input.cxdn{width:100%!important;min-width:0}
 .cxl2 .cxsub .link,.cxl2 .cxsub button.link{font-size:11.5px!important;min-height:0!important;padding:0!important;font-weight:600;width:auto}
 .cxl2 .cxsub input.cxpu{width:64px!important}
+
+.acc .cR{background:#fff!important;border:1px solid #e6e6e1!important;border-radius:14px!important;padding:16px!important}
+.acc .tk{background:none!important;border:0!important;padding:0!important;border-radius:0!important}
+.acc .tkh{margin-bottom:8px}.acc .tkh b{font-size:14px}
+.acc .cR .paytiles{margin-top:10px}
+
+.cxac .seg,.acc .paytiles{display:inline-flex!important;background:#ebebe7;border-radius:9px;padding:2px;gap:2px;margin:6px 0;grid-template-columns:none}
+.cxac .seg button,.acc button.pt,.acc button.pt.ptv{min-height:28px!important;border:0!important;border-radius:7px!important;background:none!important;color:#555!important;font-size:12px;font-weight:600;padding:2px 14px!important;flex:none!important;flex-direction:row!important;box-shadow:none}
+.cxac .seg button.on{background:#fff!important;color:#111!important;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.acc button.pt span{display:none}.acc button.pt b{font-size:12px!important;font-weight:600}
+.acc button.pt:hover{background:#fff!important;color:#111!important}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
