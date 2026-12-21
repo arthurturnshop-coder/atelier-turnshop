@@ -4,6 +4,10 @@ function dvNum(id){return"DV-"+("0000"+id).slice(-4)}
 function dvVide(){return{id:0,clientId:0,nom:"",telephone:"",email:"",trottinette:"",objet:"",reparationId:null,lignes:[{libelle:"",quantite:1,prixCents:0}]}}
 function dvUnit(x){var t=String(x.rem||"").trim().replace(",","."),b=x.prixCents||0;if(!t)return b;if(x.remT==="pct"||/%$/.test(t))return Math.max(0,Math.round(b*(1-Math.min(100,parseFloat(t)||0)/100)));return Math.max(0,b-Math.round((parseFloat(t)||0)*100))}
 function dvTotal(l){return l.reduce(function(t,x){return t+(x.quantite||1)*dvUnit(x)},0)}
+function dvTelF(t){var x=String(t||"").replace(/[^0-9+]/g,"");if(/^0[0-9]{9}$/.test(x))return x.replace(/(..)(?=.)/g,"$1 ");return t||""}
+function dvNomF(n){return String(n||"").trim().replace(/(^|[\\s-])([a-zà-ÿ])/g,function(m,a,b){return a+b.toUpperCase()})}
+function dvCliRow(nom,tel,mail){var n=dvNomF(nom)||"Sans nom",ini=n.split(/\\s+/).map(function(w){return w.charAt(0)}).join("").slice(0,2).toUpperCase();
+  return"<span class='dvav'>"+esc(ini)+"</span><span class='dvci'><b>"+esc(n)+"</b><span>"+[tel?"📞 "+esc(dvTelF(tel)):"",mail?"✉ "+esc(mail):""].filter(Boolean).join("<i>·</i>")+"</span></span>"}
 function vDevis(){
   if(DV.ed){vDevisEd();return}
   if(DV.list===null){app.innerHTML=subHtml()+"<div class='card'>Chargement…</div>";api("/devis-simples").then(function(d){DV.list=d.devis;render()}).catch(function(e){DV.list=[];DV.msg=e.message;render()});return}
@@ -36,9 +40,9 @@ function vDevisEd(){
   // Client + trottinette + objet
   h+="<div class='cxs'><div class='cxh' style='justify-content:space-between'><b>Client</b><div class='cxseg' style='margin:0'>"+[["ex","Client existant"],["nv","Nouveau"],["sn","Sans nom"]].map(function(x){return"<button type='button' class='"+(cm===x[0]?"on":"")+"' data-act='dvCm' data-v='"+x[0]+"'>"+x[1]+"</button>"}).join("")+"</div></div>";
   if(cm==="ex"){
-    if(d.clientId)h+="<div class='cxcli'><div><b>"+esc(d.nom)+"</b><div class='muted'>"+esc(d.telephone||"")+" "+esc(d.email||"")+"</div></div><button class='link' data-act='dvCm' data-v='ex' data-reset='1'>Changer de client</button></div>";
+    if(d.clientId)h+="<div class='dvcc on'>"+dvCliRow(d.nom,d.telephone,d.email)+"<button class='link' data-act='dvCm' data-v='ex' data-reset='1'>Changer</button></div>";
     else{h+="<div class='cxrow'><input id='dq' placeholder='Retrouver un client : nom, téléphone ou e-mail'><button class='sec' data-act='dvChercher'>Chercher</button></div>";
-      if(DV.res)h+=DV.res.length?DV.res.map(function(c,i){return"<button class='sec hrow' data-act='dvChoisir' data-i='"+i+"'><b>"+esc(c.name)+"</b> <span class='muted'>"+esc((c.phone||c.telephone||""))+" "+esc(c.email||"")+"</span></button>"}).join(""):"<div class='muted' style='margin-top:8px'>Aucun client trouvé : crée-le avec « Nouveau ».</div>"}}
+      if(DV.res)h+=DV.res.length?"<div class='dvcl'>"+DV.res.map(function(c,i){return"<button type='button' class='dvcc' data-act='dvChoisir' data-i='"+i+"'>"+dvCliRow(c.name,c.phone||c.telephone,c.email)+"<span class='dvcgo'>Choisir ›</span></button>"}).join("")+"</div>":"<div class='muted' style='margin-top:8px'>Aucun client trouvé : crée-le avec « Nouveau ».</div>"}}
   if(cm==="nv")h+="<div class='cx3'><input id='dn' placeholder='Nom du client' value='"+esc(d.nom)+"'><input id='dt' placeholder='Téléphone' value='"+esc(d.telephone)+"'><input id='de' placeholder='E-mail' value='"+esc(d.email)+"'></div><div class='muted' style='margin-top:6px;font-size:12px'>Nom + téléphone ou e-mail : sa fiche client sera créée ou retrouvée.</div>";
   else h+="<input type='hidden' id='dn' value='"+esc(d.nom)+"'><input type='hidden' id='dt' value='"+esc(d.telephone)+"'><input type='hidden' id='de' value='"+esc(d.email)+"'>";
   h+="<div class='cx2' style='margin-top:12px'><div><div class='muted cxl'>Trottinette</div><input id='dtr' placeholder='Ex : Xiaomi M365' value='"+esc(d.trottinette)+"'></div><div><div class='muted cxl'>Objet du devis</div><input id='dob' placeholder='Ex : changement pneu arrière' value='"+esc(d.objet)+"'></div></div></div>";

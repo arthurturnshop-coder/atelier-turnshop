@@ -758,6 +758,19 @@ details.fxmsg>summary{cursor:pointer;font-weight:600;font-size:14px;color:#55554
 .dvmag button{width:auto;margin:0;min-height:34px;padding:0 14px;border:0!important;background:transparent!important;color:#55554f!important;font-size:13px;font-weight:600;letter-spacing:0;border-radius:8px}
 .dvmag button.on{background:#fff!important;color:#1c1c1a!important;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .dvmt{font-size:11px;font-weight:600;color:#55554f;background:#ededE9;border-radius:99px;padding:1px 8px;margin-left:6px}
+
+.dvcl{margin-top:10px;border:1px solid #e4e4df;border-radius:12px;overflow:hidden;background:#fff}
+.dvcc{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:12px 14px;min-height:0;background:#fff!important;border:0!important;border-bottom:1px solid #efefeb!important;border-radius:0;text-align:left;color:#1c1c1a!important;font-weight:400;letter-spacing:0;box-shadow:none}
+.dvcl .dvcc:last-child{border-bottom:0!important}
+.dvcl .dvcc:hover{background:#f6f8f5!important}
+.dvcc.on{margin-top:4px;border:1px solid #cfe0d2!important;background:#f3f8f3!important;border-radius:12px}
+.dvav{flex:0 0 38px;width:38px;height:38px;border-radius:50%!important;padding:0!important;background:#e3eee5;color:#1f5f33;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.dvci{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dvci b{font-size:15px;font-weight:600;color:#1c1c1a}
+.dvci span{font-size:13px;color:#6b6b65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dvci i{font-style:normal;margin:0 8px;color:#bbb}
+.dvcgo{font-size:13px;font-weight:600;color:#1f5f33;white-space:nowrap}
+.dvcc.on .link{width:auto;margin:0;font-size:13px}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
