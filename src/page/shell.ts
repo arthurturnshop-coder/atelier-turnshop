@@ -902,6 +902,54 @@ details.fxmsg>summary{cursor:pointer;font-weight:600;font-size:14px;color:#55554
 .prtabs button{padding:0 14px!important}
 @media (max-width:900px){.prgrid,.prgride{grid-template-columns:1fr}.prside,.prprev{position:static}.prkinds{grid-template-columns:repeat(2,minmax(0,1fr))}.prmf{grid-template-columns:1fr}.prmf .pr2{grid-column:auto}}
 @media print{.prside,.prtop,.practs,.prprog .link,.prback{display:none!important}.prgrid{display:block}}
+
+/* ----- Marketing (refonte) ----- */
+.mkv{max-width:1280px;margin:0 auto;padding:4px 0 40px;display:flex;flex-direction:column;gap:14px}
+.mkv .card{margin:0;border:0!important;border-left:0!important;border-radius:12px;box-shadow:0 1px 2px rgba(20,20,18,.06),0 0 0 1px rgba(20,20,18,.05)!important;padding:16px}
+.mktop{display:flex;align-items:center;gap:12px}.mktop h2{margin:0;font-size:24px;font-weight:700}.mknew{width:auto;margin:0 0 0 auto}
+.mksh{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.mksh b{font-size:15px}
+.mkoffs{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+.mkv .mkoff{display:flex;gap:14px;align-items:center;border-left:4px solid #c2410c!important;padding:14px 16px}
+.mkoff>div{flex:1;min-width:0}.mkoh{display:flex;align-items:center;gap:8px}.mkoh b{font-size:15px}
+.mkav{flex:none;font-size:20px;font-weight:800;color:#c2410c;background:#fff1e8;border-radius:10px;padding:8px 12px}
+.mkfin{margin-left:auto;font-size:11px;font-weight:600;border-radius:99px;padding:2px 8px;white-space:nowrap}.mkfin.ok{background:#e3f0e7;color:#1f4d31}.mkfin.mid{background:#fff1db;color:#8a5a00}
+.mkfil{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mkchip{display:inline-flex!important;align-items:center;gap:6px;width:auto;margin:0;min-height:34px!important;padding:0 12px!important;border-radius:99px;font-size:13px;font-weight:600;letter-spacing:0;background:#fff!important;color:#1c1c1a!important;border:1px solid #dadad5!important}
+.mkchip.on{color:#fff!important;background:#1c1c1a!important;border-color:#1c1c1a!important}
+.mkchip i{width:10px;height:10px;border-radius:3px}.mkchip.sm{min-height:28px!important;font-size:12px;padding:0 10px!important}
+.mkv button:hover{outline:0}
+.mkgrid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+.mkch{display:flex;align-items:center;gap:10px;margin-bottom:12px}.mkch b{font-size:15px;margin-right:6px}.mkch span{font-weight:700}
+.mkch button{width:auto;margin:0;min-height:32px!important;padding:0 10px!important}
+.mkcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:#e6e6e1;border:1px solid #e6e6e1;border-radius:10px;overflow:hidden}
+.mkdw{background:#f7f7f5;font-size:11px;font-weight:700;color:#8a8a84;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px}
+.mkc{background:#fff;min-height:88px;padding:5px;display:flex;flex-direction:column;gap:3px;min-width:0}.mkc[data-act]{cursor:pointer}.mkc[data-act]:hover{background:#fafaf8}
+.mkc.out{background:#fafaf8}
+.mkn{font-size:12px;font-weight:500;align-self:flex-start;border-radius:99px;padding:1px 6px}.mkn.auj{background:#2e6b45;color:#fff;font-weight:700}
+.mkev{display:block!important;width:100%;margin:0;min-height:0!important;padding:2px 6px!important;border:0!important;border-radius:5px;color:#fff!important;font-size:11px;font-weight:600;letter-spacing:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mkid{display:flex;flex-direction:column;gap:12px}.mkid>div>b{font-size:15px}
+.mkin{display:flex;flex-direction:column;gap:8px;background:#f7f7f5;border-radius:10px;padding:10px}.mkin textarea{margin:0;font-family:inherit}
+.mkinb{display:flex;gap:8px;align-items:center}.mkfmts{display:flex;flex-wrap:wrap;gap:5px;flex:1}.mkinb>button{width:auto;margin:0;min-height:34px!important;padding:0 14px!important}
+.mkst{display:flex;background:#eaeae6;border-radius:8px;padding:3px}
+.mkst button{flex:1;width:auto;margin:0;min-height:30px!important;padding:0 6px!important;border:0!important;background:transparent!important;color:#55554f!important;font-size:12px;font-weight:600;letter-spacing:0;border-radius:6px}
+.mkst button.on{background:#fff!important;color:#1c1c1a!important;box-shadow:0 1px 2px rgba(0,0,0,.08)}.mkst i{font-style:normal;opacity:.6}
+.mkidc{border:1px solid #e6e6e1;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.mkidh{display:flex;align-items:center;gap:6px}.mkidh .muted{margin-left:auto;font-size:12px}
+.mktag{font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px}
+.mkidt{font-size:14px;line-height:1.45;white-space:pre-wrap}
+.mkida{display:flex;gap:6px;flex-wrap:wrap}.mkida button{width:auto;margin:0;min-height:30px!important;padding:0 10px!important;font-size:12px}
+.mkko{color:#b42318!important;border-color:#f1c2bc!important}
+.mkvide{color:#6b6b66}
+.mkpo{position:fixed;inset:0;background:rgba(20,20,18,.35);z-index:60}
+.mkpan{position:fixed;top:0;right:0;bottom:0;width:480px;max-width:100%;background:#fff;box-shadow:-8px 0 30px rgba(0,0,0,.15);padding:22px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:61}
+.mkph{display:flex;align-items:center}.mkph h3{margin:0;font-size:20px}.mkph .link{margin-left:auto;font-size:18px;text-decoration:none}
+.mkkinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mkkind{display:flex!important;flex-direction:column;align-items:flex-start;gap:3px;width:100%;margin:0;min-height:0!important;padding:10px!important;text-align:left;border:2px solid #e6e6e1!important;background:#fff!important;color:#1c1c1a!important;border-radius:10px;font-weight:400;letter-spacing:0}
+.mkkind.on{border-color:#2e6b45!important;background:#f3f8f3!important}.mkkind i{width:12px;height:12px;border-radius:3px}.mkkind b{font-size:14px}.mkkind span{font-size:11px;color:#6b6b66}
+.mkpan .prlab{margin-top:0}.mkpan textarea{margin:0;font-family:inherit;font-weight:400;color:#1c1c1a;font-size:15px}
+.mk2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mkpf{display:flex;gap:8px;margin-top:auto;padding-top:8px}.mkpf button{width:auto;margin:0}.mkpf button:last-child{margin-left:auto}
+@media (max-width:900px){.mkgrid{grid-template-columns:1fr}}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
