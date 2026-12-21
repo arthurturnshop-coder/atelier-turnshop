@@ -11,29 +11,65 @@ function vDevis(){
   DV.list.forEach(function(d,i){h+="<button class='sec hrow' data-act='dvOuvre' data-i='"+i+"'><b>"+dvNum(d.id)+"</b> · "+esc(d.nom||"Sans nom")+" · "+esc(d.trottinette||"")+" · <b>"+eur(d.totalCents)+"</b> · "+esc(day(d.date))+(d.commandeClient?" · <span class='tag ok'>Commande client</span>":d.reparationId?" · <span class='tag ok'>Rattaché à "+pcn(d.reparationId)+"</span>":"")+"</button>"});
   app.innerHTML=h+"</div>"}
 function vDevisEd(){
-  dvLire();
+  if(DV.nolire)DV.nolire=false;else dvLire();
   var d=DV.ed,rat=!!d.reparationId;
-  var sc0=document.getElementById('dvpopbox'),sct=sc0?sc0.scrollTop:0;
-  var h=subHtml()+"<div class='cpop' style='z-index:700'><div class='cpbox' id='dvpopbox'><button class='cpx' data-act='dvRetour' title='Fermer'>✕</button>"+(DV.msg?"<div class='pmsg'"+(DV.fin?" style='background:#e1f3e8;border-left:5px solid #1e8449;font-weight:700'":"")+">"+(DV.fin?"✅ Devis fait. ":"")+esc(DV.msg)+"</div>":"")+"<div class='card'><div class='step'>"+(d.id?"Devis "+dvNum(d.id):"Nouveau devis")+(d.commandeClient?" · commande client":rat?" · rattaché à "+pcn(d.reparationId):"")+"</div>";
-  h+="<div class='dl'><input id='dq' class='lb' placeholder='Retrouver un client existant (nom, téléphone, email)'><button class='sec' data-act='dvChercher'>Chercher</button></div>";
-  if(DV.res)h+=DV.res.length?DV.res.map(function(c,i){return"<button class='sec hrow' data-act='dvChoisir' data-i='"+i+"'><b>"+esc(c.name)+"</b> <span class='muted'>"+esc((c.phone||c.telephone||""))+" "+esc(c.email||"")+"</span></button>"}).join(""):"<div class='muted'>Aucun client trouvé.</div>";
-  h+="<div class='muted'>Client : choisis un client existant ci-dessus, ou laisse vide (devis sans nom), ou renseigne nom + téléphone ou email (sa fiche client sera créée ou retrouvée).</div><div class='dl'><input id='dn' placeholder='Nom du client' value='"+esc(d.nom)+"'><input id='dt' placeholder='Téléphone' value='"+esc(d.telephone)+"'><input id='de' placeholder='Email' value='"+esc(d.email)+"'></div>"
-    +"<div class='dl'><input id='dtr' placeholder='Trottinette (ex : Xiaomi M365)' value='"+esc(d.trottinette)+"'><input id='dob' placeholder='Objet du devis' value='"+esc(d.objet)+"'></div>"
-    +""+dvPrestaBox()+"<div class='step' style='margin-top:10px'>Lignes (prix TTC)</div><div class='muted'>Une pièce du catalogue turnshop.fr ? Cherche-la ou scanne-la ici :</div>"+prodBox("dvs")+(DV.hint?"<div class='pmsg'>"+esc(DV.hint)+"</div>":"");
-  d.lignes.forEach(function(l,i){h+="<div class='dl'><input id='dl"+i+"' class='lb' placeholder='Pièce ou main d oeuvre' value='"+esc(l.libelle)+"'><input id='dq"+i+"' class='q' type='number' min='1' value='"+(l.quantite||1)+"'><input id='dp"+i+"' class='p' placeholder='Prix €' value='"+(l.prixCents?(l.prixCents/100).toFixed(2).replace(".",","):"")+"'><label style='white-space:nowrap'><input type='checkbox' id='dc"+i+"'"+(l.cmd?" checked":"")+"> 🛒 À commander</label><button class='link' data-act='dvDelL' data-i='"+i+"'>Suppr.</button></div>"+((l.barcode||l.sku)?"<div class='muted' style='font-size:12px;margin:-4px 0 4px'>"+(l.barcode?"EAN "+esc(l.barcode):"")+(l.barcode&&l.sku?" · ":"")+(l.sku?"sku "+esc(l.sku):"")+"</div>":"")+"<div class='dl' style='margin:-4px 0 6px'><input id='ds"+i+"' class='lb' placeholder='🛴 N° de série (si trottinette ; plusieurs : sépare par une virgule)' value='"+esc(l.series||"")+"'></div>"});
-  h+="<div class='actions'><button class='sec' data-act='dvAddL'>+ Ligne</button></div><div style='font-size:20px;margin:8px 0'><b>Total TTC : "+eur(dvTotal(d.lignes))+"</b></div>"
-    +"<div class='actions'>"+((d.commandeClient||rat||DV.fin)&&d.id?"<button data-act='dvTermine' style='background:#1e8449;color:#fff;font-weight:800;font-size:18px'>✅ Terminer : fermer le devis</button>":"")+(rat?"":"<button data-act='dvSave'>Enregistrer</button>")+(d.id?"<button class='sec' data-act='dvPrint'>Imprimer</button><button class='sec' data-act='dvMail'>✉ Envoyer par e-mail</button>":"")
-    +(d.id&&!rat?"<button data-act='dvFact'>Facturer (passer en caisse)</button><button class='sec' data-act='dvRatt'>Créer une prise en charge</button>":"")+(rat?"<button data-act='dvSerieSave'>Enregistrer les n° de série</button>":"")+(d.commandeClient?"<button data-act='dvFactCC'>💶 Facturer (encaisser le solde)</button>":"")+(d.commandeClient?"<button class='sec' data-act='dvConvPC'>Créer une prise en charge</button>":rat?"<button class='sec' data-act='dvVoirPC'>Ouvrir "+pcn(d.reparationId)+"</button>":"")
-    +(d.id&&!rat?"<button class='danger' data-act='dvSuppr'>Supprimer</button>":"")+"<button class='sec' data-act='dvRetour'>Retour à la liste</button></div></div></div></div>";
-  app.innerHTML=h;var sc1=document.getElementById('dvpopbox');if(sc1&&sct)sc1.scrollTop=sct}
+  var cm=DV.cm||(d.clientId?"ex":(d.nom||d.telephone||d.email?"nv":"ex"));
+  var h="<div class='cx'><div class='cxt'><button class='link cxback' data-act='dvRetour'>‹ Devis</button><h2>"+(d.id?"Devis "+dvNum(d.id):"Nouveau devis")+(d.commandeClient?" · commande client":rat?" · rattaché à "+pcn(d.reparationId):"")+"</h2><span class='muted cxnote'>Rien n'est obligatoire : un devis peut être sans nom</span></div>";
+  if(DV.msg)h+="<div class='pmsg'"+(DV.fin?" style='background:#e1f3e8;border-left:5px solid #1e8449;font-weight:700'":"")+">"+(DV.fin?"✅ Devis fait. ":"")+esc(DV.msg)+"</div>";
+  h+="<div class='cxg'><div class='cxm'>";
+  // Client + trottinette + objet
+  h+="<div class='cxs'><div class='cxh' style='justify-content:space-between'><b>Client</b><div class='cxseg' style='margin:0'>"+[["ex","Client existant"],["nv","Nouveau"],["sn","Sans nom"]].map(function(x){return"<button type='button' class='"+(cm===x[0]?"on":"")+"' data-act='dvCm' data-v='"+x[0]+"'>"+x[1]+"</button>"}).join("")+"</div></div>";
+  if(cm==="ex"){
+    if(d.clientId)h+="<div class='cxcli'><div><b>"+esc(d.nom)+"</b><div class='muted'>"+esc(d.telephone||"")+" "+esc(d.email||"")+"</div></div><button class='link' data-act='dvCm' data-v='ex' data-reset='1'>Changer de client</button></div>";
+    else{h+="<div class='cxrow'><input id='dq' placeholder='Retrouver un client : nom, téléphone ou e-mail'><button class='sec' data-act='dvChercher'>Chercher</button></div>";
+      if(DV.res)h+=DV.res.length?DV.res.map(function(c,i){return"<button class='sec hrow' data-act='dvChoisir' data-i='"+i+"'><b>"+esc(c.name)+"</b> <span class='muted'>"+esc((c.phone||c.telephone||""))+" "+esc(c.email||"")+"</span></button>"}).join(""):"<div class='muted' style='margin-top:8px'>Aucun client trouvé : crée-le avec « Nouveau ».</div>"}}
+  if(cm==="nv")h+="<div class='cx3'><input id='dn' placeholder='Nom du client' value='"+esc(d.nom)+"'><input id='dt' placeholder='Téléphone' value='"+esc(d.telephone)+"'><input id='de' placeholder='E-mail' value='"+esc(d.email)+"'></div><div class='muted' style='margin-top:6px;font-size:12px'>Nom + téléphone ou e-mail : sa fiche client sera créée ou retrouvée.</div>";
+  else h+="<input type='hidden' id='dn' value='"+esc(d.nom)+"'><input type='hidden' id='dt' value='"+esc(d.telephone)+"'><input type='hidden' id='de' value='"+esc(d.email)+"'>";
+  h+="<div class='cx2' style='margin-top:12px'><div><div class='muted cxl'>Trottinette</div><input id='dtr' placeholder='Ex : Xiaomi M365' value='"+esc(d.trottinette)+"'></div><div><div class='muted cxl'>Objet du devis</div><input id='dob' placeholder='Ex : changement pneu arrière' value='"+esc(d.objet)+"'></div></div></div>";
+  // Prestations et pièces
+  prestaLoad();
+  var P=(PRESTA?PRESTA.prestations:[]).filter(function(x){return x.actif}).sort(function(a,b){return(b.usage||0)-(a.usage||0)});
+  var fam=DV.fam==null?"freq":DV.fam;
+  h+="<div class='cxs'><div class='cxh' style='justify-content:space-between'><b>Prestations et pièces</b><span class='muted' style='font-size:12px'>Touche une tuile pour l'ajouter</span></div>"+prodBox("dvs")+(DV.hint?"<div class='pmsg'>"+esc(DV.hint)+"</div>":"");
+  if(P.length){
+    h+="<div class='cxch' style='margin-top:10px'>"+creChip("dvFam","freq","Fréquentes "+Math.min(8,P.length),fam==="freq")+PRFAM.map(function(F,i){var n=P.filter(function(x){return prFam(x.nom)===i}).length;return n?creChip("dvFam",String(i),F[0]+" "+n,fam===String(i)):""}).join("")+"</div>";
+    var L=fam==="freq"?P.slice(0,8):P.filter(function(x){return String(prFam(x.nom))===fam});
+    h+="<div class='cxtiles'>"+L.map(function(x){var n=0;d.lignes.forEach(function(l){if(l.libelle===x.nom)n+=l.quantite||1});return"<button type='button' class='cxtile"+(n?" on":"")+"' data-act='dvAddPresta' data-id='"+x.id+"'><span>"+esc(x.nom)+"</span><b>"+eur(x.prixCents)+"</b>"+(n?"<i>"+n+"</i>":"")+"</button>"}).join("")+"</div>"}
+  else h+="<div class='muted' style='margin-top:8px'>Aucune prestation. Un admin peut en créer dans ⚙ Paramètres.</div>";
+  h+="<details class='cxd'><summary>Ajouter une ligne libre (pièce ou main-d'œuvre)</summary><div class='actions' style='margin-top:8px'><button class='sec' data-act='dvAddL'>+ Ligne vide</button></div></details></div>";
+  h+="</div>";
+  // Récapitulatif
+  h+="<div class='cxside'><div class='cxs'><div class='cxh' style='justify-content:space-between'><b>Devis</b><span class='muted' style='font-size:12px'>Prix TTC</span></div>";
+  d.lignes.forEach(function(l,i){h+="<div class='cxdl'><div class='cxdt'><input id='dl"+i+"' class='cxdn' placeholder='Pièce ou main-d œuvre' value='"+esc(l.libelle)+"'><b>"+eur((l.quantite||1)*(l.prixCents||0))+"</b><button class='link' data-act='dvDelL' data-i='"+i+"' title='Retirer la ligne'>✕</button></div>"
+    +"<div class='cxdq'><span class='cxq'><button type='button' data-act='dvQ' data-i='"+i+"' data-d='-1'>−</button><input id='dq"+i+"' class='cxqi' value='"+(l.quantite||1)+"' inputmode='numeric'><button type='button' data-act='dvQ' data-i='"+i+"' data-d='1'>+</button></span><input id='dp"+i+"' class='cxpi' placeholder='Prix €' value='"+(l.prixCents?(l.prixCents/100).toFixed(2).replace(".",","):"")+"'><label class='cxk' style='margin-left:auto'><input type='checkbox' id='dc"+i+"'"+(l.cmd?" checked":"")+"> À commander</label></div>"
+    +"<input id='ds"+i+"' class='cxsi' placeholder='N° de série (facultatif, séparés par une virgule)' value='"+esc(l.series||"")+"'>"
+    +((l.barcode||l.sku)?"<div class='muted' style='font-size:11px'>"+(l.barcode?"EAN "+esc(l.barcode):"")+(l.barcode&&l.sku?" · ":"")+(l.sku?"sku "+esc(l.sku):"")+"</div>":"")+"</div>"});
+  h+="<div class='cxtot'><span>Total TTC</span><b>"+eur(dvTotal(d.lignes))+"</b></div>";
+  if((d.commandeClient||rat||DV.fin)&&d.id)h+="<button class='cxgo' data-act='dvTermine'>✅ Terminer : fermer le devis</button>";
+  if(!rat)h+="<button class='"+((d.commandeClient||rat||DV.fin)&&d.id?"cxsec":"cxgo")+"' data-act='dvSave'>Enregistrer le devis</button><button class='cxsec' data-act='dvSaveMail'>Enregistrer et envoyer au client</button>";
+  if(rat)h+="<button class='cxsec' data-act='dvSerieSave'>Enregistrer les n° de série</button>";
+  var ex="";
+  if(d.id)ex+="<button class='sec' data-act='dvPrint'>Imprimer</button>";
+  if(d.id&&!rat)ex+="<button class='sec' data-act='dvFact'>Facturer (passer en caisse)</button><button class='sec' data-act='dvRatt'>Créer une prise en charge</button>";
+  if(d.commandeClient)ex+="<button class='sec' data-act='dvFactCC'>💶 Facturer (encaisser le solde)</button><button class='sec' data-act='dvConvPC'>Créer une prise en charge</button>";
+  else if(rat)ex+="<button class='sec' data-act='dvVoirPC'>Ouvrir "+pcn(d.reparationId)+"</button>";
+  if(d.id&&!rat)ex+="<button class='danger' data-act='dvSuppr'>Supprimer</button>";
+  if(ex)h+="<div class='cxch' style='margin-top:10px'>"+ex+"</div>";
+  h+="<div class='cxlinks'><button class='link' data-act='dvRetour'>Annuler</button></div></div></div></div></div>";
+  app.innerHTML=h}
+ACTS.dvCm=function(b){dvLire();var d=DV.ed,v0=b.dataset.v;if(b.dataset.reset||v0==="sn"){d.clientId=0;d.nom=v0==="sn"?"":d.nom;if(v0==="sn"){d.telephone="";d.email=""}if(b.dataset.reset){d.nom="";d.telephone="";d.email=""}}DV.cm=v0;DV.res=null;dvR()};
+ACTS.dvFam=function(b){dvLire();DV.fam=b.dataset.v;render()};
+ACTS.dvQ=function(b){dvLire();var l=DV.ed.lignes[+b.dataset.i];if(!l)return;l.quantite=Math.max(1,(l.quantite||1)+ +b.dataset.d);dvR()};
+ACTS.dvSaveMail=async function(b){await ACTS.dvSave(b);if(DV.ed&&DV.ed.id)ACTS.dvMail()};
+function dvR(){DV.nolire=true;render()}
 function dvLire(){
   var d=DV.ed;if(!d||!document.getElementById("dn"))return;
   d.nom=v("dn");d.telephone=v("dt");d.email=v("de");d.trottinette=v("dtr");d.objet=v("dob");
   d.lignes=d.lignes.map(function(l,i){var p=Number(String(v("dp"+i)).replace(",","."))||0;return{libelle:v("dl"+i),quantite:Math.max(1,Number(v("dq"+i))||1),prixCents:Math.round(p*100),series:v("ds"+i),cmd:document.getElementById("dc"+i)?document.getElementById("dc"+i).checked:!!l.cmd,variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||""}})}
 function dvPayload(){var d=DV.ed;return{id:d.id,clientId:d.clientId,nom:d.nom,telephone:d.telephone,email:d.email,trottinette:d.trottinette,objet:d.objet,lignes:d.lignes.map(function(l){return{libelle:l.libelle,quantite:l.quantite,prix:(l.prixCents/100).toFixed(2),series:l.series||"",variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||""}})}}
-ACTS.dvNouveau=function(){DV.hint="";DV.ed=dvVide();DV.res=null;DV.msg="";FICHE=null;TAB="enc";ATSUB="devis";render()};
-ACTS.dvOuvre=function(b){DV.hint="";var d=DV.list[+b.dataset.i];DV.ed=JSON.parse(JSON.stringify(d));if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes;DV.res=null;DV.msg="";render()};
-ACTS.dvRetour=function(){DV.ed=null;DV.list=null;DV.msg="";DV.fin=false;render()};
+ACTS.dvNouveau=function(){DV.cm=null;DV.fam=null;DV.hint="";DV.ed=dvVide();DV.res=null;DV.msg="";FICHE=null;TAB="enc";ATSUB="devis";render()};
+ACTS.dvOuvre=function(b){DV.cm=null;DV.fam=null;DV.hint="";var d=DV.list[+b.dataset.i];DV.ed=JSON.parse(JSON.stringify(d));if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes;DV.res=null;DV.msg="";render()};
+ACTS.dvRetour=function(){DV.cm=null;DV.ed=null;DV.list=null;DV.msg="";DV.fin=false;render()};
 ACTS.dvTermine=function(){var n=DV.ed&&DV.ed.id?dvNum(DV.ed.id):"";DV.ed=null;DV.list=null;DV.fin=false;DV.msg="✅ Devis "+n+" terminé et enregistré."+(DV.msg&&/Acompte|soldé/.test(DV.msg)?" "+DV.msg:"");render()};
 ACTS.cLivOn=async function(){if(livIdx()<0)PAN.push({libelle:"Livraison à domicile",quantite:1,prix:"4,95",type:"article",variantId:"",sku:""});
   if(CCLI&&!CLIV.adresse){try{var a=await api("/client-adresse?id="+CCLI.id);CLIV={adresse:a.adresse,cp:a.cp,ville:a.ville}}catch(e){}}render()};
@@ -47,8 +83,8 @@ function dvPrestaBox(){
   h+="<div class='presta'>"+l.slice().sort(function(a,b){return (b.usage||0)-(a.usage||0)}).slice(0,8).map(function(x){var F=PRFAM[prFam(x.nom)];return"<button class='sec' style='border-left:5px solid "+F[1]+";background:"+F[2]+"' data-act='dvAddPresta' data-id='"+x.id+"'><b>"+esc(x.nom)+"</b><br><span class='muted'>"+eur(x.prixCents)+"</span></button>"}).join("")+"</div>"+(l.length>8?"<button class='sec' data-act='prPop' style='margin:4px 0'>Voir toutes les prestations ("+l.length+")</button>":"");
   if(PRPOP)h+=prPopHtml(l);
   return h}
-function dvPrestaAdd(x){dvLire();var ls=DV.ed.lignes,vide=ls.length&&!ls[ls.length-1].libelle&&!ls[ls.length-1].prixCents;var nl={libelle:x.nom,quantite:1,prixCents:x.prixCents};if(vide)ls[ls.length-1]=nl;else ls.push(nl)}
-ACTS.dvAddPresta=function(b){var x=(PRESTA?PRESTA.prestations:[]).filter(function(p){return p.id===+b.dataset.id})[0];if(!x||!DV.ed)return;dvPrestaAdd(x);DV.hint=x.avecPiece?"Ajoute maintenant : "+(x.pieceAide||"la pièce")+" (cherche-la ci-dessous).":"";render()};
+function dvPrestaAdd(x){dvLire();var ls=DV.ed.lignes,ex0=ls.filter(function(l){return l.libelle===x.nom&&l.prixCents===x.prixCents})[0];if(ex0){ex0.quantite=(ex0.quantite||1)+1;return}var vide=ls.length&&!ls[ls.length-1].libelle&&!ls[ls.length-1].prixCents;var nl={libelle:x.nom,quantite:1,prixCents:x.prixCents};if(vide)ls[ls.length-1]=nl;else ls.push(nl)}
+ACTS.dvAddPresta=function(b){var x=(PRESTA?PRESTA.prestations:[]).filter(function(p){return p.id===+b.dataset.id})[0];if(!x||!DV.ed)return;dvPrestaAdd(x);DV.hint=x.avecPiece?"Ajoute maintenant : "+(x.pieceAide||"la pièce")+" (cherche-la ci-dessous).":"";dvR()};
 var _prAj=ACTS.prAjoute;
 ACTS.cdPresta=function(b){var x=(PRESTA?PRESTA.prestations:[]).filter(function(p){return p.id===+b.dataset.id})[0];if(!x)return;lirePay();PAN.push({libelle:x.nom,quantite:1,prix:String(x.prixCents/100).replace(".",","),type:"article",variantId:"",sku:""});render()};
 ACTS.prAjoute=function(b){
@@ -59,11 +95,11 @@ async function dvAjoutProduit(p){
   dvLire();var r=await api("/maitres/resoudre",{libelle:p.libelle,prix:String(p.prix).replace(".",","),variantId:p.variantId,sku:p.sku,barcode:p.barcode});
   var ls=DV.ed.lignes,vide=ls.length&&!ls[ls.length-1].libelle&&!ls[ls.length-1].prixCents;
   var nl={libelle:r.libelle,quantite:1,prixCents:r.prixCents,variantId:p.variantId||"",sku:p.sku||"",barcode:p.barcode||""};if(vide)ls[ls.length-1]=nl;else ls.push(nl);
-  DV.hint=r.maitre?"Produit maître mis sur le devis : "+r.maitre.nom+" (produit choisi : "+r.maitre.origine+")":"";render()}
-ACTS.dvAddL=function(){dvLire();DV.ed.lignes.push({libelle:"",quantite:1,prixCents:0});render()};
-ACTS.dvDelL=function(b){dvLire();DV.ed.lignes.splice(+b.dataset.i,1);if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes;render()};
+  DV.hint=r.maitre?"Produit maître mis sur le devis : "+r.maitre.nom+" (produit choisi : "+r.maitre.origine+")":"";dvR()}
+ACTS.dvAddL=function(){dvLire();DV.ed.lignes.push({libelle:"",quantite:1,prixCents:0});dvR()};
+ACTS.dvDelL=function(b){dvLire();DV.ed.lignes.splice(+b.dataset.i,1);if(!DV.ed.lignes.length)DV.ed.lignes=dvVide().lignes;dvR()};
 ACTS.dvChercher=function(){var q=v("dq");if(!q)return;dvLire();api("/search?q="+encodeURIComponent(q)).then(function(r){DV.res=r;render()}).catch(function(e){alert(e.message)})};
-ACTS.dvChoisir=function(b){var c=DV.res[+b.dataset.i];dvLire();DV.ed.clientId=c.id;DV.ed.nom=c.name;DV.ed.telephone=(c.phone||c.telephone||"");DV.ed.email=c.email||"";DV.res=null;render()};
+ACTS.dvChoisir=function(b){var c=DV.res[+b.dataset.i];dvLire();DV.ed.clientId=c.id;DV.ed.nom=c.name;DV.ed.telephone=(c.phone||c.telephone||"");DV.ed.email=c.email||"";DV.res=null;dvR()};
 ACTS.dvSave=async function(b){dvLire();if(b)btnFlash(b,"Enregistrement…");try{var r=await api("/devis-simples",dvPayload());DV.ed.id=r.id;DV.msg=r.message;DV.list=null;render();var nb=document.querySelector("[data-act=dvSave]");if(nb)btnFlash(nb,"✓ Devis enregistré")}catch(e){render();alert(e.message)}};
 ACTS.dvSuppr=async function(){if(!confirm("Supprimer ce devis ?"))return;try{await api("/devis-simples/supprimer",{id:DV.ed.id});DV.ed=null;DV.list=null;DV.msg="Devis supprimé.";render()}catch(e){alert(e.message)}};
 ACTS.dvRatt=async function(){

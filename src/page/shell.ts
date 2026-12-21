@@ -585,6 +585,17 @@ body:has(.cx){background:#f4f4f2}
 .cx .link{background:none;border:0;color:#2d5a3d;font-weight:600;cursor:pointer;min-height:0;padding:0;margin:0;text-decoration:none}
 .cx .pecnb{width:auto;min-height:30px}
 .pclos{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,#f1f1ee 0,#f1f1ee 6px,#f8f8f6 6px,#f8f8f6 12px);pointer-events:none;z-index:0}
+
+/* Devis : design maquette */
+.cxdl{background:#f4f4f2;border-radius:10px;padding:10px;margin-bottom:8px}
+.cxdt{display:flex;align-items:center;gap:8px}
+.cx .cxdn{flex:1;border:0!important;background:transparent!important;font-weight:700;min-height:28px;padding:0}
+.cxdq{display:flex;align-items:center;gap:8px;margin-top:6px}
+.cx .cxqi{width:38px;text-align:center;min-height:28px;padding:2px}
+.cx .cxpi{width:84px;min-height:28px;padding:2px 8px;text-align:right}
+.cx .cxsi{margin-top:6px;min-height:30px;font-size:12px}
+.cxdl .link{color:#999!important}
+.cxdq .cxk{white-space:nowrap;font-size:12px}.cxdq .cxq button{width:24px!important;height:24px!important;min-width:24px!important;flex:0 0 24px}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
