@@ -6,12 +6,13 @@ function depCharge(){api("/depots").then(function(d){DEP.list=d.depots;render()}
 function depFiltre(d){var f=DEP.f||"vente";if(f==="toutes")return true;if(f==="vente")return d.statut==="revision"||d.statut==="en_vente";if(f==="vendues")return d.statut==="vendu"||d.statut==="reverse";return d.statut==="retire"}
 function vDepot(){
   if(DEP.list===null){app.innerHTML=subHtml()+"<div class='card'>Chargement…</div>";depCharge();return}
-  var L=DEP.list,n={vente:0,vendues:0,retirees:0,toutes:L.length};
+  if(!DEP.mag)DEP.mag=(MAG==="Rouen"||MAG==="Amiens")?MAG:"tous";
+  var L=DEP.list.filter(function(d){return DEP.mag==="tous"||!d.magasin||d.magasin===DEP.mag}),n={vente:0,vendues:0,retirees:0,toutes:L.length};
   L.forEach(function(d){if(d.statut==="revision"||d.statut==="en_vente")n.vente++;else if(d.statut==="vendu"||d.statut==="reverse")n.vendues++;else if(d.statut==="retire")n.retirees++});
   var F=DEP.f||"vente";
   function pill(k,l){return"<button class='dpp"+(F===k?" on":"")+"' data-act='depFiltre' data-f='"+k+"'>"+l+" <span>"+n[k==="retirees"?"retirees":k]+"</span></button>"}
   var h=subHtml()+(DEP.msg?"<div class='pmsg'>"+esc(DEP.msg)+"</div>":"");
-  h+="<div class='dpv'><div class='dpbar'><div class='dppills'>"+pill("vente","En vente")+pill("vendues","Vendues")+pill("retirees","Retirées")+pill("toutes","Toutes")+"</div><button class='dpnew' data-act='depNouv'>+ Nouveau dépôt</button></div>"
+  h+="<div class='dpv'><div class='dpbar'><div class='dppills'>"+pill("vente","En vente")+pill("vendues","Vendues")+pill("retirees","Retirées")+pill("toutes","Toutes")+"<div class='dvmag'>"+[["Rouen","Rouen"],["Amiens","Amiens"],["tous","Les deux"]].map(function(m){return"<button class='"+(DEP.mag===m[0]?"on":"")+"' data-act='depMag' data-m='"+m[0]+"'>"+m[1]+"</button>"}).join("")+"</div></div><button class='dpnew' data-act='depNouv'>+ Nouveau dépôt</button></div>"
     +"<div class='dprules'><span class='dpi'>i</span><span><b>Règles :</b> commission boutique de 50 € + 10 % du prix de vente. Révision complète et pièces critiques obligatoires : une prise en charge est créée au dépôt, son coût est déduit du reversement.</span></div>";
   if(DEP.nouv)h+=depForm();
   var vis=L.filter(depFiltre);
@@ -72,6 +73,7 @@ ACTS.depCree=async function(){
     DEP.nouv=false;DEP.cli=null;DEP.res=null;DEP.msg=d.message;DEP.list=null;render()}catch(e){alert(e.message)}};
 ACTS.depOpen=function(b){var id=+b.dataset.id;DEP.open=DEP.open===id?0:id;render()};
 ACTS.depSave=async function(b){try{await api("/depots/maj",{id:+b.dataset.id,prix:v("dp-p"),fixe:v("dp-f"),pct:v("dp-c"),frais:v("dp-r"),emplacement:v("dp-e")});DEP.open=0;DEP.list=null;render()}catch(e){alert(e.message)}};
+ACTS.depMag=function(b){DEP.mag=b.dataset.m;render()};
 ACTS.depStatut=async function(b){try{await api("/depots/maj",{id:+b.dataset.id,statut:b.dataset.s});DEP.list=null;render()}catch(e){alert(e.message)}};
 ACTS.depPC=function(b){ouvrirFiche(+b.dataset.id)};
 ACTS.depShopify=async function(b){b.disabled=true;try{var d=await api("/depots/shopify",{id:+b.dataset.id});DEP.msg=d.message;DEP.list=null;render()}catch(e){b.disabled=false;alert(e.message)}};
