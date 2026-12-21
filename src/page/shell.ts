@@ -489,12 +489,12 @@ body:has(.acc){background:#f4f4f2}
 .clo1 .climsg.ok{background:#e1f1e5;color:#2e6b45;font-weight:700}.clo1 .climsg.ko{background:#fdecea;color:#b42318;font-weight:700}
 
 /* Atelier : design arrondi de la maquette */
-body:is(:has(#vues),:has(#pl)){background:#f4f4f2}
-body:is(:has(#vues),:has(#pl)) .sub{display:flex;align-items:center;gap:6px;margin:0 0 12px}
-body:is(:has(#vues),:has(#pl)) .sub button{flex:0 0 auto!important;min-height:34px;margin:0;border-radius:10px!important;border:1px solid #dcdcd6!important;background:#fff!important;color:#111!important;font-size:13px;font-weight:600;padding:4px 14px}
-body:is(:has(#vues),:has(#pl)) .sub button[data-act=subEnc]{border-color:transparent!important;background:none!important;color:#666!important}
-body:is(:has(#vues),:has(#pl)) .sub button[data-act=subEnc]:not(.sec){background:#fff!important;color:#111!important;border-color:#e2e2dc!important;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-body:is(:has(#vues),:has(#pl)) .sub button[data-act=creer]:not(.sec){background:#1d6b24!important;border-color:#1d6b24!important;color:#fff!important}
+body:is(:has(#vues),:has(#pl),:has(.atsub)){background:#f4f4f2}
+.sub.atsub{display:flex;align-items:center;gap:6px;margin:0 0 12px}
+.sub.atsub button{flex:0 0 auto!important;min-height:34px;margin:0;border-radius:10px!important;border:1px solid #dcdcd6!important;background:#fff!important;color:#111!important;font-size:13px;font-weight:600;padding:4px 14px}
+.sub.atsub button[data-act=subEnc]{border-color:transparent!important;background:none!important;color:#666!important}
+.sub.atsub button[data-act=subEnc]:not(.sec){background:#fff!important;color:#111!important;border-color:#e2e2dc!important;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.sub.atsub button[data-act=creer]:not(.sec){background:#1d6b24!important;border-color:#1d6b24!important;color:#fff!important}
 body:is(:has(#vues),:has(#pl)) .vues{gap:6px;margin:0 0 12px}
 body:is(:has(#vues),:has(#pl)) .vues button[class]{flex:0 0 auto;min-height:32px;margin:0;border-radius:999px!important;border:1px solid #dcdcd6!important;background:#fff!important;color:#333!important;font-size:13px;font-weight:600;padding:2px 12px}
 body:is(:has(#vues),:has(#pl)) .vues button.on[class]{background:#111!important;border-color:#111!important;color:#fff!important}
@@ -577,7 +577,7 @@ body:has(.cx){background:#f4f4f2}
 .cxb{background:#e3efe6;color:#1d4a2c;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:600}
 .cxln{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0}.cxlt{flex:1;min-width:0}.cxp{white-space:nowrap}
 .dpv{font-size:14px;color:#1b1f1c}.dpbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.dppills{display:flex;gap:8px;flex-wrap:wrap}
-.dpv .dpp{border-radius:999px!important;background:#fff!important;color:#1b1f1c!important;border:1px solid #d9dcd8!important;padding:6px 14px!important;min-height:0!important;font-size:13px!important;font-weight:600;margin:0}.dpv .dpp span{font-size:12px;opacity:.7;margin-left:4px}.dpv .dpp.on{background:#2e7d32!important;color:#fff!important;border-color:#2e7d32!important}
+.dpv .dpp{border-radius:999px!important;background:#fff!important;color:#1b1f1c!important;border:1px solid #d9dcd8!important;padding:6px 14px!important;min-height:0!important;font-size:13px!important;font-weight:600;margin:0}.dpv .dpp span{font-size:12px;opacity:.7;margin-left:4px}.dpv .dpp.on{background:#111!important;color:#fff!important;border-color:#111!important}
 .dpv .dpnew{border-radius:10px!important;background:#2e7d32!important;color:#fff!important;padding:8px 14px!important;min-height:0!important;font-size:13px!important;margin:0}
 .dprules{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #e3e6e2;border-radius:12px;padding:10px 14px;font-size:13px;color:#555;margin-bottom:14px}.dprules .dpi{flex:0 0 18px;height:18px;border:1px solid #888;border-radius:50%;font-size:11px;display:flex;align-items:center;justify-content:center;color:#666}
 .dpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,380px));gap:14px;align-items:start}.dpvide{padding:20px;color:#777}
