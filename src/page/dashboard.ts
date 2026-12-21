@@ -42,11 +42,9 @@ function blocTaches(){
   var h="<div class='card taches'><div class='ttabs'><button class='"+(pec||pri?"sec":"")+"' data-act='tTab' data-v='ponct'>To do Mag"+(nPon?" ("+nPon+")":"")+"</button><button class='"+(pri?"":"sec")+"' data-act='tTab' data-v='pri' title='Privé (visible que par toi)'>To do Perso"+(nPri?" ("+nPri+")":"")+"</button><button class='"+(pec?"":"sec")+"' data-act='tTab' data-v='pec'>Prises en charge"+(nPec?" ("+nPec+")":"")+"</button><span class='thint'>Les tâches cochées s'effacent à minuit</span></div>";
   if(pec)h+="<div class='muted' style='margin-top:8px'>Tout ce qui concerne l'atelier : rendez-vous à confirmer, relances de devis, garanties, pièces à rappeler.</div>";
   else if(pri){
-    h+="<div class='dl' style='margin-top:8px'><input id='tt-txt' class='lb' placeholder='Nouvelle tâche privée'><input id='tt-date' type='date' class='p'><button data-act='tAddP'>Ajouter</button></div>"
-      +"<div class='muted' style='display:flex;gap:16px'><label><input type='checkbox' id='tt-prio' style='width:auto;margin:0'> Urgent</label></div>"}
+    h+="<div class='dl' style='margin-top:8px'><input id='tt-txt' class='lb' placeholder='Nouvelle tâche privée'><input id='tt-date' type='date' class='p'><button data-act='tAddP'>Ajouter</button></div>"}
   else if(!rec){
-    h+="<div class='dl' style='margin-top:8px'><input id='tt-txt' class='lb' placeholder='Nouvelle tâche (ex : commander pneus Kukirin)'><input id='tt-date' type='date' class='p'><button data-act='tAdd'>Ajouter</button></div>"
-      +"<div class='muted' style='display:flex;gap:16px'><label><input type='checkbox' id='tt-prio' style='width:auto;margin:0'> Urgent</label></div>"}
+    h+="<div class='dl' style='margin-top:8px'><input id='tt-txt' class='lb' placeholder='Nouvelle tâche (ex : commander pneus Kukirin)'><input id='tt-date' type='date' class='p'><button data-act='tAdd'>Ajouter</button></div>"}
   if(!l.length)h+="<div class='muted' style='margin-top:8px'>"+(pri?"Rien de privé à faire.":pec?"Rien à traiter côté atelier.":"Rien à faire. Les papiers volants peuvent partir.")+"</div>";
   l.forEach(function(t){
     if(pec&&!t.fait){h+=pecRow(t);return}
