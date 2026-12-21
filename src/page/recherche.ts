@@ -66,8 +66,11 @@ function psHtml(ctx,d){
   var h=sl;
   ps.forEach(function(p,pi){(p.variantes||[]).forEach(function(x,vi){
     var vt=x.titre&&x.titre!=="Default Title"?" - "+esc(x.titre):"";
-    h+="<button class='sec hrow' data-act='psAdd' data-ctx='"+ctx+"' data-pi='"+pi+"' data-vi='"+vi+"'><b>"+esc(p.titre)+vt+"</b><br><span class='muted'>"+"code-barres "+esc(x.barcode||"—")+" · sku "+esc(x.sku||"—")+" · "+esc(x.prix)+" € · "+stockTxt(x)+"</span></button>"})});
-  return h}
+    var tt=String(p.titre||""),k=tt.indexOf("|"),nom=k>0?tt.slice(0,k).trim():tt,compat=k>0?tt.slice(k+1).trim():"";
+    var refs=[x.sku?"Réf. "+esc(x.sku):"",x.barcode?"EAN "+esc(x.barcode):""].filter(Boolean).join(" · ");
+    var st=x.stock==null?"":x.stock>0?" ok":" ko";
+    h+="<button type='button' class='psrow' data-act='psAdd' data-ctx='"+ctx+"' data-pi='"+pi+"' data-vi='"+vi+"'><span class='psi'><b>"+esc(nom)+vt+"</b>"+(compat?"<span>"+esc(compat)+"</span>":"")+(refs?"<em>"+refs+"</em>":"")+"</span><span class='psr'><b>"+esc(String(x.prix).replace(".",","))+" €</b><span class='psst"+st+"'>"+stockTxt(x)+"</span></span></button>"})});
+  return h?"<div class='pslist'>"+h+"</div>":h}
 // Raccourci de prestation (F8, P2…) tapé dans la recherche produit d'un devis : la prestation est ajoutée direct.
 document.addEventListener("keydown",function(e){
   var t=e.target;if(e.key!=="Enter"||!t||!t.dataset||!t.dataset.ps)return;

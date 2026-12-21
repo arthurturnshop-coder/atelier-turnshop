@@ -771,6 +771,21 @@ details.fxmsg>summary{cursor:pointer;font-weight:600;font-size:14px;color:#55554
 .dvci i{font-style:normal;margin:0 8px;color:#bbb}
 .dvcgo{font-size:13px;font-weight:600;color:#1f5f33;white-space:nowrap}
 .dvcc.on .link{width:auto;margin:0;font-size:13px}
+
+.pslist{margin-top:8px;border:1px solid #e4e4df;border-radius:12px;overflow:hidden;background:#fff}
+.psrow{display:flex;align-items:center;gap:14px;width:100%;margin:0;padding:10px 14px;min-height:0;background:#fff!important;border:0!important;border-bottom:1px solid #efefeb!important;border-radius:0;text-align:left;color:#1c1c1a!important;font-weight:400;letter-spacing:0;box-shadow:none}
+.pslist .psrow:last-child{border-bottom:0!important}
+.pslist .psrow:hover{background:#f6f8f5!important}
+.psi{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.psi b{font-size:14px;font-weight:600;color:#1c1c1a}
+.psi span{font-size:12.5px;color:#6b6b65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.psi em{font-style:normal;font-size:11.5px;color:#9a9a93}
+.psr{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.psr b{font-size:14px;font-weight:700;color:#1c1c1a}
+.psst{font-size:11.5px;font-weight:600;border-radius:99px;padding:1px 8px;background:#efefeb;color:#55554f}
+.psst.ok{background:#e3eee5;color:#1f5f33}
+.psst.ko{background:#fbe9e6;color:#a1382b}
+.psst b{font-weight:600;font-size:11.5px;color:inherit}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
