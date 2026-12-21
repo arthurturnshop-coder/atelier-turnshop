@@ -512,6 +512,29 @@ body:has(#vues) .tk .tag{border-radius:999px!important;font-size:11px;padding:1p
 body:has(#vues) .kvide{padding:6px 4px;font-size:12px}
 body:has(#pl) #pl button,body:has(#pl) #pl .card,body:has(#pl) #pl input,body:has(#pl) #pl select{border-radius:10px!important}
 body:has(#pl) #pl .card{background:#fff;border:1px solid #e6e6e1}
+
+/* Planning : design maquette */
+body:has(#pl) .pctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0 0 12px}
+body:has(#pl) .pctl .prow{display:contents}
+body:has(#pl) .pctl .prow:last-child{display:none}
+body:has(#pl) .pctl button,body:has(#pl) .pctl select,body:has(#pl) .pctl input{min-height:34px;height:34px;margin:0;padding:0 12px;font-size:13px;font-weight:600;border-radius:10px!important;border:1px solid #dcdcd6!important;background:#fff!important;color:#111!important;width:auto;flex:0 0 auto}
+body:has(#pl) .pctl input[type=date]{flex:0 0 auto;width:140px}
+body:has(#pl) .pctl button:not(.sec){background:#111!important;color:#fff!important;border-color:#111!important}
+body:has(#pl) .pctl b{font-size:14px;margin:0 4px}
+body:has(#pl) .pwrap{border:1px solid #e6e6e1;border-radius:14px;background:#fff;max-height:74vh}
+body:has(#pl) .pth{background:#fff;color:#111;border-bottom:1px solid #e6e6e1;font-size:13px;height:auto;line-height:1.3;padding:8px 4px}
+body:has(#pl) .pth.today{background:#e9f5ee;color:#1d6b24}
+body:has(#pl) .ptc .pth{color:#888}
+body:has(#pl) .pcol,body:has(#pl) .ptc{border-right:1px solid #eeeeea}
+body:has(#pl) .pbody{background:repeating-linear-gradient(to bottom,#e2e2dc 0,#e2e2dc 1px,transparent 1px,transparent 88px),repeating-linear-gradient(to bottom,#f3f3f0 0,#f3f3f0 1px,transparent 1px,transparent 22px)}
+body:has(#pl) .pcard{border-radius:8px!important;border-width:1px;border-left-width:4px;box-shadow:none}
+body:has(#pl) .pside.card{background:#fff;border:1px solid #e6e6e1;border-radius:14px!important;box-shadow:none;padding:12px}
+body:has(#pl) .pside .pf{min-height:30px;height:30px;padding:0 12px;border-radius:999px!important;border:1px solid #dcdcd6!important;background:#fff!important;color:#333!important;font-size:12px;font-weight:600}
+body:has(#pl) .pside .pf.on{background:#1d6b24!important;border-color:#1d6b24!important;color:#fff!important}
+body:has(#pl) .pside .pcard.ucard{position:static;border-radius:10px!important;border:1px solid #e6e6e1;border-left:4px solid #2f6fd0;background:#fff;padding:8px 10px;margin:8px 0;font-size:12px}
+body:has(#pl) .pside .pcard.ucard.late{border-left-color:#c0392b;background:#fff}
+body:has(#pl) .pside .pcard.ucard.abs{border-left-color:#d9a400}
+body:has(#pl) .tchip{border-radius:999px}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
