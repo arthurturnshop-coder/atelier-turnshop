@@ -75,7 +75,7 @@ function vCreer(){
   else h+="<button class='cxgo' data-act='creOk'"+(CRE.busy?" disabled":"")+">"+(m==="devis"?"Créer le devis":(m==="rdv"?"Créer le rendez-vous":"Créer la prise en charge"))+"</button><div class='cxlinks'><button class='link' data-act='creRap'"+(CRE.busy?" disabled":"")+">Créer et compléter sur la fiche</button><button class='link' data-act='creAnnule'>Annuler</button></div>";
   h+="</div></div></div></div>";
   app.innerHTML=h;creRestore()}
-function creRemC(l){var s=String(l.rem||"").trim().replace(",","."),b=Math.round(l.quantite*pxCents(l.prix));if(!s)return 0;if(/%\s*$/.test(s))return Math.min(b,Math.round(b*(parseFloat(s)||0)/100));return Math.min(b,pxCents(s))}
+function creRemC(l){var s=String(l.rem||"").trim().replace(",","."),b=Math.round(l.quantite*pxCents(l.prix));if(!s)return 0;if(/%$/.test(s))return Math.min(b,Math.round(b*(parseFloat(s)||0)/100));return Math.min(b,pxCents(s))}
 function creLn(l){return Math.max(0,Math.round(l.quantite*pxCents(l.prix))-creRemC(l))}
 function creTot(){var t=0,nb=0;(CRE.lns||[]).forEach(function(l){t+=creLn(l);if(l.presta)nb+=1});var r=0;if(PRESTA&&PRESTA.multi&&PRESTA.multi.remiseCents&&nb>=PRESTA.multi.seuil)r=PRESTA.multi.remiseCents;return{brut:t,remise:r,net:Math.max(0,t-r)}}
 function creDevisHtml(){
@@ -165,8 +165,8 @@ var MARQ=null,MARQBUSY=false;
 function marqLoad(){if(MARQ===null&&!MARQBUSY){MARQBUSY=true;api("/marques").then(function(d){MARQ=(d.marques||[]).map(function(m){return m.marque});MARQBUSY=false;var e=document.getElementById("dl-marques");if(e)e.innerHTML=marqOpts()}).catch(function(){MARQ=[];MARQBUSY=false})}}
 function marqOpts(){var seen={},out=[];(MARQ||[]).concat(MARQ_BASE).forEach(function(m){var k=String(m||"").trim().toLowerCase();if(k&&!seen[k]){seen[k]=1;out.push(String(m).trim())}});return out.map(function(m){return"<option value='"+esc(m)+"'>"}).join("")}
 function marqDL(){marqLoad();return"<datalist id='dl-marques'>"+marqOpts()+"</datalist>"}
-`;
 document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||typeof CRE==="undefined"||!CRE.lns)return;
   if(t.dataset.cpx!==undefined){var l=CRE.lns[+t.dataset.cpx];if(l){l.prix=String(t.value).trim()||"0";render()}}
   else if(t.dataset.crm!==undefined){var m=CRE.lns[+t.dataset.crm];if(m){m.rem=String(t.value).trim();render()}}});
 document.addEventListener("keydown",function(e){var t=e.target;if(e.key==="Enter"&&t&&t.dataset&&(t.dataset.cpx!==undefined||t.dataset.crm!==undefined))t.blur()});
+`;
