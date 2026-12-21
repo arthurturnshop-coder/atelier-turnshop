@@ -69,7 +69,7 @@ function renderPlan(){
   var titre=sem?("Semaine du "+jourNum(jrs[0],{day:"numeric",month:"long"})+" au "+jourNum(jrs[jrs.length-1],{day:"numeric",month:"long"})):jourNum(PJOUR,{weekday:"long",day:"numeric",month:"long"});
   var h="<div class='card pctl'><div class='prow'><button class='sec' data-act='pDay' data-d='-1'>←</button><input type='date' id='pj' value='"+esc(PJOUR)+"'><button class='sec' data-act='pDay' data-d='1'>→</button><button class='sec' data-act='pToday'>Aujourd'hui</button>"
     +"<button class='"+(sem?"":"sec")+"' data-act='pView' data-v='semaine'>Semaine</button><button class='"+(sem?"sec":"")+"' data-act='pView' data-v='jour'>Jour</button></div>"
-    +"<div class='prow'><select id='pm'>"+["Amiens","Rouen"].map(function(m){return"<option"+(m===PMAG?" selected":"")+">"+m+"</option>"}).join("")+"</select>"
+    +"<div class='prow'><b class='pmag'>"+esc(PMAG)+"</b>"
     +"<select id='pft'><option value=''>Tous les techniciens</option>"+techs.map(function(t){return"<option"+(t===PTECH?" selected":"")+">"+esc(t)+"</option>"}).join("")+"</select>"
     +"<b>"+esc(titre)+"</b></div>"
     +"<div class='prow' style='margin-top:6px'>"+techs.map(function(t){return"<span class='tchip' style='border-left:6px solid "+PCOLS[couleurTech(techs,t)]+"'>"+esc(t)+"</span>"}).join("")+"</div></div>";
@@ -119,7 +119,6 @@ function renderPlan(){
   var pw2=document.querySelector(".pwrap");if(pw2){pw2.scrollTop=pwt;pw2.scrollLeft=pwl}
   window.scrollTo(0,sy);var sd2=document.querySelector(".pside");if(sd2&&ss)sd2.scrollTop=ss;
   document.getElementById("pj").addEventListener("change",function(e){var val=e.target.value;if(val.length===10&&!isNaN(Date.parse(val))){PJOUR=val;PSEL=null;PPEND=null;loadPlan()}});
-  document.getElementById("pm").addEventListener("change",function(e){PMAG=e.target.value;PSEL=null;PPEND=null;PTECH="";loadPlan()});
   document.getElementById("pft").addEventListener("change",function(e){PTECH=e.target.value;PPEND=null;renderPlan()});
 }
 ACTS.fichePlanif=function(b){var id=+b.dataset.id,f=FICHE;ATSUB="planning";FICHE=null;PSEL=id;PPEND=null;PMSG="";PTECH="";var md=f&&String(f.rdvSouhaite||"").match(/\d{4}-\d{2}-\d{2}/);if(md)PJOUR=md[0];if(f&&f.magasin&&(f.magasin==="Amiens"||f.magasin==="Rouen"))PMAG=f.magasin;render()};

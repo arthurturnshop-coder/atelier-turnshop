@@ -788,6 +788,8 @@ details.fxmsg>summary{cursor:pointer;font-weight:600;font-size:14px;color:#55554
 .psst b{font-weight:600;font-size:11.5px;color:inherit}
 
 .dppills .dvmag{margin-left:8px}
+
+.pmag{display:inline-flex;align-items:center;padding:0 12px;min-height:34px;border-radius:8px;background:#eaeae6;font-size:13px;font-weight:600;color:#1c1c1a}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
