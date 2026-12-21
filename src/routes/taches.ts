@@ -172,7 +172,7 @@ app.get("/api/taches", async (c) => {
       cl.telephone, trim(cl.prenom || ' ' || cl.nom) AS client, t.marque || ' ' || t.modele AS trott
     FROM taches k LEFT JOIN reparations r ON r.id = k.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id LEFT JOIN trottinettes t ON t.id = r.trottinette_id
     WHERE (k.fait = false OR (k.fait_le AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date) AND (k.prive_pour IS NULL OR k.prive_pour = ${moi(c)})
-      AND (${magDe(c)}::text IS NULL OR k.magasin IS NULL OR k.magasin = ${magDe(c)} OR (k.magasin IS NULL AND r.magasin = ${magDe(c)}))
+      AND (${magDe(c)}::text IS NULL OR (CASE WHEN k.reparation_id IS NOT NULL THEN COALESCE(r.magasin, k.magasin, 'Amiens') = ${magDe(c)} ELSE (k.magasin IS NULL OR k.magasin = ${magDe(c)}) END))
     ORDER BY k.fait, (k.epingle OR k.priorite) DESC, k.echeance NULLS LAST, k.id`) as any[];
   return c.json(rows.map(vers));
 });
