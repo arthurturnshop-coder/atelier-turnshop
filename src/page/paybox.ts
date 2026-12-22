@@ -76,4 +76,27 @@ function payPret(o2){var r=payLire(),o=PXO||{};r.mode=PX.mode;
   return r}
 // Fiche : Acompte → facture d'acompte ; Encaisser → facture finale (acomptes déduits).
 ACTS.pxFicheGo=function(b){return PX.mode==="ac"?ACTS.acompte(b):ACTS.acSolder(b)};
+// ---------- Planifier depuis la fiche : un calendrier, on touche le jour prévu pour la réparation ----------
+var PLC=null;
+function plcHtml(){var f=FICHE;if(!f||!PLC)return"";
+  var y=PLC.y,m=PLC.m,d1=new Date(y,m,1),dec=(d1.getDay()+6)%7,nb=new Date(y,m+1,0).getDate(),auj=echIso(new Date()),cur=f.echeance||"";
+  var MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+  var h="<div class='card plc'><div class='plch'><b>Planifier la réparation</b><button class='link' data-act='plcX'>Fermer</button></div>"
+    +"<div class='plcm'><button class='sec' data-act='plcNav' data-v='-1'>‹</button><b>"+MOIS[m]+" "+y+"</b><button class='sec' data-act='plcNav' data-v='1'>›</button></div>"
+    +"<div class='plcg'>"+["lun","mar","mer","jeu","ven","sam","dim"].map(function(x){return"<span class='plcj'>"+x+"</span>"}).join("");
+  for(var i=0;i<dec;i++)h+="<span></span>";
+  for(var j=1;j<=nb;j++){var iso=y+"-"+("0"+(m+1)).slice(-2)+"-"+("0"+j).slice(-2);
+    h+="<button type='button' class='plcd"+(iso===cur?" on":"")+(iso===auj?" auj":"")+"' data-act='plcSet' data-v='"+iso+"'"+(iso<auj?" disabled":"")+">"+j+"</button>"}
+  h+="</div><div class='muted' style='margin-top:8px'>"+(cur?"Prévue le <b>"+esc(echFr(cur))+"</b>":"Pas encore de date.")+"</div>"
+    +"<div class='cxlinks'>"+(cur?"<button class='link' data-act='plcSet' data-v=''>Retirer la date</button>":"")+"<button class='link' data-act='plcPlanning' data-id='"+f.id+"'>Placer à une heure précise dans le Planning</button></div></div>";
+  return h}
+function plcOuvrir(){var o=document.getElementById("plcpop");if(!PLC){if(o)o.remove();return}
+  if(!o){o=document.createElement("div");o.id="plcpop";o.className="plcfond";o.addEventListener("click",function(e){if(e.target===o){PLC=null;plcOuvrir()}});document.body.appendChild(o)}
+  o.innerHTML=plcHtml()}
+ACTS.plcOpen=function(){var f=FICHE;if(!f)return;var b=f.echeance?f.echeance.split("-"):null,t=new Date();PLC={y:b?+b[0]:t.getFullYear(),m:b?+b[1]-1:t.getMonth()};plcOuvrir()};
+ACTS.plcNav=function(b){PLC.m+=+b.dataset.v;if(PLC.m<0){PLC.m=11;PLC.y--}if(PLC.m>11){PLC.m=0;PLC.y++}plcOuvrir()};
+ACTS.plcX=function(){PLC=null;plcOuvrir()};
+ACTS.plcPlanning=function(b){PLC=null;plcOuvrir();ACTS.fichePlanif(b)};
+ACTS.plcSet=function(b){var f=FICHE;if(!f)return;var v=b.dataset.v;
+  api("/reparations/echeance",{id:f.id,date:v}).then(function(){PLC=null;plcOuvrir();toastOk(v?"Réparation prévue le "+echFr(v):"Date retirée");return recharger(f.id)}).catch(function(e){alert(e.message)})};
 `;

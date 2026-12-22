@@ -18,7 +18,7 @@ function rdvInfo(r){if(r.enMagasin!==false)return"";var t=rdvDate(r),now=Date.no
     if(t.getTime()<now)return"<div style='color:#c0392b;font-weight:700;font-size:13px'>⏰ RDV du "+esc(txt)+" dépassé"+(j>0?" de "+j+" j":"")+" : pas venu ? Rappelle le client ou annule.</div>";
     return"<div style='color:#1e8449;font-weight:700;font-size:13px'>📅 RDV : "+esc(txt)+"</div>"}
   var c=r.creeLe?Math.floor((now-new Date(r.creeLe).getTime())/86400000):0;
-  return"<div style='color:#b45309;font-weight:700;font-size:13px'>⚠ Aucune date de RDV"+(c>0?" (créé il y a "+c+" j)":"")+" : bouton « Rendez-vous » dans la fiche.</div>"}
+  return"<div style='color:#b45309;font-weight:700;font-size:13px'>⚠ Aucune date de RDV"+(c>0?" (créé il y a "+c+" j)":"")+" : menu « Plus » de la fiche, « Changer le rendez-vous du client ».</div>"}
 function rdvTri(a,b){var x=rdvDate(a),y=rdvDate(b);return(x?x.getTime():9e15)-(y?y.getTime():9e15)}
 function rancie(r){if(r.enMagasin===false||!r.majLe||["reçu","diagnostic","à faire","en réparation"].indexOf(r.statut)<0)return"";var j=Math.floor((Date.now()-new Date(r.majLe).getTime())/86400000);if(j<3)return"";return"<div style='color:#b45309;font-size:12px;font-weight:600'>💡 Rien de fait depuis "+j+" jours : "+(r.statut==="diagnostic"?"finir le diagnostic ou envoyer le devis ?":"avancer la réparation, ou prévenir le client ?")+"</div>"}
 function subHtml(){
@@ -163,6 +163,7 @@ function vFiche(){
   if(f.statut!=="récupéré")plus.push("<button data-act='depDepuisPC' data-id='"+f.id+"'>Mettre en dépôt-vente</button>");
   if(f.statut!=="récupéré"&&(f.devis.lignes||[]).some(function(l){return l.type==="piece"}))plus.push("<button data-act='archPec' data-id='"+f.id+"'>Juste une commande client : sortir de l'atelier</button>");
   if(f.enMagasin!==false&&(f.statut==="diagnostic"||f.statut==="reçu"||f.statut==="à faire"))plus.push("<button data-act='pasArrivee' data-id='"+f.id+"'>Trottinette pas laissée : sortir du diagnostic</button>");
+  plus.push("<button data-act='rdvPop' data-id='"+f.id+"'>Changer le rendez-vous du client</button>");
   if(estResp())plus.push("<button class='rouge' data-act='supprFiche' data-id='"+f.id+"'>Supprimer la prise en charge</button>");
   var h=subHtml()+"<div class='fx'>"
     +"<div class='card fxh'><div class='fxh1'><div class='fxid'><button class='link fxback' data-act='fermerFiche'>← Atelier</button>"
@@ -170,7 +171,7 @@ function vFiche(){
     +"<div class='fxs'>"+(f.phone?"<a href='tel:"+esc(f.phone)+"'>"+esc(f.phone)+"</a> · ":"")+"<button class='link' data-act='pOpenCli' data-cid='"+f.customerId+"'>Profil client</button></div>"
     +"<div class='fxs'><b>"+esc(f.trottinette)+"</b> · déposée le "+esc(day(f.dateDepot))+(f.boite?" · casier "+esc(f.boite):"")+(f.sousGarantie?" · <span class='tag'>Demande de garantie</span>":"")+"</div></div>"
     +"<div class='fxtot'><span>Total du devis</span><b>"+(P.tot>0?eur(P.tot):"—")+"</b><span class='tag "+pay[1]+"'>"+esc(pay[0])+"</span></div></div>"
-    +"<div class='fxbtns'><button class='sec' data-act='fichePlanif' data-id='"+f.id+"'>Planifier</button><button class='sec' data-act='rdvPop' data-id='"+f.id+"'>Rendez-vous</button>"
+    +"<div class='fxbtns'><button class='sec' data-act='plcOpen' data-id='"+f.id+"'>📅 Planifier"+(f.echeance?" · "+esc(echFr(f.echeance)):"")+"</button>"
     +"<details class='fxmenu'><summary class='fxsum'>Imprimer ▾</summary><div class='fxpop'><div class='fxpecp'><button data-act='pecPrint' data-id='"+f.id+"'>Ticket de prise en charge</button>"+pecNbSelect(f.id)+"</div><button data-act='docPrint' data-mode='devis' data-id='"+f.id+"'>Ticket devis</button><button data-act='docPrint' data-mode='facture' data-id='"+f.id+"'>Ticket facture</button></div></details>"
     +"<details class='fxmenu fxr'><summary class='fxsum fxghost'>Plus ▾</summary><div class='fxpop'>"+plus.join("")+"</div></details></div>"
     +fxSteps(f)+"</div>"
