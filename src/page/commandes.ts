@@ -46,9 +46,13 @@ ACTS.cmdFait=function(b){if(!confirm("Marquer « "+b.dataset.n+" » comme comman
   api("/achats/ligne/commandee",{id:+b.dataset.id}).then(function(){CMD=null;CCL=null;render()}).catch(function(e){alert(e.message)})};
 ACTS.cmdAnnule=function(b){if(!confirm("Annuler la pièce « "+b.dataset.n+" » ?"+(b.dataset.c?" Elle est déjà commandée : pense à l annuler aussi chez le fournisseur.":"")))return;
   api("/achats/ligne/annuler",{id:+b.dataset.id}).then(function(){CMD=null;CCL=null;render()}).catch(function(e){alert(e.message)})};
+// Ancienne ligne sans boutique : visible à Amiens et à Rouen tant qu'on n'a pas choisi.
+function magBtns(l){if(l.magasin||l.statut==="recue")return"";
+  return"<span class='tag warn'>Boutique ?</span>"+["Amiens","Rouen"].map(function(m){return"<button class='sec' style='padding:1px 7px;font-size:11px;line-height:1.4' data-act='cmdMag' data-id='"+l.id+"' data-m='"+m+"' title='Cette pièce est à commander pour "+m+"'>"+m+"</button>"}).join("")}
+ACTS.cmdMag=function(b){cmdRun(api("/achats/ligne/magasin",{id:+b.dataset.id,magasin:b.dataset.m}))};
 function ligneCmd(l,mode){
   var fx="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center";
-  var h="<tr><td><div style='"+fx+"'>"+((mode==="commandee"||mode==="commandee-g")?"<button data-act='cmdRecevoir' data-id='"+l.id+"' title='Ce produit est arrivé (les autres restent en attente)'>✓ Reçu</button>":(mode==="panier"?"<button class='sec' data-act='cmdRecevoir' data-id='"+l.id+"' title='Déjà en main (ex : donné par l autre boutique) : reçu sans commander'>✓ Déjà reçu</button>":""))+(l.commandeId&&mode!=="panier"?"<span class='tag'>"+cmdNum(l.commandeId)+"</span>":"")+"<b>"+esc(l.libelle)+"</b>"+refsInline(l)+lienBtn(l)+modBtns(l)+(l.client?"<span class='muted'>Pour "+esc(l.client)+(l.reparationId?" (fiche "+l.reparationId+")":"")+"</span>":"");
+  var h="<tr><td><div style='"+fx+"'>"+((mode==="commandee"||mode==="commandee-g")?"<button data-act='cmdRecevoir' data-id='"+l.id+"' title='Ce produit est arrivé (les autres restent en attente)'>✓ Reçu</button>":(mode==="panier"?"<button class='sec' data-act='cmdRecevoir' data-id='"+l.id+"' title='Déjà en main (ex : donné par l autre boutique) : reçu sans commander'>✓ Déjà reçu</button>":""))+(l.commandeId&&mode!=="panier"?"<span class='tag'>"+cmdNum(l.commandeId)+"</span>":"")+"<b>"+esc(l.libelle)+"</b>"+magBtns(l)+refsInline(l)+lienBtn(l)+modBtns(l)+(l.client?"<span class='muted'>Pour "+esc(l.client)+(l.reparationId?" (fiche "+l.reparationId+")":"")+"</span>":"");
   if(mode==="commandee"){var j=joursCmd(l),tard=j>=7;h+="<span class='tag"+(tard?" warn":"")+"'>"+j+" j"+(tard?" · toujours pas arrivé ?":"")+"</span><input id='sv-"+l.id+"' value='"+esc(l.suivi||"")+"' placeholder='N° de suivi' style='max-width:150px'><button class='sec' data-act='cmdSuivi' data-id='"+l.id+"'>OK</button>"+(l.suivi?"<a class='link' target='_blank' rel='noopener' href='https://t.17track.net/fr#nums="+encodeURIComponent(l.suivi)+"'>Suivre</a>":"")}
   else if(mode==="commandee-g")h+="<span class='muted'>il y a "+joursCmd(l)+" j</span>";
   if(mode!=="recue"){if(l.reparationId)h+="<button class='link' data-act='cmdDetach' data-id='"+l.id+"'>Détacher fiche "+l.reparationId+"</button>";
@@ -149,7 +153,7 @@ function vCmd(){
   if(CMDF===null){CMDF=undefined;api("/achats/feuille").then(function(d){CMDF=d.fournisseurs;render()}).catch(function(){CMDF=[];render()})}
   if(CAC===null){CAC=undefined;api("/achats/a-classer").then(function(d){CAC=d.lignes;render()}).catch(function(){CAC=[];render()})}
   if(CCL===null){CCL=undefined;api("/commandes-clients").then(function(d){CCL=d.commandes;render()}).catch(function(){CCL=[];render()})}
-  var h="<div class='pmsg'>"+esc(CMDMSG)+"</div>";
+  var h="<div class='step'>"+(CMD.magasin?"Commandes de la boutique de "+esc(CMD.magasin):"Commandes des deux boutiques")+"</div><div class='pmsg'>"+esc(CMDMSG)+"</div>";
   var rh="<div class='actions' style='justify-content:flex-end;margin:0 0 6px'><button class='sec' data-act='cmdAide' style='font-size:13px;padding:5px 10px' title='Comment envoyer un panier à un fournisseur'>🛒 Remplir le panier fournisseur ⓘ</button></div>"+minHtml();
   if(RE&&RE.produits.length){
     rh+="<div class='card'><div class='step'>À recommander : stock minimum atteint ("+RE.produits.length+")</div><div class='muted'>Suggestion pour "+esc(RE.magasin)+". Choisis le fournisseur et ajoute au panier.</div>";

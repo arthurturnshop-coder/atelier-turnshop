@@ -5,8 +5,12 @@ import "./auth";
 import { envoyerCommandeArrivee, envoyerPieceArrivee } from "../automatisations";
 import { shopifyRead } from "../shopify";
 import { entreeStock, alertesSoeurs, produitParCode, eanValide } from "./stock";
+import { MAGASINS } from "../config";
 import { AppError, clean, signature, magDe } from "../util";
 
+// Boutique d'une ligne : celle de sa prise en charge, sinon la boutique où la pièce a été ajoutée.
+// Sans boutique (lignes d'avant déc. 2026) : visible des deux côtés, avec un bouton pour la préciser.
+await sql`ALTER TABLE commande_lignes ADD COLUMN IF NOT EXISTS magasin TEXT`;
 await sql`ALTER TABLE commande_lignes ADD COLUMN IF NOT EXISTS suivi TEXT`;
 await sql`ALTER TABLE commande_lignes ADD COLUMN IF NOT EXISTS lien TEXT`;
 await sql`ALTER TABLE commande_lignes ADD COLUMN IF NOT EXISTS boite TEXT`;
@@ -29,12 +33,15 @@ app.get("/api/achats/fournisseurs", async (c) => c.json({ fournisseurs: await sq
 
 // Tout l'espace Commandes : par fournisseur, le panier, ce qui est commandé et ce qui est reçu récemment.
 app.get("/api/achats", async (c) => {
+  const m = magDe(c);
   const fournisseurs = ((await sql`SELECT id, nom, email, mode, franco_cents, actif FROM fournisseurs WHERE actif = true OR id IN (SELECT fournisseur_id FROM commande_lignes WHERE statut IN ('panier','commandee') AND fournisseur_id IS NOT NULL) ORDER BY nom`) as any[]).map((f) => (f.actif ? f : { ...f, nom: f.nom + " (désactivé)" }));
-  const lignes = (await sql`SELECT l.*, COALESCE(dl.remise_client, false) AS pour_client, co.suivi AS suivi_bloc, co.numero AS numero_bloc, trim(cl.prenom || ' ' || cl.nom) AS client FROM commande_lignes l LEFT JOIN devis_lignes dl ON dl.id = l.devis_ligne_id LEFT JOIN commandes co ON co.id = l.commande_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id
-    WHERE l.statut <> 'recue' OR l.recue_le > now() - interval '7 days' ORDER BY l.id`) as any[];
-  const vers = (l: any) => ({ commandeId: l.commande_id ?? null, id: l.id, lien: l.lien ?? "", libelle: l.libelle, sku: l.sku ?? "", barcode: l.barcode ?? "", prixVenteCents: l.prix_vente_cents ?? null, variantId: l.variant_id ?? "", quantite: l.quantite, reparationId: l.reparation_id, pourClient: l.pour_client === true, client: l.client || "", statut: l.statut, commandeLe: l.commandee_le, recueLe: l.recue_le, suivi: l.suivi ?? l.suivi_bloc ?? "", numero: l.numero_bloc ?? "" });
+  const lignes = (await sql`SELECT l.*, COALESCE(r.magasin, l.magasin) AS mag, COALESCE(dl.remise_client, false) AS pour_client, co.suivi AS suivi_bloc, co.numero AS numero_bloc, trim(cl.prenom || ' ' || cl.nom) AS client FROM commande_lignes l LEFT JOIN devis_lignes dl ON dl.id = l.devis_ligne_id LEFT JOIN commandes co ON co.id = l.commande_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id
+    WHERE (l.statut <> 'recue' OR l.recue_le > now() - interval '7 days') AND (${m}::text IS NULL OR COALESCE(r.magasin, l.magasin) IS NULL OR COALESCE(r.magasin, l.magasin) = ${m}) ORDER BY l.id`) as any[];
+  const vers = (l: any) => ({ commandeId: l.commande_id ?? null, magasin: l.mag ?? "", id: l.id, lien: l.lien ?? "", libelle: l.libelle, sku: l.sku ?? "", barcode: l.barcode ?? "", prixVenteCents: l.prix_vente_cents ?? null, variantId: l.variant_id ?? "", quantite: l.quantite, reparationId: l.reparation_id, pourClient: l.pour_client === true, client: l.client || "", statut: l.statut, commandeLe: l.commandee_le, recueLe: l.recue_le, suivi: l.suivi ?? l.suivi_bloc ?? "", numero: l.numero_bloc ?? "" });
   return c.json({
-    fournisseurs: fournisseurs.map((f) => ({
+    magasin: m ?? "",
+    // Un fournisseur désactivé ne s'affiche que s'il reste des lignes pour cette boutique.
+    fournisseurs: fournisseurs.filter((f) => f.actif || lignes.some((l) => l.fournisseur_id === f.id && l.statut !== "recue")).map((f) => ({
       id: f.id, nom: f.nom, email: f.email, mode: f.mode, francoCents: f.franco_cents ?? null,
       panier: lignes.filter((l) => l.fournisseur_id === f.id && l.statut === "panier").map(vers),
       commandees: lignes.filter((l) => l.fournisseur_id === f.id && l.statut === "commandee").map(vers),
@@ -48,11 +55,12 @@ app.get("/api/achats", async (c) => {
 // Feuille de commande A4 : pour chaque fournisseur, les lignes du panier avec quantité, prix et codes-barres.
 // Un produit maître est déplié en ses produits liés, le moins cher en premier.
 app.get("/api/achats/feuille", async (c) => {
+  const m = magDe(c);
   const fid = Number(c.req.query("fournisseurId")) || 0;
   const fs = (await sql`SELECT id, nom, franco_cents FROM fournisseurs WHERE actif = true AND (${fid} = 0 OR id = ${fid}) ORDER BY nom`) as any[];
   const lignes = (await sql`SELECT l.id, l.fournisseur_id, l.libelle, l.sku, l.barcode, l.variant_id, l.quantite, d.maitre_id, d.prix_unitaire_cents AS prix_vente, trim(cl.prenom || ' ' || cl.nom) AS client
     FROM commande_lignes l LEFT JOIN devis_lignes d ON d.id = l.devis_ligne_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id
-    WHERE l.statut = 'panier' AND (${fid} = 0 OR l.fournisseur_id = ${fid}) ORDER BY l.id`) as any[];
+    WHERE l.statut = 'panier' AND (${fid} = 0 OR l.fournisseur_id = ${fid}) AND (${m}::text IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = l.reparation_id), l.magasin) IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = l.reparation_id), l.magasin) = ${m}) ORDER BY l.id`) as any[];
   const liens = new Map<number, any[]>();
   for (const m of new Set(lignes.map((l) => l.maitre_id).filter(Boolean))) liens.set(m, (await sql`SELECT variant_id, sku, barcode, libelle FROM maitre_liens WHERE maitre_id = ${m} ORDER BY id`) as any[]);
   const vids = [...new Set([...lignes.map((l) => l.variant_id), ...[...liens.values()].flat().map((x) => x.variant_id)].filter((x) => x && String(x).startsWith("gid://")))];
@@ -87,10 +95,11 @@ app.get("/api/achats/feuille", async (c) => {
 });
 
 app.get("/api/achats/historique", async (c) => {
+  const m = magDe(c);
   const id = Number(c.req.query("fournisseurId"));
   const rows = (await sql`SELECT l.id, l.commande_id, l.libelle, l.sku, l.barcode, l.prix_vente_cents, l.quantite, l.statut, l.commandee_le, l.recue_le, l.reparation_id, trim(cl.prenom || ' ' || cl.nom) AS client
     FROM commande_lignes l LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id
-    WHERE l.fournisseur_id = ${id} AND l.commandee_le IS NOT NULL ORDER BY l.commandee_le DESC, l.id LIMIT 500`) as any[];
+    WHERE l.fournisseur_id = ${id} AND l.commandee_le IS NOT NULL AND (${m}::text IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = l.reparation_id), l.magasin) IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = l.reparation_id), l.magasin) = ${m}) ORDER BY l.commandee_le DESC, l.id LIMIT 500`) as any[];
   const groupes: any[] = [];
   for (const r of rows) {
     let g = groupes.find((x) => x.id === r.commande_id);
@@ -123,8 +132,9 @@ async function ewVariante(sku: string) {
   return null;
 }
 app.post("/api/achats/lien-panier", async (c) => {
+  const m = magDe(c);
   const b = await c.req.json().catch(() => ({}));
-  const lignes = (await sql`SELECT sku, libelle, quantite FROM commande_lignes WHERE fournisseur_id = ${Number(b.fournisseurId)} AND statut = 'panier' ORDER BY id`) as any[];
+  const lignes = (await sql`SELECT sku, libelle, quantite FROM commande_lignes WHERE fournisseur_id = ${Number(b.fournisseurId)} AND statut = 'panier' AND (${m}::text IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = commande_lignes.reparation_id), commande_lignes.magasin) IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = commande_lignes.reparation_id), commande_lignes.magasin) = ${m}) ORDER BY id`) as any[];
   const parts: string[] = [], ko: string[] = [];
   const total = new Map<string, number>();
   for (const l of lignes) { if (!l.sku) { ko.push(l.libelle + " (sans référence)"); continue; } total.set(l.sku, (total.get(l.sku) ?? 0) + Number(l.quantite)); }
@@ -158,7 +168,7 @@ app.post("/api/achats/ligne", async (c) => {
   if (!libelle) throw new AppError(400, "Le libellé est obligatoire.");
   const [f] = await sql`SELECT id FROM fournisseurs WHERE id = ${Number(b.fournisseurId)} AND actif = true`;
   if (!f) throw new AppError(400, "Choisis un fournisseur.");
-  await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, sku, barcode, variant_id, quantite) VALUES (${f.id}, ${libelle}, ${clean(b.sku, 80) || null}, ${clean(b.barcode, 80) || null}, ${clean(b.variantId, 80) || null}, ${nettoyerQte(b.quantite)})`;
+  await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, sku, barcode, variant_id, quantite, magasin) VALUES (${f.id}, ${libelle}, ${clean(b.sku, 80) || null}, ${clean(b.barcode, 80) || null}, ${clean(b.variantId, 80) || null}, ${nettoyerQte(b.quantite)}, ${magDe(c)})`;
   // Même pièce (référence sœur) déjà au panier ou commandée chez un autre fournisseur ?
   const avertissements = await alertesSoeurs({ ref: clean(b.barcode, 80) || clean(b.sku, 80), fournisseurId: f.id, magasin: magasinDe(c) });
   return c.json({ message: ["Ajouté au panier.", ...avertissements].join(" "), avertissements });
@@ -194,7 +204,7 @@ app.post("/api/achats/depuis-devis", async (c) => {
   if (!f) return c.json({ choix: true, fournisseurs: fs, message: "Choisis un fournisseur." });
   const [deja] = await sql`SELECT id FROM commande_lignes WHERE devis_ligne_id = ${d.id} AND statut <> 'recue'`;
   if (deja) throw new AppError(400, "Cette pièce est déjà dans un panier ou commandée.");
-  await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, sku, barcode, variant_id, quantite, reparation_id, devis_ligne_id) VALUES (${f.id}, ${d.libelle}, ${d.sku}, ${d.barcode}, ${d.shopify_variant_id}, ${d.quantite}, ${d.reparation_id}, ${d.id})`;
+  await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, sku, barcode, variant_id, quantite, reparation_id, devis_ligne_id, magasin) VALUES (${f.id}, ${d.libelle}, ${d.sku}, ${d.barcode}, ${d.shopify_variant_id}, ${d.quantite}, ${d.reparation_id}, ${d.id}, ${magDe(c)})`;
   const [r] = (await sql`SELECT statut FROM reparations WHERE id = ${d.reparation_id}`) as any[];
   if (r && r.statut !== "en attente de pièce") {
     await sql`UPDATE reparations SET statut = 'en attente de pièce', piece_arrivee = false, maj_le = now() WHERE id = ${d.reparation_id}`;
@@ -250,6 +260,14 @@ app.post("/api/achats/ligne/panier", async (c) => {
   if (l.reparation_id) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${l.reparation_id}, 'note', ${`Pièce « ${l.libelle} » changée de panier : ${f.nom}${signature(c)}`})`;
   return c.json({ message: `« ${l.libelle} » déplacée dans le panier ${f.nom}.` });
 });
+// Préciser la boutique d'une ancienne ligne qui n'en a pas.
+app.post("/api/achats/ligne/magasin", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  if (!MAGASINS.includes(b.magasin)) throw new AppError(400, "Boutique inconnue.");
+  const r = (await sql`UPDATE commande_lignes SET magasin = ${b.magasin} WHERE id = ${Number(b.id)} RETURNING libelle`) as any[];
+  if (!r.length) throw new AppError(404, "Ligne introuvable.");
+  return c.json({ message: `« ${r[0].libelle} » : commande pour ${b.magasin}.` });
+});
 // N° de commande côté fournisseur (celui que le fournisseur nous a donné), modifiable après coup.
 app.post("/api/achats/commande/numero", async (c) => {
   const b = await c.req.json().catch(() => ({}));
@@ -278,7 +296,7 @@ app.post("/api/achats/ligne/suivi", async (c) => {
 });
 // Prises en charge ouvertes (pour rattacher un produit commandé).
 app.get("/api/achats/reparations-ouvertes", async (c) => {
-  const rows = (await sql`SELECT r.id, trim(cl.prenom || ' ' || cl.nom) AS client, r.statut FROM reparations r LEFT JOIN clients cl ON cl.id = r.client_id WHERE r.supprime_le IS NULL AND r.statut <> 'récupéré' ORDER BY r.id DESC LIMIT 150`) as any[];
+  const rows = (await sql`SELECT r.id, trim(cl.prenom || ' ' || cl.nom) AS client, r.statut FROM reparations r LEFT JOIN clients cl ON cl.id = r.client_id WHERE r.supprime_le IS NULL AND r.statut <> 'récupéré' AND (${magDe(c)}::text IS NULL OR r.magasin IS NULL OR r.magasin = ${magDe(c)}) ORDER BY r.id DESC LIMIT 150`) as any[];
   return c.json(rows.map((r) => ({ id: r.id, client: r.client || "", statut: r.statut })));
 });
 // Rattacher (ou détacher avec repairId vide) une ligne à une prise en charge.
@@ -294,7 +312,7 @@ app.post("/api/achats/ligne/rattacher", async (c) => {
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${rid}, 'note', ${`Pièce rattachée : « ${l0.libelle} »${l0.statut === "commandee" ? " (commandée)" : ""}${signature(c)}`})`;
     if (l0.statut === "commandee" && ["reçu", "diagnostic", "devis envoyé", "à faire"].includes(r.statut)) await sql`UPDATE reparations SET statut = 'en attente de pièce' WHERE id = ${rid}`;
   } else {
-    await sql`UPDATE commande_lignes SET reparation_id = NULL WHERE id = ${l0.id}`;
+    await sql`UPDATE commande_lignes l SET magasin = COALESCE((SELECT r.magasin FROM reparations r WHERE r.id = l.reparation_id), l.magasin), reparation_id = NULL WHERE l.id = ${l0.id}`;
     if (l0.reparation_id) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${l0.reparation_id}, 'note', ${`Pièce détachée : « ${l0.libelle} »${signature(c)}`})`;
   }
   return c.json({ message: rid ? "Rattaché à la prise en charge." : "Détaché." });
@@ -355,14 +373,15 @@ app.post("/api/achats/ligne/commandee", async (c) => {
 
 // Marquer le panier d'un fournisseur comme commandé.
 app.post("/api/achats/commander", async (c) => {
+  const m = magDe(c); // seulement le panier de la boutique affichée
   const b = await c.req.json().catch(() => ({}));
   const id = Number(b.fournisseurId);
   const [f] = await sql`SELECT nom FROM fournisseurs WHERE id = ${id}`;
   if (!f) throw new AppError(404, "Fournisseur introuvable.");
-  const [{ n: nbPanier }] = (await sql`SELECT count(*)::int AS n FROM commande_lignes WHERE fournisseur_id = ${id} AND statut = 'panier'`) as any[];
+  const [{ n: nbPanier }] = (await sql`SELECT count(*)::int AS n FROM commande_lignes WHERE fournisseur_id = ${id} AND statut = 'panier' AND (${m}::text IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = commande_lignes.reparation_id), commande_lignes.magasin) IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = commande_lignes.reparation_id), commande_lignes.magasin) = ${m})`) as any[];
   if (!nbPanier) throw new AppError(400, "Le panier est vide.");
   const [cmd] = (await sql`INSERT INTO commandes (fournisseur_id, numero) VALUES (${id}, ${clean(b.numero, 80) || null}) RETURNING id`) as any[];
-  const rows = (await sql`UPDATE commande_lignes SET statut = 'commandee', commandee_le = now(), commande_id = ${cmd.id} WHERE fournisseur_id = ${id} AND statut = 'panier' RETURNING id, reparation_id, libelle`) as any[];
+  const rows = (await sql`UPDATE commande_lignes SET statut = 'commandee', commandee_le = now(), commande_id = ${cmd.id} WHERE fournisseur_id = ${id} AND statut = 'panier' AND (${m}::text IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = commande_lignes.reparation_id), commande_lignes.magasin) IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = commande_lignes.reparation_id), commande_lignes.magasin) = ${m}) RETURNING id, reparation_id, libelle`) as any[];
   for (const r of rows) {
     if (r.reparation_id) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${r.reparation_id}, 'note', ${`Pièce commandée chez ${f.nom} : ${r.libelle}${signature(c)}`})`;
   }
@@ -391,7 +410,7 @@ app.post("/api/achats/recevoir-hors", async (c) => {
   if (!lignes.length) throw new AppError(400, "Rien à enregistrer.");
   const [cmd] = (await sql`INSERT INTO commandes (fournisseur_id, numero) VALUES (${f.id}, ${clean(b.numero, 80) || null}) RETURNING id`) as any[];
   for (const l of lignes) {
-    await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, sku, barcode, variant_id, quantite, statut, commandee_le, recue_le, commande_id) VALUES (${f.id}, ${l.libelle}, ${l.sku}, ${l.barcode}, ${l.variantId || null}, ${l.quantite}, 'recue', now(), now(), ${cmd.id})`;
+    await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, sku, barcode, variant_id, quantite, statut, commandee_le, recue_le, commande_id, magasin) VALUES (${f.id}, ${l.libelle}, ${l.sku}, ${l.barcode}, ${l.variantId || null}, ${l.quantite}, 'recue', now(), now(), ${cmd.id}, ${magDe(c)})`;
     const code = l.barcode || l.sku;
     if (code) {
       const fiche = l.barcode ? await produitParCode(l.barcode, magasinDe(c)) : undefined;
@@ -504,7 +523,7 @@ const pcnP = (id: number) => "PC-" + String(id).padStart(4, "0");
 
 // Ajout rapide : pièces notées en vrac (« à classer »). La personne qui commande les range ensuite dans le bon panier fournisseur.
 await sql`CREATE TABLE IF NOT EXISTS commande_a_classer (id SERIAL PRIMARY KEY, libelle TEXT NOT NULL, quantite INT NOT NULL DEFAULT 1, par TEXT, magasin TEXT, cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
-app.get("/api/achats/a-classer", async (c) => c.json({ lignes: await sql`SELECT id, libelle, quantite, par, magasin, cree_le AS "creeLe" FROM commande_a_classer ORDER BY id` }));
+app.get("/api/achats/a-classer", async (c) => c.json({ lignes: await sql`SELECT id, libelle, quantite, par, magasin, cree_le AS "creeLe" FROM commande_a_classer WHERE (${magDe(c)}::text IS NULL OR magasin IS NULL OR magasin = ${magDe(c)}) ORDER BY id` }));
 app.post("/api/achats/a-classer", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const libelle = clean(b.libelle, 200);
@@ -516,9 +535,9 @@ app.post("/api/achats/a-classer/ranger", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const [f] = await sql`SELECT id, nom FROM fournisseurs WHERE id = ${Number(b.fournisseurId)} AND actif = true`;
   if (!f) throw new AppError(400, "Choisis le panier (fournisseur).");
-  const [l] = (await sql`DELETE FROM commande_a_classer WHERE id = ${Number(b.id)} RETURNING libelle, quantite`) as any[];
+  const [l] = (await sql`DELETE FROM commande_a_classer WHERE id = ${Number(b.id)} RETURNING libelle, quantite, magasin`) as any[];
   if (!l) throw new AppError(404, "Cette ligne n'est plus dans la liste.");
-  await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, quantite) VALUES (${f.id}, ${l.libelle}, ${l.quantite})`;
+  await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, quantite, magasin) VALUES (${f.id}, ${l.libelle}, ${l.quantite}, ${l.magasin ?? magDe(c)})`;
   return c.json({ message: `« ${l.libelle} » rangée dans le panier ${f.nom}.` });
 });
 app.post("/api/achats/a-classer/supprimer", async (c) => {

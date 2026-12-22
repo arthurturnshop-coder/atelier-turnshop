@@ -87,6 +87,7 @@ export async function alertesSoeurs(o: { ref: string | null | undefined; fournis
   const lignes = (await sql`SELECT l.quantite, l.statut, l.reparation_id, l.libelle, l.sku, l.barcode, f.nom AS fournisseur
     FROM commande_lignes l JOIN fournisseurs f ON f.id = l.fournisseur_id
     WHERE l.statut IN ('panier','commandee') AND l.fournisseur_id <> ${o.fournisseurId} AND (l.barcode = ANY(${codes}) OR l.sku = ANY(${codes}))
+      AND (${o.magasin}::text IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = l.reparation_id), l.magasin) IS NULL OR COALESCE((SELECT rm.magasin FROM reparations rm WHERE rm.id = l.reparation_id), l.magasin) = ${o.magasin})
     ORDER BY f.nom, l.id`) as any[];
   if (!lignes.length) return [];
   const noms = p ? ((await sql`SELECT code, denomination FROM stock_codes WHERE produit_id = ${p.id} AND denomination <> ''`) as any[]) : [];
@@ -412,7 +413,7 @@ app.get("/api/stock/reappro", async (c) => {
   for (const p of rows) {
     // Compte aussi les lignes commandées sous un code supplémentaire du produit (référence sœur d'un autre fournisseur).
     const codes = await codesDuProduit(p);
-    const [e] = (await sql`SELECT COALESCE(sum(quantite), 0)::int AS n FROM commande_lignes WHERE reparation_id IS NULL AND statut IN ('panier','commandee') AND (sku = ANY(${codes}) OR barcode = ANY(${codes}))`) as any[];
+    const [e] = (await sql`SELECT COALESCE(sum(quantite), 0)::int AS n FROM commande_lignes WHERE reparation_id IS NULL AND (magasin IS NULL OR magasin = ${m}) AND statut IN ('panier','commandee') AND (sku = ANY(${codes}) OR barcode = ANY(${codes}))`) as any[];
     const aCommander = p.stock_min - p.qte - e.n;
     out.push({ id: p.id, code: p.code, nom: p.nom, qte: p.qte, min: p.stock_min, enCommande: e.n, aCommander: Math.max(0, aCommander), emplacement: p.emplacement });
   }
@@ -443,7 +444,7 @@ app.post("/api/stock/reappro/ajouter", async (c) => {
   const [f] = (await sql`SELECT id FROM fournisseurs WHERE id = ${Number(b.fournisseurId)} AND actif = true`) as any[];
   if (!f) throw new AppError(400, "Choisis un fournisseur.");
   const q = Math.max(1, Math.min(999, Math.round(Number(b.quantite) || 1)));
-  await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, sku, barcode, quantite) VALUES (${f.id}, ${p.nom}, ${p.code}, ${p.code}, ${q})`;
+  await sql`INSERT INTO commande_lignes (fournisseur_id, libelle, sku, barcode, quantite, magasin) VALUES (${f.id}, ${p.nom}, ${p.code}, ${p.code}, ${q}, ${p.magasin})`;
   const avertissements = await alertesSoeurs({ ref: p.code, fournisseurId: f.id, magasin: p.magasin });
   return c.json({ message: [`${q} x ${p.nom} ajouté au panier.`, ...avertissements].join(" "), avertissements });
 });
