@@ -84,7 +84,7 @@ function vParam(){
       +"<div class='muted'>Quand ?</div><select id='rc-f'>"+rcOptions().map(function(o){return"<option value='"+o[0]+"'"+(o[0]===RCF.f?" selected":"")+">"+esc(o[1])+"</option>"}).join("")+"</select>"
       +"<label class='muted' style='display:flex;gap:8px;align-items:center'><input type='checkbox' id='rc-p' style='width:auto;margin:0' "+(RCF.p?"checked":"")+"> Marquer comme priorité</label>"
       +"<label class='muted' style='display:flex;gap:8px;align-items:center'><input type='checkbox' id='rc-pv' style='width:auto;margin:0'> Privée (To do Perso, visible que par moi)</label>"
-      +a+(RCEDIT?"Enregistrer":"Ajouter")+"</button><div class='muted'>"+esc(RCMSG)+"</div></div>"}
+      +"<button data-act='rcSave'>"+(RCEDIT?"Enregistrer":"Ajouter")+"</button><div class='muted'>"+esc(RCMSG)+"</div></div>"}
   trecpLoad();
   if(TREC&&TRECP&&TRECP.length){h+="<div class='card'><div class='step'>Mes tâches récurrentes privées</div><div class='muted'>Elles s'ajoutent dans « To do Perso » le jour prévu.</div>";
     TRECP.forEach(function(r){h+="<div class='avrow'><div><b>"+esc(r.texte)+"</b>"+(r.actif?"":" <span class='tag'>désactivée</span>")+"<div class='muted'>"+esc(r.libelle)+" · prochaine fois : "+jourCourt(r.prochaine)+"</div></div><div class='actions'><button class='sec' data-act='rcpSuppr' data-id='"+r.id+"'>Supprimer</button></div></div>"});
