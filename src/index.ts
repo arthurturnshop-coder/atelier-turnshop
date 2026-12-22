@@ -24,6 +24,7 @@ import "./routes/devisenvoi";
 import "./routes/cloture";
 import "./routes/retours";
 import "./routes/retourssite";
+import "./routes/savu";
 import "./routes/recos";
 import "./routes/signalements";
 import "./routes/demandes";
