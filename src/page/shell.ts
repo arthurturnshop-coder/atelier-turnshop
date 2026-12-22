@@ -1081,6 +1081,27 @@ input:focus,select:focus,textarea:focus{outline:2px solid #2e6b45!important;outl
 .pxfix{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,currentColor 5%,transparent)}.pxfix>b{font-size:18px}
 .plcfond{position:fixed;inset:0;background:rgba(20,30,25,.45);z-index:9600;display:flex;align-items:center;justify-content:center;padding:16px}.plc{max-width:360px;width:100%;padding:16px 18px}.plch,.plcm{display:flex;justify-content:space-between;align-items:center;gap:8px}.plcm{margin:10px 0 6px}.plcm b{text-transform:capitalize}
 .plcg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.plcj{font-size:11px;text-align:center;opacity:.6}.plc button.plcd{aspect-ratio:1;min-height:0;border:1px solid #dfe5e1;background:#fff;color:#1f2a24;border-radius:8px;padding:0;font-weight:600;box-shadow:none}.plc button.plcd:hover{background:#eef4f0}.plc button.plcd.auj{border:2px solid #2f6b4f}.plc button.plcd.on{background:#2f6b4f;color:#fff;border-color:#2f6b4f}.plc button.plcd:disabled{background:transparent;border-color:transparent;color:#aab4ae}
+/* Fiche : travail + infos à gauche, devis et caisse à droite */
+.fx .fxgrid{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:14px;align-items:start}
+.fx .fxcaisse{position:sticky;top:12px;min-width:0}
+.fx .fxcaisse .fxdevis{padding:16px}
+@media (max-width:1100px){.fx .fxgrid{grid-template-columns:minmax(0,1fr)}.fx .fxcaisse{position:static}}
+.afaire{display:flex;flex-direction:column;gap:10px}.afaire .fxh2 b{font-size:18px}
+.afdit{background:#fff6e5;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:500}.afdit span{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8a4b00}
+.aftache{border:1px solid #e3e3de;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}.aftt{font-size:16px;font-weight:700}
+.afp{display:flex;align-items:center;gap:8px;font-size:13.5px}.afp .afn{flex:1;min-width:0}
+.aft{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap}.aft.afok{background:#e3f0e7;color:#1f4d31}.aft.afko{background:#fde8e8;color:#b42318}.aft.afwait{background:#fdf0e1;color:#9a4b0b}
+.afpieces{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid #ebebe7}.afpieces .afp{background:#f7f7f5;border-radius:8px;padding:7px 10px}
+.afsec{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6b6b66}
+.fxinfog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px}@media (max-width:760px){.fxinfog{grid-template-columns:minmax(0,1fr)}}
+.fxinfo .card{box-shadow:none!important;padding:0!important;margin:0 0 14px!important;border-radius:0!important;background:none!important;border:0!important}
+.fxinfo .card .step{background:none!important;border:0!important;padding:0!important;margin:0 0 6px!important;font-size:12px!important;color:#6b6b66!important;font-weight:600!important}
+.fxinfo .actions{flex-wrap:wrap;gap:6px}.fxinfo .actions button,.fxinfo .actions .sec{min-height:32px;padding:0 12px;font-size:13px;width:auto;margin:0;border:1px solid #dadad5!important;background:#fff!important;color:#1c1c1a!important;border-radius:99px!important;font-weight:500}
+.fxinfo .actions button:not(.sec){background:#e3f0e7!important;border-color:var(--g,#2e6b45)!important;color:#1f4d31!important}
+.fxinfo select,.fxinfo input{margin:0}
+.fxcaisse .fxdv table td{padding:8px}.fxcaisse .fxdv table td:first-child{font-size:13.5px}
+.fxcaisse .lgp{width:64px!important}.fxcaisse .lgq{width:34px!important}
+.dvmore{margin-top:4px}.dvmore>summary{list-style:none;cursor:pointer;display:inline-block;font-weight:700;color:#6b6b66;padding:0 8px;border-radius:6px;line-height:22px}.dvmore>summary::-webkit-details-marker{display:none}.dvmore>summary:hover{background:#ebebe7}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
