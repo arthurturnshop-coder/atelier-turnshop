@@ -178,4 +178,8 @@ ACTS.gstSave=async function(){gstLire();var F=GSF;if(!F||F.busy)return;var body=
 ACTS.cptPec=function(){var c=CUR;if(!c)return;ACTS.creer({dataset:{k:"prise"}});CRE.cli={id:c.id,name:c.name,phone:c.phone||"",email:c.email||"",trottinettes:c.trottinettes||[]};render()};
 ACTS.cptDevis=function(){var c=CUR;if(!c)return;ACTS.dvNouveau();DV.ed.clientId=c.id;DV.ed.nom=c.name||"";DV.ed.telephone=c.phone||"";DV.ed.email=c.email||"";dvR()};
 ACTS.pAchPlus=function(){if(!CUR)return;PACHLIM+=100;PACHLIMID=CUR.id;PACH=null;loadAch()};
+// Fiche : archiver (le client ne fait pas la réparation) : sort de l'atelier, casier vidé.
+ACTS.pecArchive=async function(b){var id=+b.dataset.id,f=FICHE;if(!f)return;var P=payInfo(f);
+  if(!confirm("Archiver cette prise en charge ?"+(P.net>0&&!P.a.facture?" Un acompte de "+eur(P.net)+" a été versé : il n'est pas remboursé automatiquement (bouton « Rembourser » si besoin).":"")))return;
+  try{await api("/reparations/maj",{repairId:id,statut:"récupéré",note:"📦 Archivée",libererCases:true,boite:""});toastOk("Prise en charge archivée");await recharger(id)}catch(e){alert(e.message)}};
 `;

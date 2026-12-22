@@ -70,7 +70,7 @@ function vDevisEd(){
   var dvT=dvTotal(d.lignes);
   if(neuf)h+=payBox({ctx:"dv",titre:"Encaisser",avis:true,modes:[["ac","Acompte","facture d'acompte"],["enc","Encaisser","tout, facture tout de suite"]],defMode:"ac",base:dvT,mlab:"Montant de l'acompte",encTotal:dvT,encLab:"tout le devis : la facture est faite tout de suite",go:function(c,md){return md==="enc"?"Encaisser "+eur(dvT)+", créer et facturer":(c?"Encaisser l'acompte de "+eur(c)+" et créer":"Encaisser l'acompte et créer")},goAct:"dvPay",
       tickets:"<div class='cxrow pxtk' style='align-items:center'><label class='cxk'><input id='cr-pec' type='checkbox' checked> Imprimer les tickets</label>"+pecNbSelect("cr")+"</div>",
-      sec:"<button class='cxsec' data-act='dvSave'>Enregistrer le devis (sans acompte)</button><button class='cxsec' data-act='dvSaveMail'>Enregistrer et envoyer au client</button><div class='cxlinks'><button class='link' data-act='dvRatt'>Créer la prise en charge sans acompte</button><button class='link' data-act='dvRetour'>Annuler</button></div>"});
+      sec:"<button class='cxsec' data-act='dvSave'>Enregistrer le devis (sans acompte)</button><button class='cxsec' data-act='dvSaveMail'>Enregistrer et envoyer au client</button><div class='cxlinks'><button class='link' data-act='dvRatt'>Créer la prise en charge avec ce devis</button><button class='link' data-act='dvRetour'>Annuler</button></div>"});
   else if(!rat)h+="<button class='"+((d.commandeClient||rat||DV.fin)&&d.id?"cxsec":"cxgo")+"' data-act='dvSave'>Enregistrer le devis</button><button class='cxsec' data-act='dvSaveMail'>Enregistrer et envoyer au client</button>";
   if(rat)h+="<button class='cxsec' data-act='dvSerieSave'>Enregistrer les n° de série</button>";
   var ex="";
@@ -141,13 +141,18 @@ ACTS.dvPay=async function(){
     try{await api("/reparations/acompte",{mdpCaissier:code,repairId:r.reparationId,paiements:pays});ACS=[];pxReset("");ok=true;if(renduP>0)bigOk("Acompte encaissé","💶 Monnaie à rendre au client : "+eur(renduP))}catch(e3){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e3.message+" (tu peux l encaisser sur la fiche).")}
     await ouvrirFiche(r.reparationId);
     if(ok&&pe&&pe.checked)await imprimerPEC(r.reparationId,nbp)}catch(e){alert(e.message)}};
+// Le client revient avec son devis : on ouvre la nouvelle prise en charge habituelle (trottinette, casier, affaires, état…), déjà remplie avec le client et les lignes du devis.
 ACTS.dvRatt=async function(){
   dvLire();
-  if(!confirm("Créer une prise en charge (réparation) avec ces lignes ? Pour une vente de pièces seulement, utilise « Facturer »."))return;
-  try{var s=await api("/devis-simples",dvPayload());DV.ed.id=s.id;var cm=DV.ed.lignes.filter(function(l){return l.cmd&&l.libelle});var r=await api("/devis-simples/rattacher",{id:s.id});DV.ed=null;DV.list=null;
-    if(cm.length){try{var f=await api("/reparation?id="+r.reparationId);var used={},ids=[];cm.forEach(function(l){var m=((f.devis&&f.devis.lignes)||[]).filter(function(x){return x.type==="piece"&&x.libelle===l.libelle&&!used[x.id]})[0];if(m){used[m.id]=1;ids.push(m.id)}});
-      if(ids.length)DEVHINT=await cmdAuto(ids)}catch(e2){alert("Prise en charge créée, mais pièces non ajoutées à « À commander » : "+e2.message)}}
-    await ouvrirFiche(r.reparationId)}catch(e){alert(e.message)}};
+  try{var s=await api("/devis-simples",dvPayload());var ed=DV.ed;ed.id=s.id;
+    var lns=(ed.lignes||[]).filter(function(l){return l.libelle}).map(function(l){return{type:l.type==="main_oeuvre"?"main_oeuvre":"piece",libelle:l.libelle,quantite:l.quantite||1,prix:String((l.prixCents||0)/100).replace(".",","),variantId:l.variantId||"",sku:l.sku||"",barcode:l.barcode||"",cmd:!!l.cmd}});
+    var cli=null;if(ed.clientId){try{var c=await api("/customer?id="+ed.clientId);cli={id:c.id,name:c.name||ed.nom,phone:c.phone||ed.telephone||"",email:c.email||ed.email||"",trottinettes:c.trottinettes||[]}}catch(e0){cli={id:ed.clientId,name:ed.nom,phone:ed.telephone||"",email:ed.email||"",trottinettes:[]}}}
+    var num="DV-"+String(s.id).padStart(4,"0"),nom=ed.nom||"",tel=ed.telephone||"",mail=ed.email||"";
+    DV.ed=null;DV.list=null;
+    ACTS.creer({dataset:{k:"prise"}});
+    CRE.lns=lns;CRE.devisId=s.id;CRE.devisNum=num;CREF["cr-p"]="Devis "+num+(ed.objet?" : "+ed.objet:"");
+    if(cli)CRE.cli=cli;else if(nom||tel){CRE.q=nom||tel;var pp=nom.trim().split(/\s+/);CREF["cn-pn"]=pp.length>1?pp[0]:"";CREF["cn-nm"]=pp.length>1?pp.slice(1).join(" "):pp[0]||"";CREF["cn-tel"]=tel;CREF["cn-em"]=mail}
+    render()}catch(e){alert(e.message)}};
 ACTS.dvFact=async function(){
   dvLire();
   if(PAN.length&&!confirm("Le panier de la caisse n'est pas vide : le remplacer par ce devis ?"))return;

@@ -174,6 +174,8 @@ async function creRun(payer,rapide){
         await api("/devis/ligne/remise",{id:nl.id,valeur:lns[li].remT==="pct"?String(Number(String(lns[li].rem).replace(",","."))||0)+"%":(rc/Math.max(1,lns[li].quantite)/100).toFixed(2)})}}
     if(payer&&!solder){try{await api("/reparations/acompte",{mdpCaissier:codeP,repairId:d.id,paiements:pays});ACS=[];pxReset("");bigOk("Acompte encaissé",renduP>0?"💶 Monnaie à rendre au client : "+eur(renduP):"")}catch(e2){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e2.message+" (tu peux l encaisser sur la fiche).");payer=false}}
     if(CRE.dm){try{await api("/demandes-site/statut",{id:CRE.dm,statut:"devis"});DMS=null}catch(e3){}}
+    if(CRE.devisId){try{await api("/devis-simples/lier",{id:CRE.devisId,reparationId:d.id});DV.list=null;var cmL=lns.filter(function(l){return l.cmd});
+      if(cmL.length){var fr=await api("/reparation?id="+d.id),used={},ids=[];cmL.forEach(function(l){var mm=((fr.devis&&fr.devis.lignes)||[]).filter(function(x){return x.type==="piece"&&x.libelle===l.libelle&&!used[x.id]})[0];if(mm){used[mm.id]=1;ids.push(mm.id)}});if(ids.length)DEVHINT=await cmdAuto(ids)}}catch(e5){alert("La prise en charge est créée, mais le devis n'a pas pu y être relié : "+e5.message)}}
     CRE.busy=false;CRE.tid=0;CREF={};ATSUB="liste";
     await ouvrirFiche(d.id);
     if(solder){try{await soldeCree(pays,codeP,renduP)}catch(e4){alert("La prise en charge est créée, mais la facture n'a pas été faite : "+e4.message+" (tu peux encaisser sur la fiche).");payer=false}}
