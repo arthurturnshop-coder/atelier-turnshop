@@ -2,7 +2,7 @@ import { app } from "../app";
 import { sql } from "../db";
 import "./auth";
 import { AppError, clean, magDe, signature } from "../util";
-import { D } from "../regles";
+import { D, actif } from "../regles";
 
 // ===== Tickets SAV =====
 // Un ticket SAV = un client + une facture d'origine (+ la prise en charge liée si la trottinette est au magasin).
@@ -449,6 +449,7 @@ app.get("/api/savu/de-pec/:id", async (c) => {
 // Relance : un ticket resté 7 jours dans la même étape crée une tâche « réactualiser » dans la To do Mag de sa boutique.
 // Cocher la tâche, cliquer « Réactualisé » sur le ticket ou changer d'étape fait repartir les 7 jours.
 export async function relancerSav() {
+  if (!actif("sav")) return;
   try {
     const L = (await liste(null)).filter((x) => x.enRetard && !x.relanceAncienne);
     const [{ auj }] = (await sql`SELECT (now() AT TIME ZONE 'Europe/Paris')::date::text AS auj`) as any[];

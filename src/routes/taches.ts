@@ -5,7 +5,7 @@ import { genererRelancesGarantie } from "./garantie";
 import "./auth";
 import { lireAuto, numeroSms } from "../brevo";
 import { AppError, clean, exigeAdmin, magDe } from "../util";
-import { D } from "../regles";
+import { D, actif } from "../regles";
 
 const vers = (r: any) => ({ reparationId: r.reparation_id ?? null, tel: r.telephone ?? "", client: r.client ?? "", trott: r.trott ?? "", recurrente: r.recurrente_id != null, prive: r.prive_pour != null, id: r.id, texte: r.texte, echeance: r.echeance ?? null, epingle: r.epingle === true, priorite: r.priorite === true, fait: r.fait === true, faitPar: r.fait_par ?? "", creePar: r.cree_par ?? "" });
 
@@ -29,6 +29,7 @@ async function exigeProprio(table: "taches" | "taches_rec", id: number, c: any) 
 }
 // Commande pas arrivée depuis plus d'une semaine : une tâche « vérifier la commande » (une à la fois par ligne, renouvelée chaque semaine).
 async function genererCommandesEnRetard() {
+  if (!actif("cmdf")) return;
   const rows = (await sql`SELECT l.id, l.libelle, COALESCE(l.suivi, co.suivi) AS suivi, l.reparation_id, f.nom AS fournisseur, trim(c.prenom || ' ' || c.nom) AS client
     FROM commande_lignes l JOIN fournisseurs f ON f.id = l.fournisseur_id LEFT JOIN commandes co ON co.id = l.commande_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients c ON c.id = r.client_id
     WHERE l.statut = 'commandee' AND l.commandee_le < now() - make_interval(days => ${D("cmdf_jours")}::int) AND (l.relance_le IS NULL OR l.relance_le < now() - make_interval(days => ${D("cmdf_jours")}::int))
@@ -43,6 +44,7 @@ async function genererCommandesEnRetard() {
 
 // Retours (site / fournisseur) qui traînent : une tâche « relancer » par retour (une seule ouverte à la fois, renouvelée si ça dure).
 async function genererRetoursEnRetard() {
+  if (!actif("retours")) return;
   const rows = (await sql`SELECT id, type, statut, produit, nom, fournisseur FROM retours_site r
     WHERE statut NOT IN ('rembourse','refuse','clos')
       AND ((statut = 'demande' AND cree_le < now() - make_interval(days => ${D("retour_demande")}::int))
@@ -88,6 +90,7 @@ const libelleFreq = (r: any) => r.unite === "jours" ? (r.intervalle === 1 ? "Cha
 
 // Crée les tâches arrivées à échéance (une seule tâche ouverte à la fois par récurrence).
 async function genererRecurrentes() {
+  if (!actif("rec")) return;
   const auj = await AUJ();
   const dues = (await sql`SELECT id, texte, unite, intervalle, jour_semaine, jour_mois, priorite, prive_pour, magasin, to_char(prochaine, 'YYYY-MM-DD') AS prochaine FROM taches_rec WHERE actif = true AND prochaine <= ${auj}::date`) as any[];
   for (const r of dues) {

@@ -5,7 +5,7 @@ import { lireAuto, notifier } from "./brevo";
 import { relancesDevis } from "./routes/devisenvoi";
 import { infosTicket } from "./routes/ticket";
 import { ANNIV_PRIX_CENTS } from "./config";
-import { D, T, euros } from "./regles";
+import { D, T, euros, actif } from "./regles";
 
 // Textes des messages envoyés aux clients.
 
@@ -129,7 +129,7 @@ async function cycle() {
     }
     // Commandes clients passées chez le fournisseur sans nouvelle depuis 7 jours : une tâche dans la to-do.
     const vieilles = (await sql`SELECT l.id, l.libelle, l.reparation_id, f.nom AS fournisseur, cl.prenom, cl.nom FROM commande_lignes l JOIN devis_lignes dl ON dl.id = l.devis_ligne_id AND dl.remise_client JOIN reparations r ON r.id = l.reparation_id JOIN clients cl ON cl.id = r.client_id LEFT JOIN fournisseurs f ON f.id = l.fournisseur_id WHERE l.statut = 'commandee' AND l.commandee_le < now() - make_interval(days => ${D("cmdc_sans_nouvelle")}::int)`) as any[];
-    for (const v of vieilles) {
+    for (const v of actif("cmdc") ? vieilles : []) {
       const texte = `Commande client sans nouvelle depuis ${D("cmdc_sans_nouvelle")} jours : ${v.libelle} pour ${`${v.prenom} ${v.nom}`.trim()} (PC-${String(v.reparation_id).padStart(4, "0")}${v.fournisseur ? ", " + v.fournisseur : ""}) [CC${v.id}]`;
       const [dej] = await sql`SELECT id FROM taches WHERE texte LIKE ${"%[CC" + v.id + "]"}`;
       if (!dej) await sql`INSERT INTO taches (texte, priorite, cree_par) VALUES (${texte}, true, 'Automatique')`;
