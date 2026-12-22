@@ -1027,6 +1027,13 @@ input:focus,select:focus,textarea:focus{outline:2px solid #2e6b45!important;outl
 .fxsav{background:#eaf1fb!important;color:#1d4f91!important}.fxsav .link{width:auto;margin:0}
 @media (max-width:900px){.svfg{grid-template-columns:1fr}.svf3{grid-template-columns:1fr}}
 .svlv{display:flex;gap:12px;align-items:center;color:#1c1c1a!important}
+
+.svstep{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin-top:6px}.svstep b{width:22px;height:22px;border-radius:99px;background:#2e6b45;color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
+.mkpan .svq1,.mkpan textarea,.mkpan>input{margin:0;width:100%;box-sizing:border-box}
+.svnc{width:auto!important;margin:0!important;align-self:flex-start;font-size:13px}
+.svext{display:flex;flex-direction:column;gap:8px;background:#f7f7f5;border-radius:10px;padding:12px}.svext input{margin:0}.svext>button{width:auto;align-self:flex-end;margin:0}
+.mkpan .mkkind,.svfac,.svfacs .mkkind,.mkpan .dvcc,.svkinds .mkkind{height:auto!important;min-height:0!important;white-space:normal}
+.mkpan .dvcc{padding:10px 12px!important}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
