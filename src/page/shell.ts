@@ -1068,6 +1068,15 @@ input:focus,select:focus,textarea:focus{outline:2px solid #2e6b45!important;outl
 .cxautre{display:none;margin-top:8px}.cx4:has(#cr-af3:checked) .cxautre{display:block}
 .cxopt{display:flex!important;gap:10px;align-items:flex-start;border:2px solid #e6e6e1;border-radius:12px;padding:12px 14px;cursor:pointer;margin:0;background:#fff}.cxopt input{width:18px!important;height:18px;margin:2px 0 0!important;flex:none;accent-color:#2e6b45}.cxopt span{display:flex;flex-direction:column;gap:2px}.cxopt b{font-size:14px}.cxopt i{font-style:normal;font-size:12px;color:#6b6b66}.cxopt:has(input:checked){border-color:#2e6b45;background:#f3f8f3}
 .cx4 .cxdate{margin-top:0}
+.pxb{display:flex;flex-direction:column;gap:10px;margin-top:10px}.pxh b{font-size:15px}
+.pxm{display:grid;gap:6px}.pxm>div{border-radius:10px;padding:8px 10px;background:#f7f7f5;display:flex;flex-direction:column;gap:2px}.pxm span{font-size:11px;color:#6b6b66;font-weight:600}.pxm b{font-size:17px}.pxm .due{background:#fff1db}.pxm .due b{color:#8a5a00}
+.pxl{font-size:12px;font-weight:700;color:#55554f;margin-top:2px}.pxrow{display:flex;gap:6px;align-items:center}.pxrow input{flex:1;margin:0;min-height:40px}.pxu{flex:none}.pxc{font-size:12px;min-height:16px}
+.pxt{display:grid;grid-template-columns:1fr 1fr;gap:6px}.pxt button{display:flex!important;flex-direction:column;align-items:center;gap:2px;margin:0;min-height:0!important;padding:10px 4px!important;border-radius:10px!important;border:2px solid #e6e6e1!important;background:#fff!important;color:#1c1c1a!important}.pxt button.on{border-color:#2e6b45!important;background:#f3f8f3!important}.pxt span{font-size:18px}.pxt b{font-size:13px}
+.pxesp{border-radius:10px;background:#f7f7f5;padding:10px;display:flex;flex-direction:column;gap:6px}.pxesp input{margin:0}.pxesp b{font-size:14px;color:#b42318}
+.pxsplit{width:auto!important;margin:0!important;text-align:left;font-size:13px}.pxpart{display:grid;grid-template-columns:1fr 100px 24px;gap:6px;align-items:center}.pxpart select,.pxpart input{margin:0}.pxpart .link{width:auto;margin:0}.pxrow2{display:flex;justify-content:space-between}.pxrow2 .link{width:auto;margin:0;font-size:13px}
+.pxb .cxgo{margin-top:2px}.pxtk{margin:2px 0}.pxfiche .pxb{max-width:520px}.pxfiche .cxgo{width:100%;min-height:52px}
+.clomv{margin:10px 0}.clomvr{display:grid;grid-template-columns:90px 90px 1fr 24px;gap:6px;align-items:center;font-size:13px;padding:4px 0}.clomvr .link{width:auto;margin:0}
+.clolaisse{display:flex;justify-content:space-between;align-items:center;border-radius:12px;background:#f3f8f3;border:2px solid #2e6b45;padding:10px 14px;margin:8px 0}.clolaisse>b{font-size:20px}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;

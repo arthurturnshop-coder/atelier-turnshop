@@ -29,11 +29,12 @@ const COMPTES: [string, string, string][] = [
   ["530", "Caisse", "tresorerie"],
   ["471", "Compte d'attente (entrées / sorties de caisse à affecter)", "tiers"],
   ["4198", "Bons d'achat et avoirs à honorer", "tiers"],
+  ["4671", "Alma : paiements en plusieurs fois à recevoir", "tiers"],
 ];
 const DEFAUTS: [string, string][] = [
   ["piece", "707"], ["article", "707"], ["trottinette", "707100"], ["main_oeuvre", "706"], ["consommable", "606"], ["port", "708"], ["remise", "709"],
   ["piece_achetee", "607"], ["tva_collectee", "44571"], ["tva_deductible", "44566"], ["acompte", "4191"],
-  ["carte", "511"], ["especes", "530"], ["virement", "512"], ["en_ligne", "512"],
+  ["carte", "511"], ["especes", "530"], ["virement", "512"], ["en_ligne", "512"], ["alma", "4671"],
 ];
 for (const [code, libelle, type] of COMPTES) await sql`INSERT INTO comptes_compta (code, libelle, type) VALUES (${code}, ${libelle}, ${type}) ON CONFLICT (code) DO NOTHING`;
 for (const [cle, code] of DEFAUTS) await sql`INSERT INTO comptes_defauts (cle, code) VALUES (${cle}, ${code}) ON CONFLICT (cle) DO NOTHING`;
@@ -153,7 +154,7 @@ app.get("/api/compta/export", async (c) => {
     e(cpt, `Reversement dépôt-vente DV#${r.id} (${r.reverse_moyen})`, 0, r.reverse_cents);
   }
   // Remboursements clients : on annule la vente (remise 709 + TVA) ou l'acompte (4191) ; le moyen de remboursement sort de la caisse / banque / bons d'achat.
-  const cptMoyen = (m: string) => (m === "especes" ? def.get("especes") ?? "530" : m === "carte" ? def.get("carte") ?? "511" : m === "bon" ? "4198" : def.get("virement") ?? "512");
+  const cptMoyen = (m: string) => (m === "especes" ? def.get("especes") ?? "530" : m === "carte" ? def.get("carte") ?? "511" : m === "bon" ? "4198" : m === "alma" ? def.get("alma") ?? "4671" : def.get("virement") ?? "512");
   const rb = (await sql`SELECT r.id, r.cree_le, r.montant_cents, r.moyen, r.vente_id, COALESCE(r.magasin, rep.magasin) AS mag, c.prenom, c.nom FROM remboursements r LEFT JOIN reparations rep ON rep.id = r.reparation_id LEFT JOIN clients c ON c.id = r.client_id
     WHERE (r.cree_le AT TIME ZONE 'Europe/Paris')::date BETWEEN ${du}::date AND ${au}::date AND (${mg}::text IS NULL OR COALESCE(r.magasin, rep.magasin) IS NULL OR COALESCE(r.magasin, rep.magasin) = ${mg}) ORDER BY r.id`) as any[];
   for (const r of rb) {

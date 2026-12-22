@@ -401,7 +401,7 @@ async function encaisserCorps(c: any, cle: string) {
     moyen: String(p.moyen ?? ""),
     cents: Math.max(0, Math.round((Number(String(p.montant ?? "0").replace(",", ".")) || 0) * 100)),
   })).filter((p: any) => p.cents > 0);
-  if (paiements.some((p: any) => !["carte", "especes", "virement", "bon_achat"].includes(p.moyen))) throw new AppError(400, "Moyen de paiement inconnu.");
+  if (paiements.some((p: any) => !["carte", "especes", "virement", "alma", "bon_achat"].includes(p.moyen))) throw new AppError(400, "Moyen de paiement inconnu.");
   let renduCents = 0;
   {
     const brutPaye = paiements.reduce((s: number, p: any) => s + p.cents, 0);

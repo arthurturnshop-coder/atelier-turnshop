@@ -263,13 +263,7 @@ function acompteHtml(f){
     var dueR=Math.max(0,due-acsSum());
     var def=ACV!==null?ACV:(dueR>0?String(dueR/100).replace(".",","):"");
     var MN={carte:"💳 Carte",especes:"💶 Espèces",virement:"🏦 Virement"};
-    h+="<div class='step' style='margin-top:14px'>Encaisser (acompte ou solde)</div>"
-      +(ACS.length?"<div class='card' style='margin:6px 0'><div class='muted'>Déjà saisi (plusieurs moyens) :</div>"+ACS.map(function(x,i){return"<div class='hrow'><span>"+MN[x.moyen]+" · <b>"+eur(x.cents)+"</b></span><button class='link' data-act='acRetire' data-i='"+i+"'>✕ retirer</button></div>"}).join("")+"<div class='muted'>Reste à saisir ci-dessous : choisis le moyen suivant.</div></div>":"")
-      +moyBtns(ACM,"acMoy")
-      +"<div class='dl'><input id='ac-m' style='flex:0 0 180px;width:180px' placeholder='Montant €' value='"+esc(def)+"'><button class='sec' data-act='acPlus' title='Une partie en carte, une autre en espèces…'>➕ Ajouter et payer le reste avec un autre moyen</button>"
-      +(dueR>0?"<button class='sec' data-act='acSolde' data-v='"+String(dueR/100).replace(".",",")+"'>Solde : "+eur(dueR)+"</button>"+(net===0&&dueR>=200&&!ACS.length?"<button class='sec' data-act='acSolde' data-v='"+String(Math.round(due/2)/100).replace(".",",")+"'>50 % : "+eur(Math.round(due/2))+"</button>":""):"")+"</div>"
-      +(ACM==="especes"?"<div class='dl'><input id='ac-r' style='flex:0 0 300px;width:300px' placeholder='Espèces remises par le client €' value='"+esc(ACR)+"'><div id='ac-rendu' class='big' style='color:#b00;margin:0'></div></div>":"")
-      +"<button data-act='acompte' data-id='"+f.id+"' style='width:100%;min-height:52px'>Encaisser le paiement</button>";
+    h+="<div class='pxfiche'>"+payBox({ctx:"fiche"+f.id,titre:"Encaisser (acompte ou solde)",libre:true,base:dueR,resteLib:"le reste à payer",mlab:"Montant à encaisser",go:function(c){return c?"Encaisser "+eur(c):"Encaisser"},goAct:"acompte",goData:" data-id='"+f.id+"'"})+"</div>";
     if(!CPOP&&tot>0&&(f.devis.lignes||[]).length)h+="<div class='step' style='margin-top:14px'>Facture finale</div>"
       +"<button data-act='acSolder' data-id='"+f.id+"' style='width:100%;min-height:52px'>"+(due>0?"✅ Encaisser le solde ("+eur(due)+") et facturer":"✅ Facturer (déjà soldé)")+"</button>"
       +"<div class='muted'>Les acomptes sont déduits automatiquement. Offres ou cagnotte à appliquer ? <button class='link' data-act='facturer' data-id='"+f.id+"'>Passer en caisse</button> (tu pourras revenir sur la fiche depuis l'Atelier).</div>";
