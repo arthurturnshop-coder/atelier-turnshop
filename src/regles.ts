@@ -23,7 +23,7 @@ export const DELAIS: Record<string, Delai> = {
   cmdc_rappel2: { l: "Dernier rappel après", u: "jours", def: 6, min: 1, max: 30 },
   cmdc_garde: { l: "Commande gardée", u: "jours", def: 7, min: 1, max: 60 },
   devis_relance_h: { l: "Relance après", u: "heures", def: 48, min: 6, max: 720 },
-  avis_h: { l: "Envoyée après", u: "heures", def: 24, min: 1, max: 720 },
+  avis_h: { l: "Envoyée après (case cochée à l'encaissement)", u: "heures", def: 12, min: 1, max: 720 },
   rdvweb_h: { l: "Annulée après", u: "heures", def: 48, min: 6, max: 720 },
   retour_demande: { l: "Demande reçue", u: "jours", def: 2, min: 1, max: 60 },
   retour_attente: { l: "Colis attendu", u: "jours", def: 10, min: 1, max: 60 },
@@ -84,6 +84,16 @@ export function T(cle: string, v: Record<string, string | number | null | undefi
   return s.replace(/\[([^\]]+)\]/g, (m, k) => (k in v ? String(v[k] ?? "") : m));
 }
 
+// 22/12/2026 : demande d'avis 12 h après l'encaissement (choix d'Antoine) au lieu de 24 h. Une seule fois.
+{
+  const [dej] = (await sql`SELECT 1 FROM reglages WHERE cle = 'seed_avis_12h'`) as any[];
+  if (!dej) {
+    const [old] = (await sql`SELECT valeur FROM reglages WHERE cle = 'regle:avis_h'`) as any[];
+    if (old) await sql`UPDATE reglages SET valeur = '12' WHERE cle = 'regle:avis_h'`;
+    await sql`INSERT INTO regles_journal (cle, avant, apres, par) VALUES ('avis_h', ${old ? String(old.valeur) : "24"}, '12', 'Mise à jour FS')`.catch(() => {});
+    await sql`INSERT INTO reglages (cle, valeur) VALUES ('seed_avis_12h', '1') ON CONFLICT (cle) DO NOTHING`;
+  }
+}
 await charger();
 
 type Regle = { id: string; fam: string; nom: string; quand: string; fait: string; brevo?: string; section?: [string, string]; delais?: string[]; textes?: string[]; info?: string };
@@ -94,7 +104,7 @@ const REGLES: Regle[] = [
   { id: "cmd", fam: "msg", nom: "Commande client arrivée + rappels", quand: "une commande client est reçue en boutique", fait: "message « votre commande vous attend », 1er rappel puis dernier rappel ; une fois le délai passé, tâche pour l'équipe. Rien n'est envoyé dès que la commande est remise.", brevo: "piece", delais: ["cmdc_rappel1", "cmdc_rappel2", "cmdc_garde"], textes: ["msg_cmd", "msg_cmd_rappel1", "msg_cmd_rappel2"], info: "Ces messages suivent le réglage « Pièce arrivée »." },
   { id: "pret", fam: "msg", nom: "Trottinette prête", quand: "la prise en charge passe « prêt » (atelier, ou « Réparée » sur un ticket SAV)", fait: "message « votre trottinette est prête ».", brevo: "pret", textes: ["msg_pret"] },
   { id: "garde", fam: "msg", nom: "Gardiennage", quand: "une trottinette prête n'est pas récupérée (dimanche et lundi ne comptent pas)", fait: "message le dernier jour gratuit, puis chaque semaine avec les frais ; une fois le délai d'abandon passé : considérée abandonnée, message + tâche.", brevo: "garde", delais: ["garde_gratuit", "garde_prix", "garde_abandon"], textes: ["msg_garde_dernier", "msg_garde_hebdo", "msg_abandon"], info: "Le prix par jour est aussi celui facturé en caisse." },
-  { id: "avis", fam: "msg", nom: "Demande d'avis", quand: "une prise en charge est récupérée, ou après une vente", fait: "message avec le lien d'avis Google et la récompense.", brevo: "avis", delais: ["avis_h"], textes: ["msg_avis"] },
+  { id: "avis", fam: "msg", nom: "Demande d'avis", quand: "la case « Demander un avis Google » est cochée à l'encaissement", fait: "message avec le lien d'avis Google et la récompense.", brevo: "avis", delais: ["avis_h"], textes: ["msg_avis"] },
   { id: "devis", fam: "msg", nom: "Relance du devis", quand: "un devis envoyé par email reste sans réponse", fait: "un email de relance au client, une seule fois.", delais: ["devis_relance_h"], info: "Toujours active. Le texte est celui de l'email du devis, avec « Rappel »." },
   { id: "anniv", fam: "msg", nom: "Anniversaire client", quand: "1 an après la création de la fiche client", fait: "email avec l'offre révision.", brevo: "anniv", textes: ["msg_anniv"], info: "Prix de la révision offerte : 39,90 € (fixe, utilisé aussi en caisse)." },
   { id: "bon", fam: "msg", nom: "Bon d'achat qui expire", quand: "un bon d'achat a encore un solde", fait: "email 6 mois, 3 mois puis 1 mois avant la fin.", brevo: "bonexp", textes: ["msg_bon"], info: "Validité des bons : 12 mois (fixe, utilisée aussi en caisse)." },

@@ -214,7 +214,7 @@ function vFiche(){
     +"<details class='card fxmsg'><summary>Envoyer un message au client (e-mail ou SMS)</summary>"+msgCard(f)+"</details>"
     +"<div class='card fxhist'><div class='fxh2'><b>Historique</b></div>"+(f.journal||[]).slice().reverse().map(function(j){return"<div class='hist'><span class='muted'>"+esc(dayHour(j.date))+"</span> "+esc(j.texte)+"</div>"}).join("")
     +"<div class='fxnote'><input id='fn' placeholder='Ajouter une note à l historique'><button class='sec' data-act='addNote' data-id='"+f.id+"'>Ajouter</button></div></div>"
-    +"</div><div class='fxcaisse'><div class='card fxdevis'><div class='fxh2'><b>Devis et caisse</b><span class='muted'>Prix TTC</span></div>"+devisHtml(f)+"</div></div></div></div>";
+    +"</div><div class='fxcaisse'><div class='card fxdevis'><div class='fxh2'><b>Devis et caisse</b><span class='muted'>Prix TTC</span></div>"+gesteBandeau(f.customerId,"fiche")+devisHtml(f)+"</div></div></div></div>";
   app.innerHTML=h}
 function cmdCard(f){
   if(!f.commandes||!f.commandes.length)return"";
@@ -274,7 +274,7 @@ function acsSum(){return ACS.reduce(function(s,x){return s+x.cents},0)}
 // Encaisser depuis la fiche : même encadré que partout, avec le choix Acompte / Encaisser (facture finale).
 function ficheEncaisser(f){var P=payInfo(f),a=P.a,due=Math.max(0,P.due);
   if(a.facture||!(f.devis.lignes||[]).length||P.tot<=0)return"";
-  return"<div class='pxfiche'>"+payBox({ctx:"fiche"+f.id,titre:"Encaisser",modes:[["ac","Acompte","facture d'acompte"],["enc","Encaisser","facture finale"]],defMode:"enc",base:due,resteLib:"le reste à payer",mlab:"Montant de l'acompte",encTotal:due,encLab:P.net>0?"le reste à payer (acomptes déduits)":"tout le devis",
+  return"<div class='pxfiche'>"+payBox({ctx:"fiche"+f.id,titre:"Encaisser",avis:true,modes:[["ac","Acompte","facture d'acompte"],["enc","Encaisser","facture finale"]],defMode:"enc",base:due,resteLib:"le reste à payer",mlab:"Montant de l'acompte",encTotal:due,encLab:P.net>0?"le reste à payer (acomptes déduits)":"tout le devis",
     go:function(c,m){return m==="enc"?(due>0?"Encaisser "+eur(due)+" et facturer":"Facturer (déjà soldé)"):(c?"Encaisser l'acompte de "+eur(c):"Encaisser l'acompte")},goAct:"pxFicheGo",goData:" data-id='"+f.id+"'",
     sec:"<div class='cxlinks'><button class='link' data-act='facturer' data-m='paiement' data-id='"+f.id+"'>Passer en caisse (offres, cagnotte)</button></div>"})+"</div>"}
 function acompteHtml(f){

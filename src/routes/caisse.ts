@@ -5,7 +5,8 @@ import { lireParametres } from "./parametres";
 import { shopifyRead, shopifyMutate } from "../shopify";
 import { infosTicket } from "./ticket";
 import { commandesActives, creerCommandeShopify } from "./commandes";
-import { envoyerAvis } from "../automatisations";
+import { programmerAvis } from "../automatisations";
+import { utiliserGeste } from "./gestes";
 import { remiseMulti } from "./prestations";
 import { avantagesActifs, contexteClient, estApplicable, remiseDe } from "./avantages";
 import { AppError, clean, signature, magDe } from "../util";
@@ -482,7 +483,10 @@ async function encaisserCorps(c: any, cle: string) {
     if (rem.length) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${reparationId}, 'note', ${`Facturé en caisse : pièce(s) remise(s) au client (${rem.map((x) => x.libelle).join(", ")})${signature(c)}`})`;
   }
   if (await commandesActives()) await creerCommandeShopify(v.id);
-  if (clientId) void envoyerAvis(v.id);
+  // Avis Google : seulement si le vendeur a coché la case (plus d'envoi automatique après chaque vente).
+  if (clientId && b.avis === true) { try { await programmerAvis(v.id, vendeur ?? ""); } catch { /* ignoré */ } }
+  // Gestes commerciaux ajoutés au panier : marqués utilisés sur cette vente.
+  if (clientId && Array.isArray(b.gesteIds)) for (const gid of b.gesteIds.slice(0, 5)) { try { await utiliserGeste(Number(gid), vendeur ?? "", { venteId: v.id, reparationId: Number(b.repairId) > 0 ? Number(b.repairId) : null }); } catch { /* ignoré */ } }
   const [vv] = (await sql`SELECT v.*, trim(cl.prenom || ' ' || cl.nom) AS client_nom FROM ventes v LEFT JOIN clients cl ON cl.id = v.client_id WHERE v.id = ${v.id}`) as any[];
   return c.json({ id: v.id, message: "Vente enregistrée." + (renduCents ? " Monnaie à rendre au client : " + (renduCents / 100).toFixed(2).replace(".", ",") + " €." : ""), renduCents, totalCents, remiseCents, vente: await detailVente(vv) });
 }

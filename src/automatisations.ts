@@ -9,6 +9,29 @@ import { D, T, euros, actif } from "./regles";
 
 // Textes des messages envoyés aux clients.
 
+// Demandes d'avis Google : ne partent que si le vendeur a coché « Demander un avis Google » à l'encaissement.
+// Envoi X h après (Règles automatiques, « Demande d'avis »), jamais la nuit : entre 9 h et 20 h (heure de Paris), sinon à 9 h.
+await sql`CREATE TABLE IF NOT EXISTS avis_demandes (id SERIAL PRIMARY KEY, client_id INTEGER NOT NULL, magasin TEXT, vente_id INTEGER, reparation_id INTEGER,
+  envoi_le TIMESTAMPTZ NOT NULL, statut TEXT NOT NULL DEFAULT 'programme', cree_le TIMESTAMPTZ NOT NULL DEFAULT now(), cree_par TEXT)`;
+function heureParis(d: Date) { const p = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }).format(d); return Number(p.replace(/\D/g, "")) % 24; }
+export function heureEnvoiAvis(depuis = new Date()): Date {
+  const t = new Date(depuis.getTime() + D("avis_h") * 3600_000);
+  if (t.getUTCMinutes() || t.getUTCSeconds() || t.getUTCMilliseconds()) { t.setUTCMinutes(0, 0, 0); t.setTime(t.getTime() + 3600_000); } // arrondi à l'heure suivante
+  for (let i = 0; i < 30 && (heureParis(t) < 9 || heureParis(t) >= 20); i++) t.setTime(t.getTime() + 3600_000);
+  return t;
+}
+export async function programmerAvis(venteId: number, par: string) {
+  const [v] = (await sql`SELECT id, client_id, magasin, reparation_id FROM ventes WHERE id = ${venteId}`) as any[];
+  if (!v?.client_id) return null;
+  const quand = heureEnvoiAvis();
+  await sql`INSERT INTO avis_demandes (client_id, magasin, vente_id, reparation_id, envoi_le, cree_par) VALUES (${v.client_id}, ${v.magasin ?? null}, ${v.id}, ${v.reparation_id ?? null}, ${quand.toISOString()}, ${par})`;
+  if (v.reparation_id) {
+    await sql`UPDATE reparations SET avis_statut = 'programme', avis_envoi_le = NULL WHERE id = ${v.reparation_id} AND avis_statut <> 'envoye'`;
+    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${v.reparation_id}, 'avis', ${"Demande d'avis Google cochée à l'encaissement : part le " + quand.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + (par ? " (" + par + ")" : "")})`;
+  }
+  return quand;
+}
+
 export async function envoyerAvis(venteId: number) {
   const [v] = (await sql`SELECT v.id, v.client_id, v.magasin, v.reparation_id, c.prenom FROM ventes v JOIN clients c ON c.id = v.client_id WHERE v.id = ${venteId}`) as any[];
   if (!v) return;
@@ -135,6 +158,14 @@ async function cycle() {
       if (!dej) await sql`INSERT INTO taches (texte, priorite, cree_par) VALUES (${texte}, true, 'Automatique')`;
     }
     if (auto.avis !== "off") {
+      const dues = (await sql`SELECT a.id, a.client_id, a.magasin, a.reparation_id, c.prenom FROM avis_demandes a JOIN clients c ON c.id = a.client_id WHERE a.statut = 'programme' AND a.envoi_le <= now() ORDER BY a.envoi_le LIMIT 20`) as any[];
+      for (const a of dues) {
+        const { avisUrl } = await infosTicket(a.magasin ?? null);
+        if (!avisUrl) continue;
+        const ok = await notifier("avis", { clientId: a.client_id, reparationId: null, sujet: "Votre avis sur TURN Shop", texte: T("msg_avis", { "prénom": a.prenom, lien: avisUrl }) });
+        await sql`UPDATE avis_demandes SET statut = ${ok ? "envoye" : "non_envoye"} WHERE id = ${a.id}`;
+        if (ok && a.reparation_id) await sql`UPDATE reparations SET avis_statut = 'envoye', avis_envoi_le = NULL WHERE id = ${a.reparation_id}`;
+      }
       const rows = (await sql`SELECT r.id, r.client_id, r.magasin, c.prenom FROM reparations r JOIN clients c ON c.id = r.client_id WHERE r.avis_statut = 'programme' AND r.avis_envoi_le <= now() AND r.supprime_le IS NULL LIMIT 20`) as any[];
       for (const r of rows) {
         const { avisUrl } = await infosTicket(r.magasin ?? null);

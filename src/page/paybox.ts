@@ -1,9 +1,9 @@
 export const PAYBOX = `// ---------- Encadré d'encaissement commun (accueil, nouvelle prise en charge, nouveau devis, fiche) ----------
 // Rien n'est pré-rempli. Carte ou espèces en grand ; virement et Alma dans « payer une partie avec un autre moyen ».
-var PX={ctx:"",mode:"",u:"eur",s:"",m:"carte",recu:"",split:false,parts:[]};
+var PX={ctx:"",mode:"",avis:false,u:"eur",s:"",m:"carte",recu:"",split:false,parts:[]};
 var PXMOY=[["carte","💳 Carte"],["especes","💶 Espèces"],["virement","🏦 Virement"],["alma","Alma (plusieurs fois)"]];
 var PXO=null;
-function pxReset(ctx,mode){PX={ctx:ctx,mode:mode||"",u:"eur",s:"",m:"carte",recu:"",split:false,parts:[]}}
+function pxReset(ctx,mode){PX={ctx:ctx,mode:mode||"",avis:false,u:"eur",s:"",m:"carte",recu:"",split:false,parts:[]}}
 // Acompte (montant libre) ou Encaisser (facture finale : montant = total ou reste à payer) ; « liv » : rien maintenant.
 function pxLibre(){var o=PXO||{};return o.modes?PX.mode==="ac":!!o.libre}
 function pxFixe(){var o=PXO||{};return o.modes?(PX.mode==="enc"?o.encTotal||0:0):o.total||0}
@@ -49,11 +49,13 @@ function payBox(o){if(PX.ctx!==o.ctx)pxReset(o.ctx,o.defMode||(o.modes?o.modes[0
       +"<div class='pxrow2'><button type='button' class='link' data-act='pxAdd'>+ Ajouter un moyen</button><button type='button' class='link' data-act='pxUnsplit'>Un seul moyen</button></div><div class='muted pxc' id='px-calc'>"+esc(pxCalc())+"</div><div class='muted' style='font-size:11px'>Alma = paiement en plusieurs fois (le client paie Alma, Alma nous verse la somme).</div>"}
   }
   if(o.tickets)h+=o.tickets;
+  if(o.avis&&(!o.modes||PX.mode==="enc"))h+="<label class='pxavis"+(PX.avis?" on":"")+"' data-act='pxAvis'><span class='pxcb'>"+(PX.avis?"✓":"")+"</span><span><b>📩 Demander un avis Google</b><br><span class='muted'>"+(PX.avis?"Le message part 12 h après l'encaissement (si c'est la nuit : à 9 h)":"À cocher si le client est content")+"</span></span></label>";
   h+="<button class='cxgo' id='px-go' data-act='"+o.goAct+"'"+(o.goData||"")+(o.busy?" disabled":"")+">"+esc(pxGoLib())+"</button>";
   if(o.sec)h+=o.sec;
   if(o.note)h+="<div class='muted' style='font-size:12px'>"+o.note+"</div>";
   return h+"</div>"}
 function pxMaj(){var a=document.getElementById("px-calc");if(a)a.textContent=pxCalc();var r=document.getElementById("px-rendu");if(r)r.textContent=pxRendu();var g=document.getElementById("px-go");if(g)g.textContent=pxGoLib()}
+ACTS.pxAvis=function(){PX.avis=!PX.avis;render()};
 ACTS.pxMode=function(b){PX.mode=b.dataset.v;PX.split=false;PX.parts=[];render()};
 ACTS.pxU=function(b){PX.u=b.dataset.u;render();var x=document.getElementById("px-s");if(x)x.focus()};
 ACTS.pxM=function(b){PX.m=b.dataset.m;render()};
@@ -66,7 +68,7 @@ document.addEventListener("input",function(e){var t=e.target;if(!t||!t.id)return
   else if(t.id.indexOf("px-pv")===0){var p=PX.parts[+t.dataset.i];if(p){p.v=t.value;pxMaj()}}});
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.id&&t.id.indexOf("px-pm")===0){var p=PX.parts[+t.dataset.i];if(p)p.m=t.value}});
 // Vérifie avant d'encaisser ; renvoie null si on doit s'arrêter.
-function payPret(o2){var r=payLire(),o=PXO||{};r.mode=PX.mode;
+function payPret(o2){var r=payLire(),o=PXO||{};r.mode=PX.mode;r.avis=!!(o.avis&&(!o.modes||PX.mode==="enc")&&PX.avis);window.PXAVIS={v:r.avis,t:Date.now()};
   if(PX.mode==="liv")return r;
   var fx=pxFixe();
   if(!pxLibre()&&fx<=0)return r; // déjà soldé : rien à encaisser
@@ -76,6 +78,8 @@ function payPret(o2){var r=payLire(),o=PXO||{};r.mode=PX.mode;
   return r}
 // Fiche : Acompte → facture d'acompte ; Encaisser → facture finale (acomptes déduits).
 ACTS.pxFicheGo=function(b){return PX.mode==="ac"?ACTS.acompte(b):ACTS.acSolder(b)};
+// Case avis cochée au dernier « Encaisser » (valable 3 min, puis oubliée).
+function pxAvisPris(){var a=window.PXAVIS;window.PXAVIS=null;return !!(a&&a.v&&Date.now()-a.t<180000)}
 // ---------- Planifier depuis la fiche : un calendrier, on touche le jour prévu pour la réparation ----------
 var PLC=null;
 function plcHtml(){var f=FICHE;if(!f||!PLC)return"";
@@ -88,7 +92,7 @@ function plcHtml(){var f=FICHE;if(!f||!PLC)return"";
   for(var j=1;j<=nb;j++){var iso=y+"-"+("0"+(m+1)).slice(-2)+"-"+("0"+j).slice(-2);
     h+="<button type='button' class='plcd"+(iso===cur?" on":"")+(iso===auj?" auj":"")+"' data-act='plcSet' data-v='"+iso+"'"+(iso<auj?" disabled":"")+">"+j+"</button>"}
   h+="</div><div class='muted' style='margin-top:8px'>"+(cur?"Prévue le <b>"+esc(echFr(cur))+"</b>":"Pas encore de date.")+"</div>"
-    +"<div class='cxlinks'>"+(cur?"<button class='link' data-act='plcSet' data-v=''>Retirer la date</button>":"")+"<button class='link' data-act='plcPlanning' data-id='"+f.id+"'>Placer à une heure précise dans le Planning</button></div></div>";
+    +"<div class='cxlinks'>"+(cur?"<button class='link' data-act='plcSet' data-v=''>Retirer la date</button>":"")+"<button class='link' data-act='fichePlanif' data-id='"+f.id+"'>Placer à une heure précise dans le Planning</button></div></div>";
   return h}
 function plcOuvrir(){var o=document.getElementById("plcpop");if(!PLC){if(o)o.remove();return}
   if(!o){o=document.createElement("div");o.id="plcpop";o.className="plcfond";o.addEventListener("click",function(e){if(e.target===o){PLC=null;plcOuvrir()}});document.body.appendChild(o)}
@@ -96,7 +100,78 @@ function plcOuvrir(){var o=document.getElementById("plcpop");if(!PLC){if(o)o.rem
 ACTS.plcOpen=function(){var f=FICHE;if(!f)return;var b=f.echeance?f.echeance.split("-"):null,t=new Date();PLC={y:b?+b[0]:t.getFullYear(),m:b?+b[1]-1:t.getMonth()};plcOuvrir()};
 ACTS.plcNav=function(b){PLC.m+=+b.dataset.v;if(PLC.m<0){PLC.m=11;PLC.y--}if(PLC.m>11){PLC.m=0;PLC.y++}plcOuvrir()};
 ACTS.plcX=function(){PLC=null;plcOuvrir()};
-ACTS.plcPlanning=function(b){PLC=null;plcOuvrir();ACTS.fichePlanif(b)};
 ACTS.plcSet=function(b){var f=FICHE;if(!f)return;var v=b.dataset.v;
   api("/reparations/echeance",{id:f.id,date:v}).then(function(){PLC=null;plcOuvrir();toastOk(v?"Réparation prévue le "+echFr(v):"Date retirée");return recharger(f.id)}).catch(function(e){alert(e.message)})};
+// ---------- Gestes commerciaux (compte client) + case « Demander un avis Google » ----------
+var GST={},GSF=null;
+function gstCharge(cid){if(!cid)return null;if(GST[cid]===undefined){GST[cid]=null;api("/gestes?clientId="+cid).then(function(d){GST[cid]=d},function(){GST[cid]={gestes:[],enAttente:[]}}).then(function(){render()})}return GST[cid]}
+function gstRecharge(cid){delete GST[cid];gstCharge(cid)}
+function gstDe(cid){var d=GST[cid];return d?d.enAttente:[]}
+function gstQui(g){return"offert par "+(g.creePar||"?")+" le "+day(g.creeLe)+(g.jusquAu?" · jusqu'au "+echFr(g.jusquAu):"")}
+// Encadré jaune quand le client revient : à l'accueil (ctx caisse) ou sur la fiche (ctx fiche).
+function gesteBandeau(cid,ctx){var L=gstCharge(cid)?gstDe(cid):[];if(!L.length)return"";
+  return L.map(function(g){var dejà=ctx==="caisse"&&PAN.some(function(l){return l.gesteId===g.id});
+    return"<div class='gstban'><span class='gsti'>🎁</span><div class='gstt'><b>"+esc(g.titre)+"</b><div class='muted'>"+esc(g.raison)+" · "+esc(gstQui(g))+"</div></div>"
+      +(dejà?"<span class='tag ok'>Ajouté ✓</span>":"<button data-act='gstUse' data-id='"+g.id+"' data-cid='"+cid+"' data-ctx='"+ctx+"'>"+(g.genre==="presta"?"Ajouter (0 €)":"Appliquer")+"</button>")+"</div>"}).join("")}
+function gstEurTxt(c){return (c/100).toFixed(2).replace(".",",")}
+ACTS.gstUse=async function(b){var cid=+b.dataset.cid,g=gstDe(cid).filter(function(x){return x.id===+b.dataset.id})[0];if(!g)return;
+  if(b.dataset.ctx==="caisse"){
+    if(g.genre==="presta"){PAN.push({libelle:g.presta+" (geste commercial)",quantite:1,prix:gstEurTxt(g.valeurCents),type:"main_oeuvre",remT:"pct",remV:"100",gesteId:g.id})}
+    else{var L=PAN.filter(function(l){return !l.trott&&!l.gesteId});if(!L.length){alert("Ajoute d'abord au panier ce que le client prend : la remise s'applique dessus.");return}
+      if(g.genre==="pct")L.forEach(function(l){l.remT="pct";l.remV=String(g.pct)});
+      else{var m=L.slice().sort(function(a,c){return c.quantite*pxCents(c.prix)-a.quantite*pxCents(a.prix)})[0],base=m.quantite*pxCents(m.prix);m.remT="eur";m.remV=gstEurTxt(Math.min(base,g.valeurCents))}
+      L[0].gesteId=g.id}
+    render();return}
+  var f=FICHE;if(!f)return;
+  try{var L2=(f.devis.lignes||[]);
+    if(g.genre==="presta"){var d=await api("/devis/ligne",{repairId:f.id,type:"main_oeuvre",libelle:g.presta+" (geste commercial)",quantite:1,prix:gstEurTxt(g.valeurCents)});
+      var nl=(d.devis.lignes||[]).filter(function(l){return l.libelle===g.presta+" (geste commercial)"}).sort(function(a,c){return c.id-a.id})[0];
+      if(nl&&g.valeurCents>0)await api("/devis/ligne/remise",{id:nl.id,valeur:"100%"})}
+    else{var LL=L2.filter(function(l){return !/^Livraison à domicile/i.test(l.libelle)});if(!LL.length){alert("Ajoute d'abord les lignes du devis : la remise s'applique dessus.");return}
+      if(g.genre==="pct"){for(var i=0;i<LL.length;i++)await api("/devis/ligne/remise",{id:LL[i].id,valeur:g.pct+"%"})}
+      else{var mm=LL.slice().sort(function(a,c){return c.quantite*(c.origineCents||c.prixCents)-a.quantite*(a.origineCents||a.prixCents)})[0],pu=mm.origineCents||mm.prixCents;
+        await api("/devis/ligne/remise",{id:mm.id,valeur:gstEurTxt(Math.min(pu,Math.round(g.valeurCents/Math.max(1,mm.quantite))))})}}
+    await api("/gestes/utiliser",{id:g.id,reparationId:f.id});gstRecharge(cid);toastOk("Geste commercial appliqué au devis");await recharger(f.id)}catch(e){alert(e.message)}};
+
+// Bloc du compte client : historique + bouton « Offrir un geste ».
+var GSTET={attente:["En attente","warn"],utilise:["Utilisé","ok"],annule:["Annulé",""],expire:["Expiré",""]};
+function gestesBloc(cid){var d=gstCharge(cid);
+  var h="<div class='gstbloc'><div class='gsth'><b>🎁 Gestes commerciaux</b><button data-act='gstOffrir' data-cid='"+cid+"'>🎁 Offrir un geste</button></div>";
+  if(d===null)return h+"<div class='muted'>Chargement…</div></div>";
+  if(!d.gestes.length)h+="<div class='muted'>Aucun geste commercial pour ce client.</div>";
+  d.gestes.forEach(function(g){var e=GSTET[g.etat]||["",""];
+    h+="<div class='gstrow'><span class='tag "+e[1]+"'>"+e[0]+"</span><span class='gstl'><b>"+esc(g.titre)+"</b> · "+esc(g.raison)+"<br><span class='muted'>"+esc(gstQui(g))
+      +(g.utiliseLe?" · utilisé le "+esc(day(g.utiliseLe))+(g.utilisePar?" par "+esc(g.utilisePar):"")+(g.reparationId?" ("+esc(pcn(g.reparationId))+")":""):"")
+      +(g.annuleLe?" · annulé : "+esc(g.annuleRaison):"")+"</span></span>"
+      +(estResp()&&g.etat==="attente"?"<button class='link' data-act='gstAnnule' data-id='"+g.id+"' data-cid='"+cid+"'>Annuler</button>":"")
+      +(estResp()&&g.etat==="utilise"?"<button class='link' data-act='gstRemet' data-id='"+g.id+"' data-cid='"+cid+"'>Remettre en attente</button>":"")+"</div>"});
+  return h+"</div>"}
+ACTS.gstAnnule=async function(b){var r=prompt("Pourquoi annuler ce geste ?");if(!r)return;try{await api("/gestes/annuler",{id:+b.dataset.id,raison:r});gstRecharge(+b.dataset.cid)}catch(e){alert(e.message)}};
+ACTS.gstRemet=async function(b){if(!confirm("Remettre ce geste en attente ? Pense à retirer la ligne offerte du devis si besoin."))return;try{await api("/gestes/annuler",{id:+b.dataset.id,remettre:true});gstRecharge(+b.dataset.cid)}catch(e){alert(e.message)}};
+
+// Fenêtre « Offrir un geste commercial ».
+function gstFormHtml(){var F=GSF,P=(PRESTA?PRESTA.prestations:[]).filter(function(x){return x.actif});
+  var h="<div class='card gstform'><div class='gsth'><b>🎁 Offrir un geste commercial</b><button class='link' data-act='gstFerme'>Fermer</button></div>"
+    +"<div class='muted'>"+esc(F.nom||"")+"</div><div class='gstsec'>On offre</div><div class='gstseg'>"
+    +[["presta","Une prestation","ex : révision"],["eur","Un montant","en €, au prochain passage"],["pct","Une remise","en %, au prochain passage"]].map(function(x){return"<button type='button' class='"+(F.genre===x[0]?"on":"")+"' data-act='gstGenre' data-v='"+x[0]+"'><b>"+x[1]+"</b><span>"+x[2]+"</span></button>"}).join("")+"</div>";
+  if(F.genre==="presta"){h+="<div class='gstsec'>Quelle prestation</div>";
+    if(!PRESTA)h+="<div class='muted'>Chargement des prestations…</div>";
+    else h+="<select id='gs-p'><option value=''>Choisir…</option>"+P.map(function(x){return"<option value='"+x.id+"'"+(String(F.pid)===String(x.id)?" selected":"")+">"+esc(x.nom)+" · "+eur(x.prixCents||0)+"</option>"}).join("")+"</select><div class='muted'>La main-d'œuvre de la prestation est offerte. Les pièces éventuelles restent payantes.</div>"}
+  else h+="<div class='gstsec'>"+(F.genre==="eur"?"Montant offert (€)":"Remise (%)")+"</div><input id='gs-v' inputmode='decimal' placeholder='"+(F.genre==="eur"?"ex : 15":"ex : 20")+"' value='"+esc(F.v||"")+"'>";
+  h+="<div class='gstsec'>Pourquoi (obligatoire)</div><input id='gs-r' placeholder='ex : réparation du 22/12 mal faite' value='"+esc(F.r||"")+"'>"
+    +"<div class='gstsec'>Valable jusqu'au (facultatif)</div><input id='gs-j' type='date' value='"+esc(F.j||"")+"'>"
+    +"<button class='cxgo' data-act='gstSave'"+(F.busy?" disabled":"")+">Offrir</button><div class='muted'>Enregistré au nom de "+esc(PRENOM||"")+". FS le proposera quand le client reviendra (accueil ou fiche de sa prise en charge).</div></div>";
+  return h}
+function gstLire(){var F=GSF;if(!F)return;var e;if(e=document.getElementById("gs-p"))F.pid=e.value;if(e=document.getElementById("gs-v"))F.v=e.value;if(e=document.getElementById("gs-r"))F.r=e.value;if(e=document.getElementById("gs-j"))F.j=e.value}
+function gstOuvrir(){var o=document.getElementById("gstpop");if(!GSF){if(o)o.remove();return}
+  if(!o){o=document.createElement("div");o.id="gstpop";o.className="plcfond";o.addEventListener("click",function(e){if(e.target===o){GSF=null;gstOuvrir()}});document.body.appendChild(o)}
+  o.innerHTML=gstFormHtml()}
+ACTS.gstOffrir=function(b){var cid=+b.dataset.cid;GSF={cid:cid,nom:(typeof CUR!=="undefined"&&CUR&&CUR.id===cid)?((CUR.prenom||"")+" "+(CUR.nom||"")).trim():"",genre:"presta",pid:"",v:"",r:"",j:""};prestaLoad();gstOuvrir();
+  if(!PRESTA){var t=setInterval(function(){if(PRESTA||!GSF){clearInterval(t);if(GSF)gstOuvrir()}},300)}};
+ACTS.gstFerme=function(){GSF=null;gstOuvrir()};
+ACTS.gstGenre=function(b){gstLire();GSF.genre=b.dataset.v;gstOuvrir()};
+ACTS.gstSave=async function(){gstLire();var F=GSF;if(!F||F.busy)return;var body={clientId:F.cid,genre:F.genre,raison:F.r,jusquAu:F.j};
+  if(F.genre==="presta"){var x=(PRESTA?PRESTA.prestations:[]).filter(function(p){return String(p.id)===String(F.pid)})[0];if(!x){alert("Choisis la prestation offerte.");return}body.presta=x.nom;body.prixCents=x.prixCents||0}
+  else body.valeur=F.v;
+  F.busy=true;try{var d=await api("/gestes",body);GSF=null;gstOuvrir();gstRecharge(F.cid);toastOk(d.message)}catch(e){F.busy=false;gstOuvrir();alert(e.message)}};
 `;
