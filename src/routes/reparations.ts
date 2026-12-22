@@ -1,4 +1,5 @@
 import { tagPrixManuel } from "../shopify";
+import { syncTickets } from "./savu";
 import { app } from "../app";
 import { AVIS_DELAI_HEURES, STATUTS } from "../config";
 import { lireTicket } from "./ticket";
@@ -256,6 +257,7 @@ app.post("/api/reparations", async (c) => {
   if (clean(b.notePrivee, 1000)) await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${r.id}, 'note', ${"🔒 Commentaire privé : " + clean(b.notePrivee, 1000) + signature(c)})`;
   const statutDepart = ["à faire", "diagnostic", "en attente de pièce"].includes(b.statut) ? b.statut : "à faire";
   await sql`UPDATE reparations SET statut = ${statutDepart} WHERE id = ${r.id}`;
+  if (b.sousGarantie === true) await syncTickets().catch(() => {}); // prise en charge créée sous garantie : ticket SAV tout de suite
   if (b.repday === true) await sql`UPDATE reparations SET repday = true WHERE id = ${r.id}`;
   if (/^\d{4}-\d{2}-\d{2}$/.test(b.echeance ?? "")) await sql`UPDATE reparations SET echeance = ${b.echeance} WHERE id = ${r.id}`;
   if (clean(b.codeAcces, 60)) await sql`UPDATE trottinettes SET code_acces = ${clean(b.codeAcces, 60)} WHERE id = ${trottId}`;
@@ -333,6 +335,7 @@ app.post("/api/reparations/maj", async (c) => {
   if (typeof b.sousGarantie === "boolean" && b.sousGarantie !== (r.sous_garantie === true)) {
     await sql`UPDATE reparations SET sous_garantie = ${b.sousGarantie}, maj_le = now() WHERE id = ${id}`;
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'statut', ${(b.sousGarantie ? "Marquée sous garantie" : "Garantie retirée") + signature(c)})`;
+    if (b.sousGarantie) await syncTickets().catch(() => {}); // crée le ticket SAV rattaché à cette prise en charge
     touche = true;
   }
   if (typeof b.affairesAutre === "string") {

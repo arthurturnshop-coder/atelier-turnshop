@@ -168,62 +168,179 @@ ACTS.cUpsAdd=function(b){var u=(UPS||[]).filter(function(x){return x.id===+b.dat
 var FBUSY=false;
 ["cEncaisser","acSolder","acompte"].forEach(function(n){var o=ACTS[n];ACTS[n]=async function(b){if(FBUSY)return;FBUSY=true;try{return await o(b)}finally{FBUSY=false}}});
 
-// ---------- SAV : une seule liste (prises en charge Garantie, dossiers SAV des ventes, retours du site) ----------
-var SVU={d:null,busy:false,vue:"cours",et:"cours",ty:"tous",q:"",nouv:false,legacy:false,msg:""},SVUR=null,SVURT=0;
+// ---------- SAV : tickets (liste + fiche) ----------
+var SVU={d:null,busy:false,vue:"cours",et:"cours",ty:"tous",q:"",nouv:null,legacy:false,msg:"",fiche:0,fd:null,facs:null,mail:null,msgCli:-1,tpl:null,four:null},SVUR=null,SVURT=0;
 var SVTY={pose:["🔧 Pièce posée","#1d4f91","#eaf1fb"],achat:["🛒 Pièce achetée","#6d4ab8","#f0ebfa"],trott:["🛴 Trottinette","#2e6b45","#e3f0e7"],site:["📦 Commande site","#c2410c","#fff1e8"],fourn:["↩ Retour fournisseur","#55554f","#f0f0ec"]};
 var SVET=[["recu","À traiter"],["atelier","En atelier"],["four","Chez le fournisseur"],["pret","Prêt à rendre"],["clos","Clos"]];
 var SVETC={recu:["#fff1db","#8a5a00"],atelier:["#eaf1fb","#1d4f91"],four:["#f0ebfa","#6d4ab8"],pret:["#e3f0e7","#1f4d31"],clos:["#f0f0ec","#55554f"]};
-function svuCharge(){if(SVU.d===null&&!SVU.busy){SVU.busy=true;api("/savu").then(function(d){SVU.d=d.dossiers;SVUR=d.retard;SVURT=Date.now();SVU.busy=false;if(TAB==="rsite")render()}).catch(function(e){SVU.d=[];SVU.msg=e.message;SVU.busy=false;if(TAB==="rsite")render()})}}
+var SVNEXT={recu:"Passer en atelier",atelier:"Prêt à rendre",four:"Pièce reçue : prêt à rendre",pret:"Rendu au client"};
+var SVNEXTE={recu:"atelier",atelier:"pret",four:"pret",pret:"clos"};
+// Messages types par défaut (remplacés par ceux de Process → Messages types, catégories « SAV client » et « SAV fournisseur », s'il y en a)
+var SVMCLI=[["Garantie prise en compte","Bonjour [prénom], nous avons bien pris en compte votre demande de garantie ([pièce]). Nous vous tenons au courant. Turn Shop [boutique]"],
+ ["Pièce demandée au fournisseur","Bonjour [prénom], votre [pièce] a été transmis(e) à notre fournisseur pour la garantie. Le délai dépend du fournisseur, nous vous prévenons dès son retour. Turn Shop [boutique]"],
+ ["Prête à récupérer","Bonjour [prénom], votre réparation sous garantie est terminée : vous pouvez venir la récupérer chez Turn Shop [boutique]."],
+ ["Garantie refusée","Bonjour [prénom], nous avons transmis votre [pièce] à notre fournisseur pour la garantie. Après analyse, il a refusé la prise en charge : [motif]. Nous en sommes désolés. Nous pouvons vous proposer une réparation à tarif préférentiel : appelez-nous. Turn Shop [boutique]"]];
+var SVMFOU=[["Demande de garantie pièce","Demande de garantie – [pièce] – Turn Shop","Bonjour,\\n\\nNous vous contactons pour une demande de garantie :\\n\\n– Pièce : [pièce]\\n– Achetée / posée le : [date]\\n– Problème constaté : [problème]\\n– Notre référence : [n° dossier]\\n\\nVous trouverez la facture d'achat et des photos en pièces jointes.\\nMerci de nous indiquer la marche à suivre pour le retour ou le remplacement.\\n\\nBonne journée,\\nTurn Shop [boutique]"],
+ ["Demande de RMA trottinette","Demande de RMA – [pièce] – Turn Shop","Bonjour,\\n\\nNous vous contactons pour une demande de RMA :\\n\\n– Trottinette : [pièce]\\n– Achetée le : [date]\\n– Problème constaté : [problème]\\n– Notre référence : [n° dossier]\\n\\nVous trouverez la facture et des photos en pièces jointes.\\nMerci de nous indiquer la marche à suivre.\\n\\nBonne journée,\\nTurn Shop [boutique]"],
+ ["Relance","Relance demande de garantie[RMA] – Turn Shop","Bonjour,\\n\\nSauf erreur de notre part, nous n'avons pas encore eu de retour sur notre demande du [date demande][RMA] concernant : [pièce].\\n\\nPourriez-vous nous dire où en est le dossier ?\\n\\nMerci d'avance,\\nTurn Shop [boutique]"]];
+function svuCharge(){if(SVU.d===null&&!SVU.busy){SVU.busy=true;api("/savu").then(function(d){SVU.d=d.dossiers;SVU.durees=d.durees;SVUR=d.retard;SVURT=Date.now();SVU.busy=false;if(TAB==="rsite")render()}).catch(function(e){SVU.d=[];SVU.msg=e.message;SVU.busy=false;if(TAB==="rsite")render()})}}
 function svuRetard(){if(TOK&&(SVUR===null||Date.now()-SVURT>5*60000)){SVURT=Date.now();api("/savu/retard").then(function(d){var a=SVUR;SVUR=d.retard;if(a!==SVUR&&typeof render==="function")render()}).catch(function(){})}return SVUR}
 function svuEt(k){var e=SVET.filter(function(x){return x[0]===k})[0];return e?e[1]:k}
 function svuJ(s){if(!s)return"";var d=new Date(s);return("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear()}
+function svuTag(x){if(!x.type)return"<span class='svtag devine'>❓ À classer</span>";var t=SVTY[x.type];return"<span class='svtag' style='background:"+t[2]+";color:"+t[1]+"'>"+t[0]+"</span>"}
+function svuGar(g){if(!g)return["Garantie : facture à rattacher","#8a5a00","#fff1db"];if(!g.ok)return["❌ Garantie terminée le "+svuJ(g.fin),"#b42318","#fdecea"];var m=Math.floor(g.resteJours/30);return["✅ Sous garantie · encore "+(m>=1?m+" mois":g.resteJours+" jours"),"#1f4d31","#e3f0e7"]}
 function vSav(){
   if(SVU.legacy){vRsite();var b=document.createElement("div");b.innerHTML="<button class='link svback' data-act='svuLegacy' data-v='0'>‹ SAV</button>";app.insertBefore(b.firstChild,app.firstChild);return}
+  if(SVU.fiche){vSavTicket();return}
   svuCharge();if(!RS.d)rsLoad();
   if(!SVU.d){app.innerHTML="<div class='svv'><div class='card'>Chargement…</div></div>";return}
   var D=SVU.d,arch=SVU.vue==="arch",ouv=D.filter(function(x){return x.etape!=="clos"}),fer=D.filter(function(x){return x.etape==="clos"});
   var h="<div class='svv'><div class='svtop'><h2>SAV</h2><div class='prtabs'><button class='"+(arch?"":"on")+"' data-act='svuVue' data-v='cours'>En cours <i>"+ouv.length+"</i></button><button class='"+(arch?"on":"")+"' data-act='svuVue' data-v='arch'>Archives <i>"+fer.length+"</i></button></div><button class='svnew' data-act='svuNouv'>+ Nouveau SAV</button></div>"
     +(SVU.msg?"<div class='pmsg'>"+esc(SVU.msg)+"</div>":"");
   if(!arch){h+="<div class='svcnt'>"+[["cours","En cours"]].concat(SVET.slice(0,4)).map(function(e){var L=e[0]==="cours"?ouv:ouv.filter(function(x){return x.etape===e[0]}),r=L.filter(function(x){return x.enRetard}).length;return"<button class='card svc"+(SVU.et===e[0]?" on":"")+"' data-act='svuEtape' data-e='"+e[0]+"'><span>"+e[1]+"</span><b>"+L.length+"</b>"+(r?"<i>"+r+" en retard</i>":"")+"</button>"}).join("")+"</div>"}
-  h+="<div class='svfil'><span class='muted'>Type</span>"+[["tous","Tous"]].concat(Object.keys(SVTY).map(function(k){return[k,SVTY[k][0]]})).map(function(t){return"<button class='prchip"+(SVU.ty===t[0]?" on":"")+"' data-act='svuType' data-t='"+t[0]+"'>"+t[1]+"</button>"}).join("")+"<label class='prq svq'><input id='svu-q' placeholder='Client, produit, n° de dossier, RMA…' value='"+esc(SVU.q)+"' autocomplete='off'></label></div>";
-  var q=SVU.q.toLowerCase(),L=(arch?fer:ouv).filter(function(x){return(arch||SVU.et==="cours"||x.etape===SVU.et)&&(SVU.ty==="tous"||x.type===SVU.ty)&&(!q||(x.num+" "+x.client+" "+x.objet+" "+x.probleme+" "+x.rma+" "+x.origine).toLowerCase().indexOf(q)>=0)});
+  var nc=D.filter(function(x){return !x.type&&x.etape!=="clos"}).length;
+  h+="<div class='svfil'><span class='muted'>Type</span>"+[["tous","Tous"]].concat(Object.keys(SVTY).map(function(k){return[k,SVTY[k][0]]})).concat(nc?[["aclasser","❓ À classer ("+nc+")"]]:[]).map(function(t){return"<button class='prchip"+(SVU.ty===t[0]?" on":"")+"' data-act='svuType' data-t='"+t[0]+"'>"+t[1]+"</button>"}).join("")+"<label class='prq svq'><input id='svu-q' placeholder='Client, produit, n° SAV, PC, facture, RMA…' value='"+esc(SVU.q)+"' autocomplete='off'></label></div>";
+  h+=svuMemo();
+  var q=SVU.q.toLowerCase(),L=(arch?fer:ouv).filter(function(x){return(arch||SVU.et==="cours"||x.etape===SVU.et)&&(SVU.ty==="tous"||(SVU.ty==="aclasser"?!x.type:x.type===SVU.ty))&&(!q||(x.num+" "+x.client+" "+x.objet+" "+x.probleme+" "+x.rma+" "+x.pc+" "+x.facture+" "+x.commande).toLowerCase().indexOf(q)>=0)});
   if(arch)L.sort(function(a,b){return(b.bougeLe||"").localeCompare(a.bougeLe||"")});
-  h+="<section class='card svlist'><div class='svrow svh'><span>Dossier</span><span>Client</span><span>Problème</span><span>Origine</span><span>"+(arch?"Résultat":"Étape")+"</span></div>";
-  if(!L.length)h+="<div class='muted' style='padding:16px 18px'>Aucun dossier.</div>";
-  h+=L.map(function(x){var t=SVTY[x.type]||["?","#55554f","#f0f0ec"],c=SVETC[x.etape];
-    return"<div class='svrow"+(x.enRetard?" late":"")+"' data-act='svuOuvre' data-s='"+x.source+"' data-id='"+x.sid+"'><b>"+esc(x.num)+"</b><span><b>"+esc(x.client||"—")+"</b><i>"+esc(x.magasin||"")+"</i></span>"
-      +"<span><button class='svtag"+(x.typeDevine?" devine":"")+"' style='background:"+t[2]+";color:"+t[1]+"' data-act='svuReclasse' data-s='"+x.source+"' data-id='"+x.sid+"' title='Changer le type'>"+t[0]+(x.typeDevine?" · à vérifier":"")+" ▾</button><span class='svpb'>"+esc([x.objet,x.probleme].filter(Boolean).join(" · ")||"—")+"</span></span>"
-      +"<span class='muted'>"+esc(x.origine||"—")+"<i>ouvert le "+svuJ(x.creeLe)+"</i></span>"
+  h+="<section class='card svlist'><div class='svrow svh'><span>Ticket</span><span>Client</span><span>Problème</span><span>Rattaché à</span><span>"+(arch?"Résultat":"Étape")+"</span></div>";
+  if(!L.length)h+="<div class='muted' style='padding:16px 18px'>Aucun ticket.</div>";
+  h+=L.map(function(x){var c=SVETC[x.etape],lien=[x.pc,x.facture?"Facture "+x.facture:"",x.commande?"Commande "+x.commande:""].filter(Boolean).join(" · ");
+    return"<div class='svrow"+(x.enRetard?" late":"")+"' data-act='svuOuvre' data-id='"+x.id+"'><b>"+esc(x.num)+"</b><span><b>"+esc(x.client||"—")+"</b><i>"+esc(x.magasin||"")+"</i></span>"
+      +"<span>"+svuTag(x)+"<span class='svpb'>"+esc([x.objet,x.probleme].filter(Boolean).join(" · ")||"—")+"</span></span>"
+      +"<span class='muted'>"+(esc(lien)||"<b style='color:#8a5a00'>Facture à rattacher</b>")+"<i>ouvert le "+svuJ(x.creeLe)+"</i></span>"
       +"<span>"+(arch?"<b class='svis'>"+esc(x.issue||"Clos")+"</b><i>le "+svuJ(x.bougeLe)+"</i>":"<span class='svst' style='background:"+c[0]+";color:"+c[1]+"'>"+svuEt(x.etape)+"</span>"+(x.enRetard?"<i class='svlate'>sans changement depuis "+x.joursSansBouger+" j</i>":""))+"</span></div>"}).join("")+"</section>";
-  if(SVU.recl)h+=svuReclHtml();
   if(SVU.nouv)h+=svuNouvHtml();
-  h+="<div class='muted svfoot'>Les dossiers en cours qui n'ont pas changé depuis 7 jours sont relancés dans la to-do de l'accueil, puis tous les 7 jours. · <button class='link' data-act='svuLegacy' data-v='1'>Outils des retours du site (mail type, réponses types)</button></div>";
+  h+="<div class='muted svfoot'>Un ticket en cours qui n'a pas changé depuis 7 jours est relancé dans la to-do de l'accueil, puis tous les 7 jours. · <button class='link' data-act='svuLegacy' data-v='1'>Outils des retours du site (mail type, réponses types)</button>"+(ROLE==="admin"||ROLE==="responsable"?" · <button class='link' data-act='svuDurees'>Durées de garantie</button>":"")+"</div>";
   app.innerHTML=h+"</div>"+(RS.pop&&RS.d?rsPopHtml():"")}
-function svuReclHtml(){var r=SVU.recl,x=(SVU.d||[]).filter(function(y){return y.source===r.s&&y.sid===r.id})[0];if(!x)return"";
-  return"<div class='mkpo' data-act='svuReclFerme'></div><section class='svpop'><h3>Type du dossier "+esc(x.num)+"</h3><div class='muted'>"+esc(x.client)+" · "+esc(x.objet||x.probleme)+"</div><div class='svkinds'>"+Object.keys(SVTY).map(function(k){return"<button class='mkkind"+(x.type===k?" on":"")+"' data-act='svuSetType' data-t='"+k+"'><b>"+SVTY[k][0]+"</b></button>"}).join("")+"</div><button class='sec' data-act='svuReclFerme'>Annuler</button></section>"}
-function svuNouvHtml(){
-  return"<div class='mkpo' data-act='svuNouvFerme'></div><section class='mkpan'><div class='mkph'><h3>Nouveau SAV</h3><button class='link' data-act='svuNouvFerme' aria-label='Fermer'>✕</button></div><div class='muted'>Qu'est-ce qui revient ?</div><div class='svnk'>"
-   +"<button class='mkkind' data-act='svuNouvGo' data-k='pec'><b>🔧 🛴 Le client laisse sa trottinette</b><span>Pièce posée chez nous ou trottinette achetée chez nous. Crée une prise en charge : coche « Sous garantie », elle arrive ici toute seule.</span></button>"
-   +"<button class='mkkind' data-act='svuNouvGo' data-k='achat'><b>🛒 Pièce achetée en boutique</b><span>Se fait depuis le ticket : fiche du client → Achats → Garantie. Le dossier arrive ici tout seul.</span></button>"
-   +"<button class='mkkind' data-act='svuNouvGo' data-k='site'><b>📦 Commande du site</b><span>Retour ou défaut sur une commande en ligne.</span></button>"
-   +"<button class='mkkind' data-act='svuNouvGo' data-k='fourn'><b>↩ Retour de pièce au fournisseur</b><span>Pièce de stock à renvoyer (défectueuse, mauvaise référence…).</span></button>"
-   +"</div></section>"}
+function svuMemo(){return"<details class='card svmemo'"+(ACCO["sv-memo"]?" open":"")+" data-acc='sv-memo'><summary>ℹ️ Quelle catégorie choisir ?</summary><div class='svmg'>"
+  +"<div><b>"+SVTY.pose[0]+"</b>Une pièce que <u>nous avons posée</u> lors d'une réparation ne marche pas (ex : batterie changée le mois dernier).</div>"
+  +"<div><b>"+SVTY.trott[0]+"</b>La <u>trottinette achetée chez nous</u> (neuve ou d'occasion) est en panne.</div>"
+  +"<div><b>"+SVTY.achat[0]+"</b>Une pièce ou un accessoire <u>acheté au comptoir</u> ne marche pas (ex : chargeur).</div>"
+  +"<div><b>"+SVTY.site[0]+"</b>Un retour ou un défaut sur une <u>commande du site internet</u>.</div>"
+  +"<div><b>"+SVTY.fourn[0]+"</b>Une pièce de <u>notre stock</u> à renvoyer au fournisseur (arrivée cassée, mauvaise référence). Pas de client.</div>"
+  +"</div><div class='muted'>La catégorie se choisit une fois, sur le ticket. Elle ne se change plus ensuite.</div></details>"}
+// ----- Nouveau SAV -----
+function svuNouvHtml(){var n=SVU.nouv;
+  var h="<div class='mkpo' data-act='svuNouvFerme'></div><section class='mkpan'><div class='mkph'><h3>Nouveau SAV</h3><button class='link' data-act='svuNouvFerme' aria-label='Fermer'>✕</button></div>";
+  if(!n.k)return h+"<div class='muted'>Qu'est-ce qui revient ?</div><div class='svnk'>"
+   +"<button class='mkkind' data-act='svuNouvK' data-k='pec'><b>🔧 🛴 Le client laisse sa trottinette</b><span>Pièce posée chez nous ou trottinette achetée chez nous. Crée la prise en charge en cochant « Sous garantie » : le ticket SAV se crée tout seul et reste rattaché à la prise en charge.</span></button>"
+   +"<button class='mkkind' data-act='svuNouvK' data-k='piece'><b>🔧 🛒 Le client rapporte seulement une pièce</b><span>Pièce posée chez nous ou achetée au comptoir. Crée le ticket ici, rattaché au client et à sa facture.</span></button>"
+   +"<button class='mkkind' data-act='svuNouvK' data-k='site'><b>📦 Commande du site</b><span>Retour ou défaut sur une commande en ligne.</span></button>"
+   +"<button class='mkkind' data-act='svuNouvK' data-k='fourn'><b>↩ Retour de pièce au fournisseur</b><span>Pièce de stock à renvoyer. Pas de client.</span></button></div></section>";
+  h+="<div class='prlab'>1. Le client</div>";
+  if(n.client)h+="<div class='dvcc on'>"+dvCliRow(n.client.nom,n.client.tel,n.client.email)+"<button class='link' data-act='svuNouvCli' data-v='0'>Changer</button></div>";
+  else h+="<div class='dvbar'><input id='sv-cq' placeholder='Nom, téléphone ou e-mail' value='"+esc(n.q||"")+"'><button class='sec' data-act='svuNouvCherche'>Chercher</button></div>"+(n.res?(n.res.length?"<div class='dvcl'>"+n.res.map(function(c,i){return"<button type='button' class='dvcc' data-act='svuNouvCli' data-i='"+i+"'>"+dvCliRow((c.prenom||"")+" "+(c.nom||""),c.telephone,c.email)+"<span class='dvcgo'>Choisir ›</span></button>"}).join("")+"</div>":"<div class='muted'>Aucun client trouvé.</div>"):"");
+  if(n.client){
+    h+="<div class='prlab'>2. La facture d'origine</div>";
+    if(!n.facs)h+="<div class='muted'>Chargement des factures…</div>";
+    else h+=n.facs.map(function(f){return"<button type='button' class='mkkind svfac"+(n.vente===f.id?" on":"")+"' data-act='svuNouvFac' data-id='"+f.id+"'><b>"+esc(f.numero)+" · "+svuJ(f.le)+" · "+eur(f.total||0)+"</b><span>"+esc((f.pc?f.pc+" · ":"")+f.lignes)+"</span></button>"}).join("")+"<button type='button' class='mkkind svfac"+(n.vente===-1?" on":"")+"' data-act='svuNouvFac' data-id='-1'><b>❓ Je ne retrouve pas la facture</b><span>Le ticket est créé, tu pourras la rattacher plus tard.</span></button>";
+    h+="<div class='prlab'>3. La catégorie</div><div class='svkinds'><button class='mkkind"+(n.type==="pose"?" on":"")+"' data-act='svuNouvT' data-t='pose'><b>"+SVTY.pose[0]+"</b><span>Posée chez nous lors d'une réparation</span></button><button class='mkkind"+(n.type==="achat"?" on":"")+"' data-act='svuNouvT' data-t='achat'><b>"+SVTY.achat[0]+"</b><span>Achetée au comptoir</span></button></div>"
+     +"<label class='prlab'>4. La pièce<input id='sv-no' value='"+esc(n.objet||"")+"' placeholder='Ex : Chargeur 42V'></label>"
+     +"<label class='prlab'>5. Le problème<textarea id='sv-np' rows='3'>"+esc(n.pb||"")+"</textarea></label>"
+     +"<div class='mkpf'><button class='sec' data-act='svuNouvFerme'>Annuler</button><button data-act='svuNouvCree'>Créer le ticket</button></div>"}
+  return h+"</section>"}
+function svuNouvLire(){var n=SVU.nouv;if(!n)return;var g=function(id){var x=document.getElementById(id);return x?x.value:null};var a=g("sv-cq");if(a!==null)n.q=a;a=g("sv-no");if(a!==null)n.objet=a;a=g("sv-np");if(a!==null)n.pb=a}
+ACTS.svuNouv=function(){SVU.nouv={};render()};
+ACTS.svuNouvFerme=function(){SVU.nouv=null;render()};
+ACTS.svuNouvK=function(b){var k=b.dataset.k;
+  if(k==="pec"){SVU.nouv=null;ACTS.creer({dataset:{k:"prise"}});return}
+  if(k==="piece"){SVU.nouv={k:"piece",type:"achat"};render();var x=document.getElementById("sv-cq");if(x)x.focus();return}
+  SVU.nouv=null;SVU.legacy=true;RS.nouv=true;RS.type=k==="fourn"?"fournisseur":"retour";render();window.scrollTo(0,0)};
+ACTS.svuNouvCherche=function(){svuNouvLire();var n=SVU.nouv;api("/recherche?q="+encodeURIComponent(n.q||"")).then(function(d){n.res=d.clients||[];render()}).catch(function(e){alert(e.message)})};
+ACTS.svuNouvCli=function(b){svuNouvLire();var n=SVU.nouv;if(b.dataset.v==="0"){n.client=null;n.facs=null;n.vente=0;render();return}var c=n.res[+b.dataset.i];n.client={id:c.id,nom:(c.prenom||"")+" "+(c.nom||""),tel:c.telephone,email:c.email};n.facs=null;render();
+  api("/savu/factures?client="+c.id).then(function(d){n.facs=d.factures;render()}).catch(function(){n.facs=[];render()})};
+ACTS.svuNouvFac=function(b){svuNouvLire();SVU.nouv.vente=+b.dataset.id;render()};
+ACTS.svuNouvT=function(b){svuNouvLire();SVU.nouv.type=b.dataset.t;render()};
+ACTS.svuNouvCree=function(){svuNouvLire();var n=SVU.nouv;api("/savu/ticket",{type:n.type,clientId:n.client&&n.client.id,venteId:n.vente>0?n.vente:null,objet:n.objet,probleme:n.pb}).then(function(d){SVU.nouv=null;SVU.d=null;SVU.fiche=d.id;SVU.fd=null;render();window.scrollTo(0,0)}).catch(function(e){alert(e.message)})};
+// ----- Fiche ticket -----
+function svuCharger(){var id=SVU.fiche;api("/savu/ticket/"+id).then(function(d){if(SVU.fiche===id){SVU.fd=d;render()}}).catch(function(e){alert(e.message);SVU.fiche=0;render()})}
+function svuModeles(){if(SVU.tpl)return SVU.tpl;SVU.tpl={cli:SVMCLI,fou:SVMFOU};
+  api("/process").then(function(P){var cli=P.filter(function(p){return p.type==="sms"&&/sav client/i.test(p.categorie||"")}).map(function(p){return[p.titre,p.contenu]}),fou=P.filter(function(p){return p.type==="sms"&&/sav fournisseur/i.test(p.categorie||"")}).map(function(p){var l=String(p.contenu||"").split("\\n"),o=/^objet\\s*:/i.test(l[0])?l.shift().replace(/^objet\\s*:\\s*/i,""):p.titre+" – Turn Shop";return[p.titre,o,l.join("\\n").replace(/^\\n+/,"")]});
+    if(cli.length)SVU.tpl.cli=cli;if(fou.length)SVU.tpl.fou=fou;if(TAB==="rsite")render()}).catch(function(){});return SVU.tpl}
+function svuVars(s,x){var pr=String(x.client||"").trim().split(" ")[0]||"";return String(s||"").split("[prénom]").join(pr).split("[pièce]").join(x.objet||"la pièce").split("[problème]").join(x.probleme||"").split("[n° dossier]").join(x.num).split("[boutique]").join(x.magasin||MAG||"").split("[RMA]").join(x.rma?" (RMA "+x.rma+")":"").split("[date]").join(x.factureLe?svuJ(x.factureLe):"…").split("[date demande]").join(x.demandeLe?svuJ(x.demandeLe):"…").split("[motif]").join(x.refusMotif||"[motif]")}
+function vSavTicket(){
+  if(!SVU.fd||SVU.fd.ticket.id!==SVU.fiche){svuCharger();app.innerHTML="<div class='svv'><div class='card'>Chargement…</div></div>";return}
+  var x=SVU.fd.ticket,T=svuModeles(),g=svuGar(x.garantie),clos=x.etape==="clos",site=!!x.retourSiteId,cur=SVET.map(function(e){return e[0]}).indexOf(x.etape);
+  var h="<div class='svv svf'><section class='card svfh'><div class='svfh1'><button class='link prback' data-act='svuFerme'>‹ SAV</button><div class='svft'><div class='svfn'><h1>"+esc(x.num)+" · "+esc(x.client||"—")+"</h1>"+svuTag(x)+"<span class='svtag' style='background:"+g[2]+";color:"+g[1]+"'>"+esc(g[0])+"</span></div>"
+    +"<div class='muted'>"+esc([x.objet,x.pc?"prise en charge "+x.pc:"",x.magasin,"ouvert le "+svuJ(x.creeLe)+(x.creePar&&x.creePar!=="reprise"?" par "+x.creePar:"")].filter(Boolean).join(" · "))+"</div></div>"
+    +"<div class='practs'>"+(clos?"<button class='sec' data-act='svuRouvrir'>Rouvrir</button>":"<button class='sec mkko' data-act='svuRefus'>Refuser</button>")
+    +(x.reparationId?"<button class='sec' data-act='svuPec' data-id='"+x.reparationId+"'>Prise en charge "+esc(x.pc)+"</button>":"")+(site?"<button class='sec' data-act='svuSite' data-id='"+x.retourSiteId+"'>Ouvrir le retour du site</button>":"")
+    +(!clos&&!site&&SVNEXT[x.etape]?"<button data-act='svuEtapeSet' data-e='"+SVNEXTE[x.etape]+"'>"+SVNEXT[x.etape]+"</button>":"")+"</div></div>";
+  if(!x.type)h+="<div class='svcls'><b>❓ Choisis la catégorie de ce ticket</b> (une seule fois, elle ne se change plus) :"+(x.reparationId?["pose","trott"]:["pose","achat","trott","site","fourn"]).map(function(k){return"<button class='sec' data-act='svuSetType' data-t='"+k+"'>"+SVTY[k][0]+"</button>"}).join("")+"</div>";
+  h+="<div class='svbar'>"+SVET.map(function(e,i){return"<button class='svbt"+(i<=cur?" on":"")+(i===cur?" cur":"")+"'"+(site||clos?" disabled":" data-act='svuEtapeSet' data-e='"+e[0]+"'")+"><span></span>"+e[1]+"</button>"}).join("")+"</div>";
+  if(x.reparationId)h+="<div class='svsync'>🔗 Rattaché à la prise en charge <button class='link' data-act='svuPec' data-id='"+x.reparationId+"'>"+esc(x.pc)+"</button> ("+esc(x.pcStatut)+") : changer l'étape ici change son statut, et inversement.</div>";
+  if(site)h+="<div class='svsync'>📦 Retour du site"+(x.commande?" · commande "+esc(x.commande):"")+" : l'avancement (colis reçu, testé, remboursé) se fait sur le retour, avec ses emails au client.</div>";
+  if(clos)h+="<div class='svsync'>"+(x.issue==="Refusé"?"❌ Garantie refusée : "+esc(x.refusMotif):"✔ Clos : "+esc(x.issue))+"</div>";
+  h+="</section><div class='svfg'><div class='svcol'>";
+  // Problème
+  h+="<section class='card'><div class='step'>Le problème</div><label class='prlab'>Pièce / produit<input id='sv-ob' value='"+esc(x.objet)+"'></label><label class='prlab'>Ce que dit le client<textarea id='sv-pb' rows='3'>"+esc(x.probleme)+"</textarea></label><label class='prlab'>Diagnostic<textarea id='sv-dg' rows='2' placeholder='Ce que l atelier a constaté'>"+esc(x.diagnostic)+"</textarea></label><div class='svfa'><button class='sec' data-act='svuSave'>Enregistrer</button></div></section>";
+  // Rattachement
+  h+="<section class='card'><div class='step'>Rattaché à</div>"
+    +"<div class='svln'><span>Client</span>"+(x.clientId?"<button class='link' data-act='svClient' data-cid='"+x.clientId+"'>"+esc(x.client)+" →</button>":"<b>"+esc(x.client||"—")+"</b>")+"</div>"
+    +"<div class='svln'><span>Facture d'origine</span><span class='svlv'>"+(x.venteId?"<b>"+esc(x.facture)+" · "+svuJ(x.factureLe)+(x.factureTotal!=null?" · "+eur(x.factureTotal):"")+"</b>":"<b style='color:#8a5a00'>À rattacher</b>")+(x.clientId?"<button class='link' data-act='svuFacs'>"+(x.venteId?"Changer":"Choisir la facture")+"</button>":"")+"</span></div>"
+    +(x.reparationId?"<div class='svln'><span>Prise en charge</span><button class='link' data-act='svuPec' data-id='"+x.reparationId+"'>"+esc(x.pc)+" ("+esc(x.pcStatut)+") →</button></div>":"")
+    +(site?"<div class='svln'><span>Commande du site</span><b>"+esc(x.commande||"—")+"</b></div>":"");
+  if(SVU.facs){h+="<div class='svfacs'>"+(SVU.facs.length?SVU.facs.map(function(f){return"<button type='button' class='mkkind svfac"+(x.venteId===f.id?" on":"")+"' data-act='svuFacSet' data-id='"+f.id+"'><b>"+esc(f.numero)+" · "+svuJ(f.le)+" · "+eur(f.total||0)+"</b><span>"+esc((f.pc?f.pc+" · ":"")+f.lignes)+"</span></button>"}).join(""):"<div class='muted'>Aucune facture pour ce client.</div>")+"</div>"}
+  h+="</section>";
+  // Fournisseur
+  if(x.type!=="site"){var fs=(SVU.four||[]).map(function(f){return"<option>"+esc(f.nom)+"</option>"}).join("");
+  h+="<section class='card'><div class='prsth'><div class='step'>Fournisseur</div>"+(x.demandeLe?"<span class='svtag' style='background:#f0ebfa;color:#6d4ab8'>Demandé le "+svuJ(x.demandeLe)+"</span>":"")+"</div>"
+    +"<div class='svf3'><label class='prlab'>Fournisseur<input id='sv-fo' list='sv-fol' value='"+esc(x.fournisseur)+"'><datalist id='sv-fol'>"+fs+"</datalist></label><label class='prlab'>N° RMA<input id='sv-rm' value='"+esc(x.rma)+"'></label><label class='prlab'>Solution du fournisseur<select id='sv-so'>"+["","En attente","Pièce de remplacement","Avoir","Remboursement","Refus"].map(function(o){return"<option value='"+o+"'"+(x.solution===o?" selected":"")+">"+(o||"—")+"</option>"}).join("")+"</select></label></div>"
+    +(x.etape==="four"&&x.joursSansBouger>=7?"<div class='svwarn'>⏰ Sans changement depuis "+x.joursSansBouger+" jours : une relance est dans la to-do de l'accueil.</div>":"")
+    +"<div class='svfa'><button data-act='svuMail'>✉ Écrire au fournisseur</button>"+(x.demandeLe?"":"<button class='sec' data-act='svuDemande'>Demande faite au fournisseur</button>")+"<button class='sec' data-act='svuSave'>Enregistrer</button><label class='sec svup'>+ PDF ou photo<input type='file' id='sv-pdf' accept='application/pdf,image/*' multiple></label></div>"
+    +((SVU.fd.pdfs||[]).length?"<div class='svdocs'>"+SVU.fd.pdfs.map(function(p){return"<button class='prpj' data-act='svuPdf' data-id='"+p.id+"'>📎 "+esc(p.nom)+"</button>"}).join("")+"</div>":"")+"</section>"}
+  // Historique
+  h+="<section class='card'><div class='step'>Historique</div><div class='dvbar'><input id='sv-nt' placeholder='Ajouter une note…'><button class='sec' data-act='svuNote'>Ajouter</button></div>"
+    +SVU.fd.historique.map(function(j){return"<div class='svhist'><span>"+svuJ(j.le)+" "+(j.le?new Date(j.le).toTimeString().slice(0,5):"")+"</span><span>"+esc(j.texte)+"</span><i>"+esc(j.par)+"</i></div>"}).join("")+"</section></div>";
+  // Colonne droite
+  h+="<aside class='svcol'><section class='card'><div class='step'>Client</div><b>"+esc(x.client||"—")+"</b>"+(x.clientTel?"<div>📞 "+esc(dvTelF?dvTelF(x.clientTel):x.clientTel)+"</div>":"")+(x.clientEmail?"<div>✉ "+esc(x.clientEmail)+"</div>":"")+(x.clientId?"<button class='link' data-act='svClient' data-cid='"+x.clientId+"'>Voir la fiche client →</button>":"")+"</section>";
+  if(x.type!=="fourn"){var G=x.garantie;h+="<section class='card'><div class='step'>Garantie</div>"+(G?"<div class='svln'><span>Facture du</span><b>"+svuJ(G.debut)+"</b></div><div class='svln'><span>Durée ("+esc(SVTY[x.type]?SVTY[x.type][0]:"")+")</span><b>"+G.mois+" mois</b></div><div class='svln'><span>Fin</span><b>"+svuJ(G.fin)+"</b></div><div class='svgb'><b style='width:"+Math.max(0,Math.min(100,Math.round(G.resteJours/(G.mois*30.4)*100)))+"%;background:"+(G.ok?"#2e6b45":"#b42318")+"'></b></div><div style='font-weight:600;color:"+g[1]+"'>"+esc(g[0])+"</div>":"<div class='muted'>"+(x.type?"Rattache la facture d'origine pour savoir si c'est encore sous garantie.":"Choisis d'abord la catégorie et rattache la facture.")+"</div>")+"</section>";
+  h+="<section class='card'><div class='step'>Prévenir le client</div>"+T.cli.map(function(m,i){return"<button type='button' class='mkkind svmsg"+(SVU.msgCli===i?" on":"")+"' data-act='svuMsgCli' data-i='"+i+"'><b>"+esc(m[0])+"</b></button>"}).join("");
+  if(SVU.msgCli>=0&&T.cli[SVU.msgCli]){var tx=svuVars(T.cli[SVU.msgCli][1],x);h+="<textarea id='sv-mc' rows='5' class='svbul'>"+esc(tx)+"</textarea><div class='svfa'><button class='sec' data-act='svuCopie' data-src='sv-mc'>Copier</button>"+(x.clientTel?"<a class='btnlike' href='sms:"+esc(String(x.clientTel).replace(/[^0-9+]/g,""))+"?&body="+encodeURIComponent(tx)+"'>Ouvrir en SMS</a>":"")+"</div>"}
+  h+="<div class='muted'>Messages modifiables dans Process → Messages types (catégorie « SAV client »).</div></section>"}
+  h+="</aside></div></div>";
+  if(SVU.mail)h+=svuMailHtml(x);
+  app.innerHTML=h}
+function svuMailHtml(x){var T=svuModeles(),m=SVU.mail,t=T.fou[m.i]||T.fou[0],f=(SVU.four||[]).filter(function(y){return y.nom===x.fournisseur})[0];
+  var obj=svuVars(t[1],x),txt=svuVars(t[2],x),to=f&&f.email?f.email:"";
+  return"<div class='mkpo' data-act='svuMailFerme'></div><section class='mkpan'><div class='mkph'><h3>Écrire au fournisseur</h3><button class='link' data-act='svuMailFerme'>✕</button></div><div class='muted'>Message type</div>"
+   +T.fou.map(function(y,i){return"<button type='button' class='mkkind"+(m.i===i?" on":"")+"' data-act='svuMailT' data-i='"+i+"'><b>"+esc(y[0])+"</b></button>"}).join("")
+   +"<label class='prlab'>À<input id='sv-mto' value='"+esc(to)+"' placeholder='Email du fournisseur'></label><label class='prlab'>Objet<input id='sv-mob' value='"+esc(obj)+"'></label><label class='prlab'>Message (rempli avec le ticket, modifiable)<textarea id='sv-mtx' rows='14'>"+esc(txt)+"</textarea></label>"
+   +"<div class='muted'>Pense à joindre la facture et les photos depuis ta messagerie. FS n'envoie rien tout seul.</div><div class='mkpf'><button class='sec' data-act='svuCopie' data-src='sv-mtx'>Copier</button><button data-act='svuMailOuvre'>Ouvrir dans ma messagerie</button></div>"
+   +"<div class='muted'>Messages modifiables dans Process → Messages types (catégorie « SAV fournisseur », 1re ligne « Objet : … »).</div></section>"}
+function svuLire(){var g=function(id){var e=document.getElementById(id);return e?e.value:undefined};return{objet:g("sv-ob"),probleme:g("sv-pb"),diagnostic:g("sv-dg"),fournisseur:g("sv-fo"),rma:g("sv-rm"),solution:g("sv-so")}}
+async function svuMaj(o){var b=svuLire();Object.keys(o||{}).forEach(function(k){b[k]=o[k]});b.id=SVU.fiche;var d=await api("/savu/ticket/maj",b);
+  if(d.statutPec&&d.reparationId){try{await api("/reparations/maj",{repairId:d.reparationId,statut:d.statutPec})}catch(e){alert("Ticket mis à jour, mais le statut de la prise en charge n'a pas pu changer : "+e.message)}}
+  SVU.fd=null;SVU.d=null;svuCharger()}
+ACTS.svuOuvre=function(b){SVU.fiche=+b.dataset.id;SVU.fd=null;SVU.facs=null;SVU.mail=null;SVU.msgCli=-1;render();window.scrollTo(0,0);if(!SVU.four)api("/savu/fournisseurs").then(function(d){SVU.four=d.fournisseurs;if(SVU.fiche)render()}).catch(function(){SVU.four=[]})};
+ACTS.svuFerme=function(){SVU.fiche=0;SVU.fd=null;SVU.facs=null;SVU.d=null;render();window.scrollTo(0,0)};
+ACTS.svuSave=function(){svuMaj({}).then(function(){toastOk("Enregistré.")}).catch(function(e){alert(e.message)})};
+ACTS.svuSetType=function(b){if(!confirm("Catégorie « "+SVTY[b.dataset.t][0]+" » : ce choix est définitif. On continue ?"))return;svuMaj({type:b.dataset.t}).catch(function(e){alert(e.message)})};
+ACTS.svuEtapeSet=function(b){var e=b.dataset.e;svuMaj({etape:e}).catch(function(x){alert(x.message)})};
+ACTS.svuDemande=function(){svuMaj({demande:true}).catch(function(e){alert(e.message)})};
+ACTS.svuRefus=function(){var m=prompt("Motif du refus (obligatoire, il est repris dans le message au client) :\\nex : casse par choc, infiltration d'eau, motif donné par le fournisseur");if(!m||!m.trim())return;svuMaj({refus:true,motif:m.trim()}).then(function(){SVU.msgCli=3}).catch(function(e){alert(e.message)})};
+ACTS.svuRouvrir=function(){if(!confirm("Rouvrir ce ticket ?"))return;svuMaj({rouvrir:true}).catch(function(e){alert(e.message)})};
+ACTS.svuNote=function(){var n=document.getElementById("sv-nt");if(!n||!n.value.trim())return;api("/savu/ticket/note",{id:SVU.fiche,texte:n.value}).then(function(){SVU.fd=null;svuCharger()}).catch(function(e){alert(e.message)})};
+ACTS.svuFacs=function(){var x=SVU.fd.ticket;if(SVU.facs){SVU.facs=null;render();return}api("/savu/factures?client="+x.clientId).then(function(d){SVU.facs=d.factures;render()}).catch(function(e){alert(e.message)})};
+ACTS.svuFacSet=function(b){svuMaj({venteId:+b.dataset.id}).then(function(){SVU.facs=null}).catch(function(e){alert(e.message)})};
+ACTS.svuPec=function(b){var id=+b.dataset.id;SVU.fiche=0;TAB="enc";ATSUB="liste";ouvrirFiche(id)};
+ACTS.svuSite=function(b){var id=+b.dataset.id;SVU.fiche=0;SVU.legacy=false;if(RS.d){RS.pop=id;render()}else{rsLoad();setTimeout(function(){RS.pop=id;render()},700)}};
+ACTS.svuMsgCli=function(b){SVU.msgCli=+b.dataset.i;render()};
+ACTS.svuCopie=function(b){var t=document.getElementById(b.dataset.src);if(!t)return;var ok=function(){toastOk("Copié.")};if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(ok).catch(function(){t.select();document.execCommand("copy");ok()});else{t.select();document.execCommand("copy");ok()}};
+ACTS.svuMail=function(){svuLire();SVU.mail={i:SVU.fd.ticket.demandeLe?2:(SVU.fd.ticket.type==="trott"?1:0)};render()};
+ACTS.svuMailT=function(b){SVU.mail.i=+b.dataset.i;render()};
+ACTS.svuMailFerme=function(){SVU.mail=null;render()};
+ACTS.svuMailOuvre=function(){var g=function(id){var e=document.getElementById(id);return e?e.value:""};location.href="mailto:"+encodeURIComponent(g("sv-mto"))+"?subject="+encodeURIComponent(g("sv-mob"))+"&body="+encodeURIComponent(g("sv-mtx"));api("/savu/ticket/note",{id:SVU.fiche,texte:"Email préparé pour le fournisseur : « "+g("sv-mob")+" »"}).catch(function(){})};
+ACTS.svuPdf=function(b){api("/savu/ticket/pdf/lire",{id:+b.dataset.id}).then(function(d){var bin=atob(d.data),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);window.open(URL.createObjectURL(new Blob([u],{type:d.mime})),"_blank")}).catch(function(e){alert(e.message)})};
+document.addEventListener("change",function(e){var t=e.target;if(!t||t.id!=="sv-pdf"||!t.files||!t.files.length)return;var fs=Array.prototype.slice.call(t.files),id=SVU.fiche;
+  Promise.all(fs.map(function(f){return new Promise(function(ok,ko){if(f.size>4*1024*1024){ko(new Error("« "+f.name+" » trop lourd (4 Mo maximum)."));return}var r=new FileReader();r.onload=function(){var s=String(r.result);api("/savu/ticket/pdf",{id:id,nom:f.name,mime:f.type,data:s.slice(s.indexOf(",")+1)}).then(ok).catch(ko)};r.readAsDataURL(f)})})).then(function(){SVU.fd=null;svuCharger()}).catch(function(x){alert(x.message);SVU.fd=null;svuCharger()})});
+ACTS.svuDurees=function(){var d=SVU.durees||{pose:12,achat:24,trott:24,site:24},r={};var ok=true;[["pose","Pièce posée en réparation"],["achat","Pièce achetée au comptoir"],["trott","Trottinette achetée chez nous"],["site","Commande du site"]].forEach(function(k){if(!ok)return;var v=prompt("Durée de garantie en mois – "+k[1]+" :",d[k[0]]);if(v===null){ok=false;return}r[k[0]]=v});if(!ok)return;api("/savu/durees",r).then(function(x){SVU.durees=x.durees;SVU.d=null;toastOk("Durées enregistrées.");render()}).catch(function(e){alert(e.message)})};
 document.addEventListener("input",function(e){var t=e.target;if(t&&t.id==="svu-q"){SVU.q=t.value;var p=t.selectionStart;vSav();var n=document.getElementById("svu-q");if(n){n.focus();try{n.setSelectionRange(p,p)}catch(x){}}}});
 ACTS.svuVue=function(b){SVU.vue=b.dataset.v;render()};
 ACTS.svuEtape=function(b){SVU.et=b.dataset.e;render()};
 ACTS.svuType=function(b){SVU.ty=b.dataset.t;render()};
 ACTS.svuLegacy=function(b){SVU.legacy=b.dataset.v==="1";if(!SVU.legacy){RS.nouv=false;SVU.d=null}render();window.scrollTo(0,0)};
-ACTS.svuOuvre=function(b){var s=b.dataset.s,id=+b.dataset.id;
-  if(s==="rep"){TAB="enc";ATSUB="liste";ouvrirFiche(id);return}
-  if(s==="sav"){ACTS.svOuvre({dataset:{id:id}});return}
-  if(RS.d){RS.pop=id;render()}else{rsLoad();setTimeout(function(){RS.pop=id;render()},600)}};
-ACTS.svuReclasse=function(b){SVU.recl={s:b.dataset.s,id:+b.dataset.id};render()};
-ACTS.svuReclFerme=function(){SVU.recl=null;render()};
-ACTS.svuSetType=function(b){var r=SVU.recl;if(!r)return;api("/savu/type",{source:r.s,sid:r.id,type:b.dataset.t}).then(function(){(SVU.d||[]).forEach(function(x){if(x.source===r.s&&x.sid===r.id){x.type=b.dataset.t;x.typeDevine=false}});SVU.recl=null;render()}).catch(function(e){alert(e.message)})};
-ACTS.svuNouv=function(){SVU.nouv=true;render()};
-ACTS.svuNouvFerme=function(){SVU.nouv=false;render()};
-ACTS.svuNouvGo=function(b){var k=b.dataset.k;SVU.nouv=false;
-  if(k==="pec"){ACTS.creer({dataset:{k:"prise"}});return}
-  if(k==="achat"){TAB="cli";render();return}
-  SVU.legacy=true;RS.nouv=true;RS.type=k==="fourn"?"fournisseur":"retour";render();window.scrollTo(0,0)};
+// Depuis la fiche d'une prise en charge : ouvrir son ticket SAV.
+ACTS.svuDePec=function(b){api("/savu/de-pec/"+b.dataset.id).then(function(d){if(!d.id){alert("Pas encore de ticket SAV pour cette prise en charge.");return}FICHE=null;TAB="rsite";SVU.legacy=false;SVU.fiche=d.id;SVU.fd=null;render();window.scrollTo(0,0)}).catch(function(e){alert(e.message)})};
 `;
