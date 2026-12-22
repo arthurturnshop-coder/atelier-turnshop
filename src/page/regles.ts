@@ -22,9 +22,9 @@ function rgDetail(r){var p=rgPeut(),h="<div class='rgdet'>";
 function vRegles(){rgLoad();
   if(!RGL.d)return"<div class='card'>Chargement…</div>";
   var R=RGL.d.regles,q=RGL.q.toLowerCase(),L=R.filter(function(r){return !q||(r.nom+" "+r.quand+" "+r.fait+" "+(r.delais||[]).map(function(d){return d.v+" "+d.u}).join(" ")).toLowerCase().indexOf(q)>=0});
-  var h="<div class='card'><div class='muted' style='font-size:14px;line-height:1.5'>Tout ce que FS fait tout seul : messages aux clients, tâches dans la To do Mag, relances, changements de statut. Chaque règle dit <b>quand</b> elle se déclenche et <b>ce que FS fait</b>. Les délais et les textes se changent ici ; les réglages qui existaient déjà restent à leur place (lien « Se règle dans … »).</div>"
+  var h="<div class='card rghead'><div class='rgh1'><div><h1>Règles automatiques</h1><div class='muted'>Tout ce que FS fait tout seul : messages aux clients, tâches dans la To do Mag, relances, changements de statut. Chaque règle dit <b>quand</b> elle se déclenche et <b>ce que FS fait</b>. Les délais et les textes se changent ici ; les réglages qui existaient déjà restent à leur place (lien « Se règle dans … »).</div></div>"
+    +"<input id='rg-q' placeholder='Chercher une règle (ex : devis, garantie, 7 jours)…' value='"+esc(RGL.q)+"' autocomplete='off'></div>"
     +(RGL.msg?"<div class='pmsg'>"+esc(RGL.msg)+"</div>":"")
-    +"<input id='rg-q' placeholder='Chercher une règle (ex : devis, garantie, 7 jours)…' value='"+esc(RGL.q)+"' autocomplete='off' style='margin-top:10px'>"
     +"<div class='rgfams'>"+RGFAM.map(function(f){var n=f[0]==="tous"?R.length:R.filter(function(r){return r.fam===f[0]}).length;return"<button class='card rgf"+(RGL.fam===f[0]?" on":"")+"' data-act='rgFam' data-f='"+f[0]+"'><span>"+f[2]+" "+f[1]+"</span><b>"+n+"</b></button>"}).join("")+"</div></div>";
   RGFAM.slice(1).forEach(function(f){if(RGL.fam!=="tous"&&RGL.fam!==f[0])return;var G=L.filter(function(r){return r.fam===f[0]});if(!G.length)return;
     h+="<section class='card rgg'><div class='rggh'><b>"+f[2]+" "+f[1]+"</b><span class='muted'>"+f[3]+"</span></div>"
@@ -33,6 +33,9 @@ function vRegles(){rgLoad();
   var H=RGL.d.historique||[];
   if(H.length)h+="<details class='card' data-acc='rg-hist'"+(ACCO["rg-hist"]?" open":"")+"><summary><b>Historique des changements</b></summary>"+H.map(function(x){return"<div class='svhist'><span>"+rgLe(x.le)+"</span><span><b>"+esc(x.nom)+"</b> : "+esc(String(x.avant||"").slice(0,80))+" → "+esc(String(x.apres||"").slice(0,80))+"</span><i>"+esc(x.par||"")+"</i></div>"}).join("")+"</details>";
   return h}
+function rgPage(POLES,SEC){var m="<aside class='card rgnav'><div class='rgnt'>Réglages</div>"+POLES.map(function(P){return"<div class='rgnp'>"+P[0]+"</div>"+P[1].map(function(k){var x=SEC.filter(function(y){return y[0]===k})[0];if(!x)return"";var o=k==="regles";return"<button class='rgnl"+(o?" on":"")+"' data-act='"+(o?"rgTop":"parSec")+"' data-s='"+k+"'>"+x[1]+"</button>"}).join("")}).join("")+"<button class='link rgback' data-act='parBack'>← Tous les réglages</button></aside>";
+  return"<div class='rgwrap'>"+m+"<div class='rgmain'>"+vRegles()+"</div></div>"}
+ACTS.rgTop=function(){window.scrollTo(0,0)};
 ACTS.rgFam=function(b){RGL.fam=b.dataset.f;render()};
 ACTS.rgOpen=function(b){RGL.open=RGL.open===b.dataset.id?"":b.dataset.id;render()};
 ACTS.rgSec=function(b){PSEC=b.dataset.s;render();window.scrollTo(0,0)};
