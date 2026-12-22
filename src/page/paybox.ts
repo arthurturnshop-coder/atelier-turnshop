@@ -178,4 +178,11 @@ ACTS.gstSave=async function(){gstLire();var F=GSF;if(!F||F.busy)return;var body=
 ACTS.cptPec=function(){var c=CUR;if(!c)return;ACTS.creer({dataset:{k:"prise"}});CRE.cli={id:c.id,name:c.name,phone:c.phone||"",email:c.email||"",trottinettes:c.trottinettes||[]};render()};
 ACTS.cptDevis=function(){var c=CUR;if(!c)return;ACTS.dvNouveau();DV.ed.clientId=c.id;DV.ed.nom=c.name||"";DV.ed.telephone=c.phone||"";DV.ed.email=c.email||"";dvR()};
 ACTS.pAchPlus=function(){if(!CUR)return;PACHLIM+=100;PACHLIMID=CUR.id;PACH=null;loadAch()};
+// Fiche : le client renonce à la réparation (devis refusé, il reprend sa trottinette) : on archive avec la raison.
+ACTS.pecArchive=async function(b){var id=+b.dataset.id,f=FICHE;if(!f)return;var P=payInfo(f);
+  var r=prompt("Pourquoi le client ne fait pas la réparation ? (ex : devis trop cher, il reprend sa trottinette)");if(r===null)return;r=r.trim();if(!r){alert("Indique la raison : elle est notée dans l'historique.");return}
+  if(P.net>0&&!P.a.facture&&!confirm("Un acompte de "+eur(P.net)+" a été versé. La fiche sera archivée, mais l'acompte n'est pas remboursé automatiquement : utilise « Rembourser » sur la fiche si besoin. Continuer ?"))return;
+  try{await api("/reparations/maj",{repairId:id,note:"📦 Archivée sans réparation : "+r});var dd=await api("/reparations/maj",{repairId:id,statut:"récupéré"});
+    if(dd&&dd.cases&&dd.cases.length&&confirm("Les pièces de cette réparation sont rangées en "+dd.cases.join(", ")+". On peut libérer le casier ?"))await api("/reparations/maj",{repairId:id,libererCases:true});
+    toastOk("Prise en charge archivée");await recharger(id)}catch(e){alert(e.message)}};
 `;

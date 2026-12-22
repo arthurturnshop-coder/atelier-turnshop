@@ -118,6 +118,19 @@ app.post("/api/devis-simples/commande-client", async (c) => {
   return c.json({ ok: true });
 });
 
+// Le client revient avec son devis : la prise en charge est créée par le formulaire habituel, puis le devis y est relié.
+app.post("/api/devis-simples/lier", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const [d] = (await sql`SELECT id, reparation_id FROM devis_simples WHERE id = ${Number(b.id)} AND supprime_le IS NULL`) as any[];
+  if (!d) throw new AppError(404, "Devis introuvable.");
+  const [r] = (await sql`SELECT id, client_id FROM reparations WHERE id = ${Number(b.reparationId)} AND supprime_le IS NULL`) as any[];
+  if (!r) throw new AppError(404, "Prise en charge introuvable.");
+  if (d.reparation_id && d.reparation_id !== r.id) throw new AppError(409, "Ce devis est déjà relié à une autre prise en charge.");
+  await sql`UPDATE devis_simples SET reparation_id = ${r.id}, client_id = COALESCE(client_id, ${r.client_id}), maj_le = now() WHERE id = ${d.id}`;
+  await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${r.id}, 'note', ${"Prise en charge créée à partir du devis DV-" + String(d.id).padStart(4, "0")})`;
+  return c.json({ ok: true });
+});
+
 app.post("/api/devis-simples/rattacher", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const [d] = (await sql`SELECT * FROM devis_simples WHERE id = ${Number(b.id)} AND supprime_le IS NULL`) as any[];

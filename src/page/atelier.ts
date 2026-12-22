@@ -184,6 +184,7 @@ function vFiche(){
   if(f.statut!=="récupéré"&&(f.devis.lignes||[]).some(function(l){return l.type==="piece"}))plus.push("<button data-act='archPec' data-id='"+f.id+"'>Juste une commande client : sortir de l'atelier</button>");
   if(f.enMagasin!==false&&(f.statut==="diagnostic"||f.statut==="reçu"||f.statut==="à faire"))plus.push("<button data-act='pasArrivee' data-id='"+f.id+"'>Trottinette pas laissée : sortir du diagnostic</button>");
   plus.push("<button data-act='rdvPop' data-id='"+f.id+"'>Changer le rendez-vous du client</button>");
+  if(f.statut!=="récupéré")plus.push("<button data-act='pecArchive' data-id='"+f.id+"'>📦 Le client ne fait pas la réparation : archiver</button>");
   if(estResp())plus.push("<button class='rouge' data-act='supprFiche' data-id='"+f.id+"'>Supprimer la prise en charge</button>");
   var h=subHtml()+"<div class='fx'>"
     +"<div class='card fxh'><div class='fxh1'><div class='fxid'><button class='link fxback' data-act='fermerFiche'>← Atelier</button>"
