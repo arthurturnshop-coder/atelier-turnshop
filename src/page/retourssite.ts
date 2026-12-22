@@ -39,7 +39,7 @@ function rsCarteFull(r){
     +"<div style='margin-top:4px'><b>"+esc(r.produit)+"</b>"+(r.commande?" · commande "+esc(r.commande):"")+"</div>"
     +((r.nom||r.email||r.telephone)?"<div class='muted'>"+esc(r.nom)+(r.email?" · "+esc(r.email):"")+(r.telephone?" · "+esc(r.telephone):"")+"</div>":"")
     +(r.motif?"<div class='muted'>Motif : "+esc(r.motif)+"</div>":"")
-    +(r.type==="fournisseur"?"":rsDelai(r))
+    +(r.type==="fournisseur"?"":r.type==="garantie"&&r.livre?"<div class='muted'>Livré le "+esc(r.livre.split("-").reverse().join("/"))+"</div>":rsDelai(r))
     +(r.mail?"<div class='muted'>Mail d instructions envoyé le "+esc(dateLongue(r.mail))+"</div>":"")
     +(r.fournisseur?"<div class='muted'>Fournisseur : "+esc(r.fournisseur)+"</div>":"")
     +(r.montantCents?"<div class='muted'>Montant : "+eur(r.montantCents)+"</div>":"");
@@ -170,7 +170,7 @@ var FBUSY=false;
 
 // ---------- SAV : tickets (liste + fiche) ----------
 var SVU={d:null,busy:false,vue:"cours",et:"cours",ty:"tous",q:"",nouv:null,legacy:false,msg:"",fiche:0,fd:null,facs:null,mail:null,msgCli:-1,tpl:null,four:null},SVUR=null,SVURT=0;
-var SVTY={pose:["🔧 Pièce posée","#1d4f91","#eaf1fb"],achat:["🛒 Pièce achetée","#6d4ab8","#f0ebfa"],trott:["🛴 Trottinette","#2e6b45","#e3f0e7"],site:["📦 Commande site","#c2410c","#fff1e8"],fourn:["↩ Retour au grossiste","#55554f","#f0f0ec"]};
+var SVTY={pose:["🔧 Pièce posée","#1d4f91","#eaf1fb"],achat:["🛒 Pièce ou accessoire","#6d4ab8","#f0ebfa"],trott:["🛴 Trottinette","#2e6b45","#e3f0e7"],site:["📦 Commande site","#c2410c","#fff1e8"],fourn:["↩ Retour au grossiste","#55554f","#f0f0ec"]};
 // Déroulé d'un ticket
 var SVET=[["recu","Demande reçue"],["verif","Vérification"],["demande","Demande au grossiste"],["reponse","Réponse du grossiste"],["piece","Pièce du grossiste"],["traitement","Réparation / échange"],["clos","Clos"]];
 var SVETC={recu:["#fff1db","#8a5a00"],verif:["#fff1db","#8a5a00"],demande:["#fdecea","#b42318"],reponse:["#f0ebfa","#6d4ab8"],piece:["#f0ebfa","#6d4ab8"],traitement:["#eaf1fb","#1d4f91"],clos:["#f0f0ec","#55554f"]};
@@ -217,14 +217,36 @@ function vSav(){
   h+="<div class='muted svfoot'>Un ticket resté 7 jours dans la même étape crée une tâche « réactualiser » dans la To do Mag. Cocher la tâche, cliquer « Réactualisé » sur le ticket ou changer d'étape relance les 7 jours. · <button class='link' data-act='svuLegacy' data-v='1'>Outils des retours du site (mail type, réponses types)</button>"+(ROLE==="admin"||ROLE==="responsable"?" · <button class='link' data-act='svuDurees'>Durées de garantie</button>":"")+"</div>";
   app.innerHTML=h+"</div>"+(RS.pop&&RS.d?rsPopHtml():"")}
 function svuMemo(){return"<details class='card svmemo'"+(ACCO["sv-memo"]?" open":"")+" data-acc='sv-memo'><summary>ℹ️ Comment ça marche ?</summary><div class='svmg'>"
-  +"<div><b>1. Demande reçue</b>Bouton « Demande de garantie » sur la prise en charge, ou « + Nouveau SAV » pour une pièce ou une commande. Le technicien fait le diagnostic.</div>"
+  +"<div><b>1. Demande reçue</b>Bouton « Demande de garantie » sur la prise en charge, ou « + Nouveau SAV » pour une vente au magasin, une vente du site ou une pièce de grossiste. Le technicien fait le diagnostic.</div>"
   +"<div><b>2. Vérification</b>Interne : si on sait que le grossiste refusera (eau, choc…), on clique « Non couvert » et on prévient le client. Sinon on prépare la demande.</div>"
   +"<div><b>3. Demande au grossiste</b>On joint la facture grossiste (PDF), on écrit au grossiste, on clique « Demande envoyée ».</div>"
   +"<div><b>4. et 5. Le grossiste</b>Il accepte (pièce attendue) ou refuse (on prévient le client, le ticket se ferme). Puis la pièce arrive.</div>"
   +"<div><b>6. Réparation ou échange</b>Prise en charge : on répare. Pièce ou commande : on échange ou on rembourse. Le ticket passe dans les archives.</div>"
-  +"</div><div class='muted'>Catégories : "+SVTY.pose[0]+" (posée chez nous en réparation) · "+SVTY.trott[0]+" (achetée chez nous) · "+SVTY.achat[0]+" (au comptoir) · "+SVTY.site[0]+" (site internet) · "+SVTY.fourn[0]+" (pièce de notre stock, pas de client). Elle se choisit une fois, sur le ticket.</div></details>"}
+  +"</div><div class='muted'>Catégories : "+SVTY.pose[0]+" (posée chez nous en réparation) · "+SVTY.trott[0]+" (vendue au magasin) · "+SVTY.achat[0]+" (vendu au magasin) · "+SVTY.site[0]+" (vendu sur le site internet) · "+SVTY.fourn[0]+" (achetée chez un grossiste, pas vendue). Elle se choisit une fois, sur le ticket.</div></details>"}
 // ----- Nouveau SAV -----
 var SVNQT=0;
+var SVNK=[["pec","🛴 Le client laisse sa trottinette","Crée la prise en charge avec « Demande de garantie » : le ticket SAV se crée tout seul, rattaché à elle."],
+ ["piece","🛒 Vendu au magasin","Trottinette, pièce détachée, accessoire… acheté en boutique, sans prise en charge."],
+ ["site","📦 Vendu sur le site internet","Rétractation, erreur d'envoi, colis cassé, article qui ne fonctionne plus…"],
+ ["fourn","↩ Acheté chez un grossiste, pas vendu","Pièce de notre stock avec un problème. Pas de client."]];
+var SVMOT={site:["Rétractation","Erreur d'envoi","Colis ou article cassé","Ne fonctionne plus","Autre"],fourn:["Arrivée cassée","Défectueuse","Mauvaise référence reçue","Erreur de commande","Autre"]};
+// Vente du site ou pièce de grossiste : le ticket est créé avec son retour (colis, tests, remboursement ou avoir).
+function svuNouvRetour(n){
+  var f=function(k,l,x){return"<label class='prlab'>"+l+"<input id='sw-"+k+"' value='"+esc(n[k]||"")+"' "+(x||"")+"></label>"},site=n.k==="site",
+    h="<div class='svstep'><b>1</b>Le problème</div><div class='prchips'>"+SVMOT[n.k].map(function(m,i){return"<button type='button' class='prchip"+(n.mot===i?" on":"")+"' data-act='svuNouvMot' data-i='"+i+"'>"+esc(m)+"</button>"}).join("")+"</div><textarea id='sw-txt' rows='3' placeholder='"+(site?"Ce que dit le client":"Ce qui ne va pas")+"'>"+esc(n.txt||"")+"</textarea>";
+  if(site)h+="<div class='svstep'><b>2</b>La commande du site</div><div class='mk2'>"+f("cmd","N° de commande","placeholder='Ex : #1842'")+f("liv","Livrée le","type='date'")+"</div>"+f("prod","Article concerné","placeholder='Ex : Chargeur 42V'")
+    +"<div class='svstep'><b>3</b>Le client</div>"+f("nom","Nom")+"<div class='mk2'>"+f("em","E-mail","type='email'")+f("tel","Téléphone")+"</div>";
+  else h+="<div class='svstep'><b>2</b>La pièce et le grossiste</div>"+f("prod","Pièce","placeholder='Ex : Contrôleur 48V'")+"<div class='mk2'>"+f("fou","Grossiste","list='sw-fol' placeholder='Ex : eWheel'")+"<datalist id='sw-fol'>"+(SVU.four||[]).map(function(x){return"<option value='"+esc(x.nom)+"'>"}).join("")+"</datalist>"+f("cmd","N° de commande ou BL")+"</div>"+f("mt","Montant attendu (€, facultatif)","inputmode='decimal'");
+  return h+"<div class='mkpf'><button class='sec' data-act='svuNouvFerme'>Annuler</button><button data-act='svuNouvRetourOk'>Créer le ticket</button></div>"}
+ACTS.svuNouvMot=function(b){svuNouvLire();SVU.nouv.mot=+b.dataset.i;render()};
+var SVNRB=false;
+ACTS.svuNouvRetourOk=function(){svuNouvLire();var n=SVU.nouv,site=n.k==="site",t=(n.txt||"").trim();if(SVNRB)return;
+  if(n.mot===undefined){alert("Choisis le problème.");return}
+  var m=SVMOT[n.k][n.mot];if(m==="Autre"&&!t){alert("Décris le problème.");return}
+  if(site&&!(n.cmd||"").trim()){alert("Indique le n° de commande du site.");return}
+  SVNRB=true;
+  api("/retours-site",{type:!site?"fournisseur":m==="Ne fonctionne plus"?"garantie":"retour",nom:n.nom,email:n.em,telephone:n.tel,commande:n.cmd,produit:n.prod,motif:m==="Autre"?t:m+(t?" : "+t:""),livreLe:n.liv,fournisseur:n.fou,montantCents:Math.round(parseFloat(String(n.mt||"0").replace(",","."))*100)||0})
+   .then(function(d){SVNRB=false;SVU.nouv=null;SVU.d=null;RS.d=null;SVU.fd=null;SVU.msgCli=-1;SVU.fiche=d.ticketId||0;render();window.scrollTo(0,0);toastOk("Ticket créé.")}).catch(function(e){SVNRB=false;alert(e.message)})};
 function svuFacPicker(n,ctx){
   // ctx : "nouv" (création) ou "fiche" (rattacher plus tard)
   var act=ctx==="nouv"?"svuNouvFac":"svuFacSet",h="";
@@ -239,10 +261,9 @@ function svuFacRow(f){return"<span class='dvav'>🧾</span><span class='dvci'><b
 function svuNouvHtml(){var n=SVU.nouv;
   var h="<div class='mkpo' data-act='svuNouvFerme'></div><section class='mkpan'><div class='mkph'><h3>Nouveau SAV</h3><button class='link' data-act='svuNouvFerme' aria-label='Fermer'>✕</button></div>";
   if(!n.k)return h+"<div class='muted'>Qu'est-ce qui revient ?</div><div class='svnk'>"
-   +"<button class='mkkind' data-act='svuNouvK' data-k='pec'><b>🛴 Le client laisse sa trottinette</b><span>Pièce posée chez nous ou trottinette achetée chez nous. Crée la prise en charge en cochant « Demande de garantie » : le ticket SAV se crée tout seul, rattaché à la prise en charge.</span></button>"
-   +"<button class='mkkind' data-act='svuNouvK' data-k='piece'><b>🛒 Une pièce ou une commande, sans la trottinette</b><span>Pièce achetée au magasin, commande du site, pièce posée rapportée seule. Rattache la facture (le client suit tout seul) et la commande.</span></button>"
-   +"<button class='mkkind' data-act='svuNouvK' data-k='site'><b>📦 Colis retourné du site</b><span>Rétractation, erreur d'envoi : le suivi du colis se fait sur le retour du site.</span></button>"
-   +"<button class='mkkind' data-act='svuNouvK' data-k='fourn'><b>↩ Pièce de stock à renvoyer au grossiste</b><span>Arrivée cassée, mauvaise référence. Pas de client.</span></button></div></section>";
+   +SVNK.map(function(k){return"<button class='mkkind' data-act='svuNouvK' data-k='"+k[0]+"'><b>"+k[1]+"</b><span>"+k[2]+"</span></button>"}).join("")+"</div></section>";
+  h+="<div class='svk'><b>"+SVNK.filter(function(k){return k[0]===n.k})[0][1]+"</b> <button class='link' data-act='svuNouv'>Changer</button></div>";
+  if(n.k==="site"||n.k==="fourn")return h+svuNouvRetour(n)+"</section>";
   h+="<div class='svstep'><b>1</b>La facture ou le client</div>";
   if(n.client)h+="<div class='dvcc on'>"+dvCliRow(n.client.nom,n.client.tel,n.client.email)+"<button class='link' data-act='svuNouvCli' data-v='0'>Changer</button></div>";
   if(n.facSeule)h+="<div class='dvcc on'>"+svuFacRow(n.facSeule)+"<button class='link' data-act='svuNouvCli' data-v='0'>Changer</button></div>";
@@ -256,13 +277,12 @@ function svuNouvHtml(){var n=SVU.nouv;
       h+="<button class='link svnc' data-act='svuNouvCreer' data-v='1'>+ Nouveau client (ex : client de l'époque Shifter pas encore dans FS)</button>"}}
   if(n.client||n.facSeule){
     if(!n.facSeule)h+="<div class='svstep'><b>2</b>La facture d'origine</div>"+svuFacPicker(n,"nouv");
-    h+="<div class='svstep'><b>"+(n.facSeule?2:3)+"</b>La catégorie</div><div class='svkinds'>"+["achat","site","pose"].map(function(k){return"<button class='mkkind"+(n.type===k?" on":"")+"' data-act='svuNouvT' data-t='"+k+"'><b>"+SVTY[k][0]+"</b><span>"+{achat:"Achetée au magasin",site:"Commandée sur le site",pose:"Posée chez nous, rapportée seule"}[k]+"</span></button>"}).join("")+"</div>"
-     +"<div class='svstep'><b>"+(n.facSeule?3:4)+"</b>La pièce et le problème</div><input id='sv-no' value='"+esc(n.objet||"")+"' placeholder='Pièce (ex : Chargeur 42V)'><textarea id='sv-np' rows='3' placeholder='Ce que dit le client'>"+esc(n.pb||"")+"</textarea>"
-     +"<input id='sv-ncm' value='"+esc(n.commande||"")+"' placeholder='N° de commande, si c’est une commande (site ou commande client) – facultatif'>"
+    h+="<div class='svstep'><b>"+(n.facSeule?2:3)+"</b>Ce qui a été vendu</div><div class='svkinds'>"+["trott","achat","pose"].map(function(k){return"<button class='mkkind"+(n.type===k?" on":"")+"' data-act='svuNouvT' data-t='"+k+"'><b>"+SVTY[k][0]+"</b><span>"+{trott:"Vendue au magasin",achat:"Pièce détachée, casque, antivol…",pose:"Montée à l'atelier, rapportée seule"}[k]+"</span></button>"}).join("")+"</div>"
+     +"<div class='svstep'><b>"+(n.facSeule?3:4)+"</b>L'article et le problème</div><input id='sv-no' value='"+esc(n.objet||"")+"' placeholder='Article (ex : Chargeur 42V)'><textarea id='sv-np' rows='3' placeholder='Ce que dit le client'>"+esc(n.pb||"")+"</textarea>"
      +"<div class='mkpf'><button class='sec' data-act='svuNouvFerme'>Annuler</button><button data-act='svuNouvCree'>Créer le ticket</button></div>"}
   return h+"</section>"}
 function svuNouvLire(){var n=SVU.nouv;if(!n)return;var g=function(id){var x=document.getElementById(id);return x?x.value:null};var a;
-  a=g("sv-cq");if(a!==null)n.q=a;a=g("sv-no");if(a!==null)n.objet=a;a=g("sv-np");if(a!==null)n.pb=a;a=g("sv-ncm");if(a!==null)n.commande=a;
+  a=g("sv-cq");if(a!==null)n.q=a;a=g("sv-no");if(a!==null)n.objet=a;a=g("sv-np");if(a!==null)n.pb=a;["nom","em","tel","cmd","prod","liv","fou","mt","txt"].forEach(function(k){var y=g("sw-"+k);if(y!==null)n[k]=y});
   if(document.getElementById("sv-xn")){n.ext={numero:g("sv-xn"),date:g("sv-xd"),total:g("sv-xt")};var f=document.getElementById("sv-xf");if(f&&f.files&&f.files[0])n.extFile=f.files[0]}
   if(n.creer&&document.getElementById("sv-cn"))n.creer={prenom:g("sv-cp"),nom:g("sv-cn"),tel:g("sv-ct"),email:g("sv-ce")}}
 function svuNouvChercher(){var n=SVU.nouv;if(!n)return;var q=(n.q||"").trim(),t=++SVNQT;if(q.length<2){n.res=null;svuNouvRefresh();return}
@@ -276,7 +296,8 @@ ACTS.svuNouvFerme=function(){SVU.nouv=null;render()};
 ACTS.svuNouvK=function(b){var k=b.dataset.k;
   if(k==="pec"){SVU.nouv=null;ACTS.creer({dataset:{k:"prise"}});return}
   if(k==="piece"){SVU.nouv={k:"piece",type:"achat",vente:0};render();var x=document.getElementById("sv-cq");if(x)x.focus();return}
-  SVU.nouv=null;SVU.legacy=true;RS.nouv=true;RS.type=k==="fourn"?"fournisseur":"retour";render();window.scrollTo(0,0)};
+  SVU.nouv={k:k};render();
+  if(k==="fourn"&&!SVU.four)api("/savu/fournisseurs").then(function(d){SVU.four=d.fournisseurs;svuNouvLire();render()}).catch(function(){})};
 ACTS.svuNouvCli=function(b){svuNouvLire();var n=SVU.nouv;if(b.dataset.v==="0"){n.client=null;n.facs=null;n.vente=0;n.facSeule=null;n.res=null;n.q="";render();return}svuNouvChoisirClient(n.res.clients[+b.dataset.i])};
 ACTS.svuNouvFacDirect=function(b){svuNouvLire();var n=SVU.nouv,f=n.res.factures[+b.dataset.i];n.vente=f.id;n.facSeule=f;if(f.commande&&!n.commande)n.commande=f.commande;n.res=null;n.q="";if(f.client)svuNouvChoisirClient(f.client);else render()};
 ACTS.svuNouvCreer=function(b){svuNouvLire();var n=SVU.nouv;n.creer=b.dataset.v==="1"?{nom:n.q||""}:null;render()};
@@ -318,6 +339,7 @@ function svuAFaire(x){var e=x.etape,PEC=!!x.reparationId,mot="<input id='sv-mo' 
 function svuChecks(x){var P=SVU.fd.pdfs||[],ix=SVET.map(function(e){return e[0]}).indexOf(x.etape),apres=function(k){return ix>SVET.map(function(e){return e[0]}).indexOf(k)},nonC=x.issue==="Non couvert par la garantie",refG=x.issue==="Refusé par le grossiste";
   var gp=P.filter(function(p){return p.kind==="grossiste"});
   var L=[[x.reparationId?"Facture de réparation ou d'achat":"Facture de la commande",x.venteId||x.factureShifter?esc(x.facture)+(x.factureLe?" · "+svuJ(x.factureLe):"")+(x.factureTotal!=null?" · "+eur(x.factureTotal):""):"À rattacher",!!(x.venteId||x.factureShifter),x.clientId||!x.venteId?"<button class='sec' data-act='svuFacs'>"+(x.venteId||x.factureShifter?"Changer":"Choisir la facture")+"</button>":""]];
+  if(x.type==="fourn")L=[];
   if(x.reparationId)L.push(["Prise en charge","<button class='link' data-act='svuPec' data-id='"+x.reparationId+"'>"+esc(x.pc)+"</button> ("+esc(x.pcStatut)+")",true,""]);
   else if(x.type!=="fourn")L.push(["Commande",x.commande?esc(x.commande):"Facultatif : n° de commande du site ou de la commande client",!!x.commande||null,""]);
   L.push(["Facture grossiste (PDF)",gp.length?gp.map(function(p){return esc(p.nom)}).join(", "):"À joindre avant la demande au grossiste",gp.length>0||(nonC?null:false),"<label class='sec svup'>Joindre le PDF<input type='file' id='sv-pdfg' accept='application/pdf,image/*'></label>"]);
@@ -332,10 +354,11 @@ function vSavTicket(){
   var h="<div class='svv svf'><section class='card svfh'><div class='svfh1'><button class='link prback' data-act='svuFerme'>‹ SAV</button><div class='svft'><div class='svfn'><h1>"+esc(x.num)+" · "+esc(x.client||"—")+"</h1>"+svuTag(x)+(x.type!=="fourn"?"<span class='svtag' style='background:"+g[2]+";color:"+g[1]+"'>"+esc(g[0])+"</span>":"")+"</div>"
     +"<div class='muted'>"+esc([x.objet,x.pc?"prise en charge "+x.pc:"",x.commande?"commande "+x.commande:"",x.magasin,"ouvert le "+svuJ(x.creeLe)+(x.creePar&&x.creePar!=="reprise"?" par "+x.creePar:"")].filter(Boolean).join(" · "))+"</div></div>"
     +"<div class='practs'>"+(clos&&!site?"<button class='sec' data-act='svuAct' data-a='rouvrir'>Rouvrir</button>":"")
-    +(x.reparationId?"<button class='sec' data-act='svuPec' data-id='"+x.reparationId+"'>Prise en charge "+esc(x.pc)+"</button>":"")+(site?"<button class='sec' data-act='svuSite' data-id='"+x.retourSiteId+"'>Ouvrir le retour du site</button>":"")+"</div></div>";
+    +(x.reparationId?"<button class='sec' data-act='svuPec' data-id='"+x.reparationId+"'>Prise en charge "+esc(x.pc)+"</button>":"")+(site?"<button class='sec' data-act='svuSite' data-id='"+x.retourSiteId+"'>"+(x.type==="fourn"?"Ouvrir le retour au grossiste":"Ouvrir le retour du site")+"</button>":"")+"</div></div>";
   if(!x.type)h+="<div class='svcls'><b>❓ Choisis la catégorie de ce ticket</b> (une seule fois, elle ne se change plus) :"+(x.reparationId?["pose","trott"]:["pose","achat","trott","site","fourn"]).map(function(k){return"<button class='sec' data-act='svuSetType' data-t='"+k+"'>"+SVTY[k][0]+"</button>"}).join("")+"</div>";
   h+="<div class='svbar'>"+SVET.map(function(e,i){return"<button class='svbt"+(i<=cur?" on":"")+(i===cur?" cur":"")+"'"+(site||clos||e[0]==="clos"||i===cur?" disabled":" data-act='svuAller' data-e='"+e[0]+"'")+"><span></span>"+esc(svuEt(e[0],x))+"</button>"}).join("")+"</div>";
-  if(site)h+="<div class='svsync'>📦 Retour du site"+(x.commande?" · commande "+esc(x.commande):"")+" : l'avancement (colis reçu, testé, remboursé) se fait sur le retour, avec ses emails au client.</div>";
+  if(site&&x.type==="fourn")h+="<div class='svsync'>↩ Retour au grossiste"+(x.commande?" · commande "+esc(x.commande):"")+" : l'avancement (colis renvoyé, avoir ou remplacement reçu) se fait sur le retour.</div>";
+  else if(site)h+="<div class='svsync'>📦 Retour du site"+(x.commande?" · commande "+esc(x.commande):"")+" : l'avancement (colis reçu, testé, remboursé) se fait sur le retour, avec ses emails au client.</div>";
   if(clos)h+="<div class='svsync'>"+(x.refusMotif?"❌ "+esc(x.issue)+" : "+esc(x.refusMotif):"✔ Clos : "+esc(x.issue))+(x.bougeLe?" · le "+svuJ(x.bougeLe):"")+"</div>";
   if(!clos&&!site)h+=svuAFaire(x);
   h+="</section><div class='svfg'><div class='svcol'>";

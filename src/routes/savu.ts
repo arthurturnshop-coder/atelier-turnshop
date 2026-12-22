@@ -257,7 +257,8 @@ app.post("/api/savu/ticket", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const u = c.get("user") as any;
   const type = String(b.type ?? "");
-  if (!["pose", "achat", "trott", "site"].includes(type)) throw new AppError(400, "Choisis la catégorie.");
+  // Ventes du site et pièces de grossiste : elles passent par /api/retours-site, qui crée leur ticket.
+  if (!["pose", "achat", "trott"].includes(type)) throw new AppError(400, "Choisis ce qui a été vendu (recharge la page si besoin).");
   let clientId: number | null = Number(b.clientId) || null;
   const venteId = Number(b.venteId) || null;
   if (venteId) {

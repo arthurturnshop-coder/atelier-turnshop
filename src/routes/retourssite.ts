@@ -4,6 +4,7 @@ import "./auth";
 import { AppError, clean, exigeResponsable, magDe } from "../util";
 import { envoiEmail, brevoConfigure } from "../brevo";
 import { cors } from "hono/cors";
+import { syncTickets } from "./savu";
 
 // Retours et SAV garantie des commandes du site (turnshop.fr) : demande -> mail d'instructions -> colis reçu -> test -> remboursement (fait dans Shopify) ou envoi fournisseur.
 await sql`ALTER TABLE IF EXISTS retours_site ADD COLUMN IF NOT EXISTS livre_le DATE`.catch(() => {});
@@ -89,7 +90,9 @@ app.post("/api/retours-site", async (c) => {
     if (d) throw new AppError(409, "Un retour en cours existe déjà pour ce client et ce produit (R" + d.id + "). Ouvre-le plutôt que d'en créer un second.");
   }
   const [r] = await sql`INSERT INTO retours_site (magasin, type, nom, email, telephone, commande, produit, motif, fournisseur, montant_cents, livre_le, par) VALUES (${u?.magasin ?? ""}, ${type}, ${nom}, ${email}, ${clean(b.telephone, 40)}, ${clean(b.commande, 40)}, ${clean(b.produit, 200)}, ${clean(b.motif, 1000)}, ${clean(b.fournisseur, 120)}, ${Math.max(0, Math.round(Number(b.montantCents) || 0))}, ${livre}, ${u?.prenom ?? ""}) RETURNING id`;
-  return c.json({ id: r.id, message: "Retour enregistré." });
+  await syncTickets();
+  const [t] = (await sql`SELECT id FROM sav_tickets WHERE retour_site_id = ${r.id}`) as any[];
+  return c.json({ id: r.id, ticketId: t?.id ?? null, message: "Retour enregistré." });
 });
 
 // « Demande faite » : le dossier est mis de côté 7 jours, puis revient dans « À traiter » pour relancer. annuler = le remettre tout de suite.
