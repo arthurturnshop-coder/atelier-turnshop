@@ -13,6 +13,17 @@ function recupPop(id){var o=document.createElement("div");o.style.cssText="posit
   document.body.appendChild(o);document.getElementById("rp-non").onclick=function(){o.remove()};
   document.getElementById("rp-oui").onclick=async function(){try{await api("/reparations/maj",{repairId:id,statut:"récupéré"});o.remove();bigOk("Trottinette récupérée","");if(FICHE)recharger(FICHE.id)}catch(e){alert(e.message)}}}
 function cReset(){CESP=null;CDROP=false;CAUSE=0;CACL=null;CLIV={adresse:"",cp:"",ville:""};CREP=null;CAFF=[];CRAFF=[];CACO=0;PAN=[];CPAY={carte:"",especes:"",virement:"",bon_achat:""};CCLI=null;CFID=null;CUSE=false;CAVON=[];CMSG=""}
+// Facture finale d'une prise en charge : lignes du devis (+ gardiennage), acomptes déduits, paiement du reste.
+async function soldeFacturer(f,pay,mdpC,rendu){
+      var lignes=f.devis.lignes.map(function(l){var og=(l.origineCents!=null&&l.origineCents>l.prixCents);return{libelle:l.libelle,quantite:l.quantite,prix:String((og?l.origineCents:l.prixCents)/100).replace(".",","),remT:"eur",remV:og?String((l.origineCents-l.prixCents)*l.quantite/100).replace(".",","):"",type:l.type,variantId:l.variantId||"",sku:l.sku||""}});
+      if(f.garde&&f.garde.fraisCents>0)lignes.push({libelle:"Gardiennage ("+f.garde.joursFrais+" jours x "+(f.garde.prixCents/100)+" EUR)",quantite:f.garde.joursFrais,prix:String(f.garde.prixCents/100).replace(".",","),type:"article",variantId:"",sku:""});
+      var c=await api("/caisse/client?id="+f.customerId);
+      var d=await api("/caisse/encaisser",{drop:CDROP,livraison:livBody(),lignes:lignes,paiements:pay,clientId:f.customerId,utiliserFidelite:false,avantageIds:[],repairId:f.id,mdpCaissier:mdpC});
+  ACV=null;ACR="";pxReset("");await recharger(f.id);alert("✅ Facture créée"+(d.vente&&d.vente.numeroFacture?" : "+d.vente.numeroFacture:"")+"."+(rendu>0?"\\n💶 Monnaie à rendre au client : "+eur(rendu):""));return d}
+// Juste après la création : tout encaisser et facturer (le reste réel à payer peut différer de quelques centimes : un seul moyen s'ajuste).
+async function soldeCree(pays,code,rendu){var f=FICHE;if(!f)throw new Error("Fiche introuvable.");var due=Math.max(0,payInfo(f).due),tot=pays.reduce(function(a,x){return a+pxCents(x.montant)},0);
+  if(tot!==due){if(pays.length===1)pays=[{moyen:pays[0].moyen,montant:(due/100).toFixed(2).replace(".",",")}];else throw new Error("le montant à payer est de "+eur(due))}
+  return soldeFacturer(f,pays,code,rendu)}
 var ACTS={
   chDet:function(){CHDET=!CHDET;render()},
   offrePop:function(){OFP=true;OFD=null;offrePopRender();api("/marketing/offres").then(function(d){OFD=d;offrePopRender()}).catch(function(){OFD={avantages:[],offres:[]};offrePopRender()})},
@@ -157,18 +168,10 @@ var ACTS={
     if(FICHE&&!FICHE.acompte.facture){var dueR=payInfo(FICHE).due;if(dueR>0&&pr.cents>dueR&&!confirm("Tu encaisses "+eur(pr.cents)+" alors qu'il reste "+eur(dueR)+" à payer. Continuer ?"))return}
     try{var mdpA=await demandeCode("Qui encaisse ?");if(mdpA===null)return;var pays=pr.pays.map(function(x){return{moyen:x.moyen,montant:x.montant}});var d=await api("/reparations/acompte",{mdpCaissier:mdpA,repairId:+b.dataset.id,paiements:pays});ACS=[];
       var rendu=pr.rendu;ACV=null;ACR="";CPOP=false;pxReset("");cReset();bigOk("Acompte encaissé",rendu>0?"💶 Monnaie à rendre au client : "+eur(rendu):"");await recharger(+b.dataset.id);CREC=null;if(PECPEND&&PECPEND.id===+b.dataset.id){var pp=PECPEND;PECPEND=null;await imprimerPEC(pp.id,pp.nb)}}catch(e){alert(e.message)}},
-  acSolder:async function(b){var f=FICHE;if(!f)return;var P=payInfo(f),due=P.due;
-    var payS=[];
-    if(due>0){if(PX.split){var prS=payLire();if(prS.cents!==due){alert("La répartition fait "+eur(prS.cents)+" pour un solde de "+eur(due)+".");return}payS=prS.pays.map(function(x){return{moyen:x.moyen,montant:x.montant}})}
-      else payS=[{moyen:PX.m,montant:String(due/100).replace(".",",")}]}
-    var rendu=(!PX.split&&PX.m==="especes"&&due>0)?pxCents(PX.recu)-due:0;
-    try{var mdpC=await demandeCode("Qui encaisse ?");if(mdpC===null)return;
-      var lignes=f.devis.lignes.map(function(l){var og=(l.origineCents!=null&&l.origineCents>l.prixCents);return{libelle:l.libelle,quantite:l.quantite,prix:String((og?l.origineCents:l.prixCents)/100).replace(".",","),remT:"eur",remV:og?String((l.origineCents-l.prixCents)*l.quantite/100).replace(".",","):"",type:l.type,variantId:l.variantId||"",sku:l.sku||""}});
-      if(f.garde&&f.garde.fraisCents>0)lignes.push({libelle:"Gardiennage ("+f.garde.joursFrais+" jours x "+(f.garde.prixCents/100)+" EUR)",quantite:f.garde.joursFrais,prix:String(f.garde.prixCents/100).replace(".",","),type:"article",variantId:"",sku:""});
-      var c=await api("/caisse/client?id="+f.customerId);
-      var pay=payS;
-      var d=await api("/caisse/encaisser",{drop:CDROP,livraison:livBody(),lignes:lignes,paiements:pay,clientId:f.customerId,utiliserFidelite:false,avantageIds:[],repairId:f.id,mdpCaissier:mdpC});
-      ACV=null;ACR="";pxReset("");await recharger(f.id);alert("✅ Facture créée"+(d.vente&&d.vente.numeroFacture?" : "+d.vente.numeroFacture:"")+"."+(rendu>0?"\\n💶 Monnaie à rendre au client : "+eur(rendu):""))}catch(e){alert(e.message)}},
+  acSolder:async function(b){var f=FICHE;if(!f)return;var P=payInfo(f),due=Math.max(0,P.due);
+    var pr=payPret();if(!pr)return;var payS=due>0?pr.pays.map(function(x){return{moyen:x.moyen,montant:x.montant}}):[];
+    if(due>0&&pr.cents!==due){alert("Il faut encaisser "+eur(due)+" pour facturer.");return}
+    try{var mdpC=await demandeCode("Qui encaisse ?");if(mdpC===null)return;await soldeFacturer(f,payS,mdpC,due>0?pr.rendu:0)}catch(e){alert(e.message)}},
   rbFait:async function(b){if(!RBM){alert("Choisis comment rembourser.");return}
     var P=payInfo(FICHE),mt=v("rb-m"),cents=mt?pxCents(mt):P.a.resteCents;
     if(!confirm("Rembourser "+eur(cents)+" au client ?"))return;

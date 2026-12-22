@@ -67,7 +67,8 @@ function vDevisEd(){
   h+="<div class='cxtot'><span>Total</span><b>"+eur(dvTotal(d.lignes))+"</b></div>";
   if((d.commandeClient||rat||DV.fin)&&d.id)h+="<button class='cxgo' data-act='dvTermine'>✅ Terminer : fermer le devis</button>";
   var neuf=!rat&&!d.commandeClient&&!DV.fin&&!d.id;
-  if(neuf)h+=payBox({ctx:"dv",titre:"Acompte",libre:true,base:dvTotal(d.lignes),mlab:"Montant de l'acompte",go:function(c){return c?"Encaisser "+eur(c)+" et créer":"Encaisser l'acompte et créer"},goAct:"dvPay",
+  var dvT=dvTotal(d.lignes);
+  if(neuf)h+=payBox({ctx:"dv",titre:"Encaisser",modes:[["ac","Acompte","facture d'acompte"],["enc","Encaisser","tout, facture tout de suite"]],defMode:"ac",base:dvT,mlab:"Montant de l'acompte",encTotal:dvT,encLab:"tout le devis : la facture est faite tout de suite",go:function(c,md){return md==="enc"?"Encaisser "+eur(dvT)+", créer et facturer":(c?"Encaisser l'acompte de "+eur(c)+" et créer":"Encaisser l'acompte et créer")},goAct:"dvPay",
       tickets:"<div class='cxrow pxtk' style='align-items:center'><label class='cxk'><input id='cr-pec' type='checkbox' checked> Imprimer les tickets</label>"+pecNbSelect("cr")+"</div>",
       sec:"<button class='cxsec' data-act='dvSave'>Enregistrer le devis (sans acompte)</button><button class='cxsec' data-act='dvSaveMail'>Enregistrer et envoyer au client</button><div class='cxlinks'><button class='link' data-act='dvRatt'>Créer la prise en charge sans acompte</button><button class='link' data-act='dvRetour'>Annuler</button></div>"});
   else if(!rat)h+="<button class='"+((d.commandeClient||rat||DV.fin)&&d.id?"cxsec":"cxgo")+"' data-act='dvSave'>Enregistrer le devis</button><button class='cxsec' data-act='dvSaveMail'>Enregistrer et envoyer au client</button>";
@@ -130,13 +131,14 @@ ACTS.dvSave=async function(b){dvLire();if(b)btnFlash(b,"Enregistrement…");try{
 ACTS.dvSuppr=async function(){if(!confirm("Supprimer ce devis ?"))return;try{await api("/devis-simples/supprimer",{id:DV.ed.id});DV.ed=null;DV.list=null;DV.msg="Devis supprimé.";render()}catch(e){alert(e.message)}};
 ACTS.dvPay=async function(){
   dvLire();
-  var pr=payPret();if(!pr)return;var pays=pr.pays.map(function(x){return{moyen:x.moyen,montant:x.montant}}),renduP=pr.rendu;
+  var pr=payPret();if(!pr)return;var pays=pr.pays.map(function(x){return{moyen:x.moyen,montant:x.montant}}),renduP=pr.rendu,solder=pr.mode==="enc";
   var pe=document.getElementById("cr-pec"),nbp=pecNb("cr");
   var code=await demandeCode("Qui encaisse ?");if(code===null)return;
   try{var s=await api("/devis-simples",dvPayload());DV.ed.id=s.id;var cm=DV.ed.lignes.filter(function(l){return l.cmd&&l.libelle});var r=await api("/devis-simples/rattacher",{id:s.id});DV.ed=null;DV.list=null;
     if(cm.length){try{var f=await api("/reparation?id="+r.reparationId);var used={},ids=[];cm.forEach(function(l){var m=((f.devis&&f.devis.lignes)||[]).filter(function(x){return x.type==="piece"&&x.libelle===l.libelle&&!used[x.id]})[0];if(m){used[m.id]=1;ids.push(m.id)}});
       if(ids.length)DEVHINT=await cmdAuto(ids)}catch(e2){alert("Prise en charge créée, mais pièces non ajoutées à « À commander » : "+e2.message)}}
-    var ok=false;try{await api("/reparations/acompte",{mdpCaissier:code,repairId:r.reparationId,paiements:pays});ACS=[];pxReset("");ok=true;if(renduP>0)bigOk("Acompte encaissé","💶 Monnaie à rendre au client : "+eur(renduP))}catch(e3){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e3.message+" (tu peux l encaisser sur la fiche).")}
+    var ok=false;if(solder){await ouvrirFiche(r.reparationId);try{await soldeCree(pays,code,renduP);ok=true}catch(e4){alert("La prise en charge est créée, mais la facture n'a pas été faite : "+e4.message+" (tu peux encaisser sur la fiche).")}if(ok&&pe&&pe.checked)await imprimerPEC(r.reparationId,nbp);return}
+    try{await api("/reparations/acompte",{mdpCaissier:code,repairId:r.reparationId,paiements:pays});ACS=[];pxReset("");ok=true;if(renduP>0)bigOk("Acompte encaissé","💶 Monnaie à rendre au client : "+eur(renduP))}catch(e3){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e3.message+" (tu peux l encaisser sur la fiche).")}
     await ouvrirFiche(r.reparationId);
     if(ok&&pe&&pe.checked)await imprimerPEC(r.reparationId,nbp)}catch(e){alert(e.message)}};
 ACTS.dvRatt=async function(){
@@ -187,9 +189,9 @@ async function cCmdClient0(){
   if(!CCLI){alert("Choisis d'abord le client (recherche ou scan de carte).");return}
   lirePay();
   var tot=panierTotal(),dom=livIdx()>=0||CDROP;
-  var pay={carte:pxCents(CPAY.carte),especes:pxCents(CPAY.especes),virement:pxCents(CPAY.virement),bon_achat:pxCents(CPAY.bon_achat)};
+  var pay={carte:pxCents(CPAY.carte),especes:pxCents(CPAY.especes),virement:pxCents(CPAY.virement),alma:pxCents(CPAY.alma),bon_achat:pxCents(CPAY.bon_achat)};
   var bonFid=remiseCents();if(bonFid>0)pay.bon_achat+=bonFid;
-  var sum=pay.carte+pay.especes+pay.virement+pay.bon_achat;
+  var sum=pay.carte+pay.especes+pay.virement+pay.alma+pay.bon_achat;
   if(sum<=0&&!window.CCZERO){alert("Saisis d'abord ce que le client paie (carte, espèces, virement ou bon d'achat), puis clique sur « Commander pour le client ».");return}
   if(sum>tot){var ex=sum-tot;if(pay.especes>=ex)pay.especes-=ex;else{alert("Le client paie "+eur(sum)+" pour "+eur(tot)+" de commande.");return}sum=tot}
   var adr={adresse:CLIV.adresse||"",cp:CLIV.cp||"",ville:CLIV.ville||""};
@@ -201,7 +203,7 @@ async function cCmdClient0(){
     if(!adr.adresse||!adr.cp||!adr.ville){alert("Il faut l'adresse, le code postal et la ville pour livrer à domicile.");return}
   }
   var mdpP=sum>0?await demandeCode("Qui encaisse l acompte ?"):"";if(mdpP===null)return;
-  var pl=[["carte",pay.carte],["especes",pay.especes],["virement",pay.virement],["bon_achat",pay.bon_achat]].filter(function(x){return x[1]>0}).map(function(x){return{moyen:x[0],montant:String(x[1]/100).replace(".",",")}});
+  var pl=[["carte",pay.carte],["especes",pay.especes],["virement",pay.virement],["alma",pay.alma],["bon_achat",pay.bon_achat]].filter(function(x){return x[1]>0}).map(function(x){return{moyen:x[0],montant:String(x[1]/100).replace(".",",")}});
   try{
     var r=await cartVersDevis();if(!r)return;var p=await api("/devis-simples/rattacher",{id:r.id});await api("/devis-simples/commande-client",{repairId:p.reparationId});await api("/devis-lignes/remise-client",{repairId:p.reparationId,valeur:true});
     if(window.CCNOTE){try{await api("/reparations/maj",{repairId:p.reparationId,note:window.CCNOTE})}catch(en){}}
@@ -302,8 +304,11 @@ document.addEventListener("input",function(e){var t=e.target;if(!t||t.id!=="esp-
   var g=document.getElementById("esp-go");if(g)g.disabled=c<CNET;
   document.querySelectorAll(".espb button").forEach(function(x){x.classList.toggle("sec",+x.dataset.v!==c)})});
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="esp-in"){var g=document.getElementById("esp-go");if(g&&!g.disabled)g.click()}});
-ACTS.cPxGo=async function(b){if(!PAN.length||CNET<=0)return;var pr=payPret();if(!pr)return;lirePay();var p={carte:"",especes:"",virement:"",alma:"",bon_achat:CPAY.bon_achat||""};
+ACTS.cPxGo=async function(b){if(!PAN.length||CNET<=0)return;
+  if(PX.mode==="ac"&&!CCLI){alert("Pour un acompte, choisis d'abord le client : l'acompte crée une commande client à son nom.");return}
+  var pr=payPret();if(!pr)return;lirePay();var p={carte:"",especes:"",virement:"",alma:"",bon_achat:CPAY.bon_achat||""};
   pr.pays.forEach(function(x){p[x.moyen]=((pxCents(p[x.moyen])+x.cents)/100).toFixed(2).replace(".",",")});PAYFORCE=p;CESP=null;var rd=pr.rendu;
+  if(pr.mode==="ac"){await ACTS.cCmdClient();if(!PAN.length){pxReset("");if(rd>0)alert("💶 Monnaie à rendre au client : "+eur(rd))}return}
   await ACTS.cEncaisser(b);if(rd>0&&CREC){pxReset("");bigOk("Encaissé","💶 Monnaie à rendre au client : "+eur(rd))}else if(CREC)pxReset("")};
 ACTS.cPayGo=function(b){if(!PAN.length||CNET<=0)return;lirePay();var m=b.dataset.m,p={carte:"",especes:"",virement:"",bon_achat:""};p[m]=(CNET/100).toFixed(2).replace(".",",");PAYFORCE=p;CESP=null;return ACTS.cEncaisser(b)};
 

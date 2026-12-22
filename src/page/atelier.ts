@@ -106,7 +106,7 @@ function devisHtml(f){
   return"<div class='devis devis2 fxdv'><div class='dv-d'>"+table("Pièces",pi)+table("Main-d'œuvre",mo)+"<details class='fxadd'"+(FXADD||!d.lignes.length?" open":"")+" ontoggle='FXADD=this.open'><summary>+ Ajouter une pièce ou une prestation</summary><div class='dv-g'>"+ajout+"</div></details>"
     +(d.remiseMultiCents?"<div class='muted'>Remise totale : -"+eur(d.remiseMultiCents)+"</div>":"")
     +"<div class='tot'>Total du devis : "+eur(d.netCents==null?d.totalCents:d.netCents)+"</div>"
-    +upsFicheHtml(f)+payRecap(f)+"<div class='actions'>"+((f.acompte&&f.acompte.facture)?"":"<button class='sec' data-act='facturer' data-m='acompte' data-id='"+f.id+"'>💶 Acompte / paiement d'avance</button>")+((f.acompte&&!f.acompte.facture&&(f.acompte.verseCents-(f.acompte.rembourseCents||0))>0&&estResp())?"<button class='danger' data-act='rembPop' data-m='acompte' data-id='"+f.id+"'>↩ Rembourser le client</button>":"")+(d.lignes.length?(f.acompte&&f.acompte.facture?"<button data-act='voirFacture' data-id='"+f.acompte.facture.id+"'>🧾 Voir / imprimer la facture "+esc(f.acompte.facture.numero||"")+"</button>":"<button data-act='facturer' data-m='paiement' data-id='"+f.id+"'>🧾 Facturer ce devis</button>")+"<button class='sec' data-act='dvEnvoyer' data-id='"+f.id+"'>📧 Envoyer le devis au client</button>":"")+"</div>"
+    +upsFicheHtml(f)+payRecap(f)+ficheEncaisser(f)+"<div class='actions'>"+((f.acompte&&!f.acompte.facture&&(f.acompte.verseCents-(f.acompte.rembourseCents||0))>0&&estResp())?"<button class='danger' data-act='rembPop' data-m='acompte' data-id='"+f.id+"'>↩ Rembourser le client</button>":"")+(d.lignes.length?(f.acompte&&f.acompte.facture?"<button data-act='voirFacture' data-id='"+f.acompte.facture.id+"'>🧾 Voir / imprimer la facture "+esc(f.acompte.facture.numero||"")+"</button>":"")+"<button class='sec' data-act='dvEnvoyer' data-id='"+f.id+"'>📧 Envoyer le devis au client</button>":"")+"</div>"
     +dvEnvHtml(f)+"</div></div>"}
 var PRFAM=[["Freins","#c0392b","#fbeceb"],["Pneus et roues","#2471a3","#eaf2fa"],["Électrique","#d68910","#fdf3e1"],["Mécanique","#7d3c98","#f4ecf7"],["Entretien et divers","#1e8449","#e9f5ee"]];
 function prFam(n){n=(n||"").toLowerCase();var i=4;
@@ -250,6 +250,12 @@ function payInfo(f){
   return{a:a,tot:tot,net:net,due:due}}
 var ACS=[];
 function acsSum(){return ACS.reduce(function(s,x){return s+x.cents},0)}
+// Encaisser depuis la fiche : même encadré que partout, avec le choix Acompte / Encaisser (facture finale).
+function ficheEncaisser(f){var P=payInfo(f),a=P.a,due=Math.max(0,P.due);
+  if(a.facture||!(f.devis.lignes||[]).length||P.tot<=0)return"";
+  return"<div class='pxfiche'>"+payBox({ctx:"fiche"+f.id,titre:"Encaisser",modes:[["ac","Acompte","facture d'acompte"],["enc","Encaisser","facture finale"]],defMode:"enc",base:due,resteLib:"le reste à payer",mlab:"Montant de l'acompte",encTotal:due,encLab:P.net>0?"le reste à payer (acomptes déduits)":"tout le devis",
+    go:function(c,m){return m==="enc"?(due>0?"Encaisser "+eur(due)+" et facturer":"Facturer (déjà soldé)"):(c?"Encaisser l'acompte de "+eur(c):"Encaisser l'acompte")},goAct:"pxFicheGo",goData:" data-id='"+f.id+"'",
+    sec:"<div class='cxlinks'><button class='link' data-act='facturer' data-m='paiement' data-id='"+f.id+"'>Passer en caisse (offres, cagnotte)</button></div>"})+"</div>"}
 function acompteHtml(f){
   var P=payInfo(f),a=P.a,tot=P.tot,net=P.net,due=P.due;
   var h="<div class='card'><div class='step'>💶 Paiements de la réparation</div>";
@@ -263,10 +269,6 @@ function acompteHtml(f){
     var dueR=Math.max(0,due-acsSum());
     var def=ACV!==null?ACV:(dueR>0?String(dueR/100).replace(".",","):"");
     var MN={carte:"💳 Carte",especes:"💶 Espèces",virement:"🏦 Virement"};
-    h+="<div class='pxfiche'>"+payBox({ctx:"fiche"+f.id,titre:"Encaisser (acompte ou solde)",libre:true,base:dueR,resteLib:"le reste à payer",mlab:"Montant à encaisser",go:function(c){return c?"Encaisser "+eur(c):"Encaisser"},goAct:"acompte",goData:" data-id='"+f.id+"'"})+"</div>";
-    if(!CPOP&&tot>0&&(f.devis.lignes||[]).length)h+="<div class='step' style='margin-top:14px'>Facture finale</div>"
-      +"<button data-act='acSolder' data-id='"+f.id+"' style='width:100%;min-height:52px'>"+(due>0?"✅ Encaisser le solde ("+eur(due)+") et facturer":"✅ Facturer (déjà soldé)")+"</button>"
-      +"<div class='muted'>Les acomptes sont déduits automatiquement. Offres ou cagnotte à appliquer ? <button class='link' data-act='facturer' data-id='"+f.id+"'>Passer en caisse</button> (tu pourras revenir sur la fiche depuis l'Atelier).</div>";
     if(net>0&&estResp())h+="<div class='step' id='rb-blk' style='margin-top:14px'>Rembourser le client</div><div class='seg'>"+[["carte","💳 Carte"],["especes","💶 Espèces"],["virement","🏦 Virement"],["bon","🎟 Bon d'achat atelier"],["carte_cadeau","🎁 Carte cadeau Shopify"]].map(function(m){return"<button class='"+(RBM===m[0]?"on":"")+"' data-act='rbMoy' data-m='"+m[0]+"'>"+m[1]+"</button>"}).join("")+"</div>"
       +"<div class='dl'><input id='rb-m' style='flex:0 0 180px;width:180px' placeholder='Montant € (vide = tout)' value=''>"+(due<0?"<button class='sec' data-act='rbTrop' data-v='"+String(-due/100).replace(".",",")+"'>Trop perçu : "+eur(-due)+"</button>":"")+"<button class='danger' data-act='rbFait' data-id='"+f.id+"'>Rembourser</button></div><div class='muted'>Maximum remboursable : "+eur(a.resteCents)+"</div>"}
   else h+="<div class='muted'>Facture "+esc(a.facture.numero||"")+" de "+eur(a.facture.cents)+" · "+esc(dateLongue(a.facture.date))+". Pour la réimprimer : « Ticket facture » en haut de la fiche.</div>";

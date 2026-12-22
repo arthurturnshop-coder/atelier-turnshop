@@ -307,7 +307,7 @@ function caisseAcc(hLeft,brut,net,rem,aco){
     r+="<button data-act='cCmdClient' style='width:100%;margin-top:8px'>Encaisser et créer la commande</button><div class='muted'>"+esc(CMSG)+"</div>"
     +"<div class='pay'><span>Carte</span><input id='pc' placeholder='0,00' value='"+esc(CPAY.carte)+"'></div><div class='pay'><span>Espèces</span><input id='pe' placeholder='0,00' value='"+esc(CPAY.especes)+"'></div><div class='pay'><span>Virement</span><input id='pv' placeholder='0,00' value='"+esc(CPAY.virement)+"'></div>"}
   else{
-    if(net>0)r+=payBox({ctx:"caisse",titre:"Le client paie",libre:false,total:net,go:function(){return"Encaisser "+eur(net)},goAct:"cPxGo"});
+    if(net>0)r+=payBox({ctx:"caisse",titre:"Le client paie",modes:[["ac","Acompte","commande client"],["enc","Encaisser","facture tout de suite"]],defMode:"enc",base:net,mlab:"Montant de l'acompte",encTotal:net,encLab:"tout le panier",go:function(c,md){return md==="ac"?(c?"Encaisser l'acompte de "+eur(c)+" (commande client)":"Encaisser l'acompte (commande client)"):"Encaisser "+eur(net)},goAct:"cPxGo"});
     r+="<div class='muted'>"+esc(CMSG)+"</div>"}
   r+="</div>";
   // Vente terminée : montant, ticket, e-mail, nouvelle vente
