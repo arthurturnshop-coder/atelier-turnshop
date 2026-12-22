@@ -5,6 +5,7 @@ import { genererRelancesGarantie } from "./garantie";
 import "./auth";
 import { lireAuto, numeroSms } from "../brevo";
 import { AppError, clean, exigeAdmin, magDe } from "../util";
+import { D } from "../regles";
 
 const vers = (r: any) => ({ reparationId: r.reparation_id ?? null, tel: r.telephone ?? "", client: r.client ?? "", trott: r.trott ?? "", recurrente: r.recurrente_id != null, prive: r.prive_pour != null, id: r.id, texte: r.texte, echeance: r.echeance ?? null, epingle: r.epingle === true, priorite: r.priorite === true, fait: r.fait === true, faitPar: r.fait_par ?? "", creePar: r.cree_par ?? "" });
 
@@ -30,7 +31,7 @@ async function exigeProprio(table: "taches" | "taches_rec", id: number, c: any) 
 async function genererCommandesEnRetard() {
   const rows = (await sql`SELECT l.id, l.libelle, COALESCE(l.suivi, co.suivi) AS suivi, l.reparation_id, f.nom AS fournisseur, trim(c.prenom || ' ' || c.nom) AS client
     FROM commande_lignes l JOIN fournisseurs f ON f.id = l.fournisseur_id LEFT JOIN commandes co ON co.id = l.commande_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients c ON c.id = r.client_id
-    WHERE l.statut = 'commandee' AND l.commandee_le < now() - interval '7 days' AND (l.relance_le IS NULL OR l.relance_le < now() - interval '7 days')
+    WHERE l.statut = 'commandee' AND l.commandee_le < now() - make_interval(days => ${D("cmdf_jours")}::int) AND (l.relance_le IS NULL OR l.relance_le < now() - make_interval(days => ${D("cmdf_jours")}::int))
       AND NOT EXISTS (SELECT 1 FROM taches k WHERE k.ligne_id = l.id AND k.fait = false)`) as any[];
   const auj = await AUJ();
   for (const l of rows) {
@@ -44,12 +45,12 @@ async function genererCommandesEnRetard() {
 async function genererRetoursEnRetard() {
   const rows = (await sql`SELECT id, type, statut, produit, nom, fournisseur FROM retours_site r
     WHERE statut NOT IN ('rembourse','refuse','clos')
-      AND ((statut = 'demande' AND cree_le < now() - interval '2 days')
-        OR (statut = 'attente' AND COALESCE(mail_le, cree_le) < now() - interval '10 days')
-        OR (statut = 'recu' AND COALESCE(recu_le, cree_le) < now() - interval '3 days')
-        OR (statut = 'ok' AND COALESCE(teste_le, cree_le) < now() - interval '2 days')
-        OR (statut = 'ko' AND COALESCE(teste_le, cree_le) < now() - interval '3 days')
-        OR (statut = 'fournisseur' AND cree_le < now() - interval '7 days'))
+      AND ((statut = 'demande' AND cree_le < now() - make_interval(days => ${D("retour_demande")}::int))
+        OR (statut = 'attente' AND COALESCE(mail_le, cree_le) < now() - make_interval(days => ${D("retour_attente")}::int))
+        OR (statut = 'recu' AND COALESCE(recu_le, cree_le) < now() - make_interval(days => ${D("retour_recu")}::int))
+        OR (statut = 'ok' AND COALESCE(teste_le, cree_le) < now() - make_interval(days => ${D("retour_ok")}::int))
+        OR (statut = 'ko' AND COALESCE(teste_le, cree_le) < now() - make_interval(days => ${D("retour_ko")}::int))
+        OR (statut = 'fournisseur' AND cree_le < now() - make_interval(days => ${D("retour_fourn")}::int)))
       AND NOT EXISTS (SELECT 1 FROM taches k WHERE k.retour_site_id = r.id AND (k.fait = false OR k.cree_le > now() - interval '7 days'))`) as any[];
   const auj = await AUJ();
   const quoi: Record<string, string> = { demande: "envoyer le mail d'instructions", attente: "colis toujours pas reçu, relancer le client", recu: "colis reçu, à tester", ok: "testé OK, à rembourser dans Shopify", ko: "défaut constaté, à envoyer au fournisseur", fournisseur: "relancer le fournisseur (avoir ou remplacement)" };

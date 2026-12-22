@@ -2,6 +2,7 @@ import { app } from "../app";
 import { sql } from "../db";
 import "./auth";
 import { AppError, clean, magDe, signature } from "../util";
+import { D } from "../regles";
 
 // ===== Tickets SAV =====
 // Un ticket SAV = un client + une facture d'origine (+ la prise en charge liée si la trottinette est au magasin).
@@ -39,7 +40,6 @@ const PHASES = ["recu", "verif", "demande", "reponse", "piece", "traitement", "c
 const NOM_PHASE: Record<string, string> = { recu: "Demande reçue", verif: "Vérification", demande: "Demande au grossiste", reponse: "Réponse du grossiste", piece: "Pièce du grossiste", traitement: "Réparation / échange", clos: "Clos" };
 // Statut que prend la prise en charge liée (jamais en arrière).
 const PEC_DE_PHASE: Record<string, string> = { verif: "diagnostic", reponse: "en attente de pièce", piece: "en attente de pièce", traitement: "à faire" };
-const RELANCE_JOURS = 7;
 const DUREES_DEFAUT: Record<string, number> = { pose: 12, achat: 24, trott: 24, site: 24 }; // en mois, réglables
 const NOM_TYPE: Record<string, string> = { pose: "pièce posée", achat: "pièce achetée", trott: "trottinette", site: "commande site", fourn: "retour au grossiste" };
 
@@ -199,7 +199,7 @@ function vue(t: any, d: Record<string, number>) {
     objet: t.objet, probleme: t.probleme, diagnostic: t.diagnostic, fournisseur: t.fournisseur, rma: t.rma, solution: t.solution, demandeLe: iso(t.demande_le),
     etape, nomEtape: NOM_PHASE[etape], issue: P.issue, reactuLe: iso(t.reactu_le), etapeLe: iso(t.phase_le),
     refusMotif: t.refus_motif, creeLe: iso(t.cree_le), creePar: t.cree_par, bougeLe: iso(t.clos_le || t.bouge_le), joursSansBouger: j,
-    enRetard: etape !== "clos" && j >= RELANCE_JOURS, garantie, masque,
+    enRetard: etape !== "clos" && j >= D("sav_jours"), garantie, masque,
     // L'ancien système relance déjà ces dossiers (demande faite au fournisseur) : pas de double relance.
     relanceAncienne: (!!t.sav_dossier_id && ['a_traiter', 'demande_faite'].includes(t.sd_statut)) || (!!t.reparation_id && !!t.r_gdem && !t.r_gclose && t.r_statut !== 'récupéré'),
   };

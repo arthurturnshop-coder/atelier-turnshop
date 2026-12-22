@@ -1,7 +1,8 @@
 import { tagPrixManuel } from "../shopify";
 import { syncTickets } from "./savu";
 import { app } from "../app";
-import { AVIS_DELAI_HEURES, STATUTS } from "../config";
+import { STATUTS } from "../config";
+import { D } from "../regles";
 import { lireTicket } from "./ticket";
 import { sql } from "../db";
 import { envoyerPret } from "../automatisations";
@@ -320,8 +321,8 @@ app.post("/api/reparations/maj", async (c) => {
     touche = true;
     if (statut === "prêt") void envoyerPret(id);
     if (statut === "récupéré" && r.avis_statut === "aucun") {
-      await sql`UPDATE reparations SET avis_statut = 'programme', avis_envoi_le = now() + ${AVIS_DELAI_HEURES} * interval '1 hour' WHERE id = ${id}`;
-      await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'avis', ${`Demande d'avis Google programmée automatiquement dans ${AVIS_DELAI_HEURES} h`})`;
+      await sql`UPDATE reparations SET avis_statut = 'programme', avis_envoi_le = now() + ${D("avis_h")} * interval '1 hour' WHERE id = ${id}`;
+      await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'avis', ${`Demande d'avis Google programmée automatiquement dans ${D("avis_h")} h`})`;
     }
   }
   if (typeof b.commentaireInterne === "string" && b.commentaireInterne.trim() !== r.commentaire_interne) {
@@ -516,9 +517,9 @@ app.post("/api/reparations/avis", async (c) => {
   if (!r) throw new AppError(404, "Réparation introuvable.");
   if (r.statut !== "récupéré") throw new AppError(400, "La demande d'avis se choisit une fois la réparation récupérée.");
   if (choix === "programme") {
-    await sql`UPDATE reparations SET avis_statut = 'programme', avis_envoi_le = now() + ${AVIS_DELAI_HEURES} * interval '1 hour', maj_le = now() WHERE id = ${id}`;
-    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'avis', ${`Demande d'avis Google programmée dans ${AVIS_DELAI_HEURES} h (envoi pas encore branché)`})`;
-    return c.json({ message: `Demande d'avis programmée dans ${AVIS_DELAI_HEURES} h.` });
+    await sql`UPDATE reparations SET avis_statut = 'programme', avis_envoi_le = now() + ${D("avis_h")} * interval '1 hour', maj_le = now() WHERE id = ${id}`;
+    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'avis', ${`Demande d'avis Google programmée dans ${D("avis_h")} h (envoi pas encore branché)`})`;
+    return c.json({ message: `Demande d'avis programmée dans ${D("avis_h")} h.` });
   }
   await sql`UPDATE reparations SET avis_statut = 'refuse', avis_envoi_le = NULL, maj_le = now() WHERE id = ${id}`;
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'avis', 'Pas de demande d''avis Google')`;

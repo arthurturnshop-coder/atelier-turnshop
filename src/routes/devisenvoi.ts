@@ -6,6 +6,7 @@ import { brevoConfigure, envoiEmail, envoiSms, numeroSms } from "../brevo";
 import { devisDe } from "./reparations";
 import { acomptesDe } from "./acomptes";
 import { creerPaiementWeb, limite } from "./pub";
+import { D } from "../regles";
 
 // Envoi du devis au client : lien sécurisé (jeton aléatoire, 30 jours), accepter / refuser, acompte en ligne.
 await sql`CREATE TABLE IF NOT EXISTS devis_envois (
@@ -124,7 +125,7 @@ export async function relancesDevis() {
   await sql`UPDATE devis_envois SET statut = 'expire' WHERE statut = 'envoye' AND expire_le < now()`;
   if (!brevoConfigure()) return;
   const rows = (await sql`SELECT e.id, e.token, e.email, e.reparation_id, cl.prenom, t.marque, t.modele FROM devis_envois e JOIN reparations r ON r.id = e.reparation_id JOIN clients cl ON cl.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id
-    WHERE e.statut = 'envoye' AND e.relance_le IS NULL AND e.email <> '' AND e.envoye_le < now() - interval '48 hours' AND r.supprime_le IS NULL LIMIT 20`) as any[];
+    WHERE e.statut = 'envoye' AND e.relance_le IS NULL AND e.email <> '' AND e.envoye_le < now() - make_interval(hours => ${D("devis_relance_h")}::int) AND r.supprime_le IS NULL LIMIT 20`) as any[];
   for (const e of rows) {
     await sql`UPDATE devis_envois SET relance_le = now() WHERE id = ${e.id}`;
     try {

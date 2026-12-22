@@ -15,6 +15,7 @@ import { STATS } from "./page/stats";
 import { RETOURS } from "./page/retours";
 import { RETOURSSITE } from "./page/retourssite";
 import { GARANTIE } from "./page/garantie";
+import { REGLES } from "./page/regles";
 import { CREATION } from "./page/creation";
 import { cmdClientJs } from "./page/cmdclient";
 import { CLIENT } from "./page/client";
@@ -36,7 +37,7 @@ import { CHECKLIST } from "./page/checklist";
 
 // L'ordre compte : c'est l'ordre d'exécution du script dans le navigateur.
 export const HTML = [
-  SHELL, BASE, LOGIN, PROFIL, DASHBOARD, ATELIER, CAISSE, PARAMETRES, ACTIONS, RECHERCHE, COMMANDES, STOCK, OCCASION, INVENDUS, COMPTA, MAITRES, PLANNING, IMPRESSION, STATS, RETOURS, RETOURSSITE, GARANTIE, CREATION, CLIENT, DEVIS, DEPOT, CHAT, BANQUE, DEFI, PROCESS, MARKETING, EQUIPE, CHECKLIST, cmdClientJs,
+  SHELL, BASE, LOGIN, PROFIL, DASHBOARD, ATELIER, CAISSE, PARAMETRES, ACTIONS, RECHERCHE, COMMANDES, STOCK, OCCASION, INVENDUS, COMPTA, MAITRES, PLANNING, IMPRESSION, STATS, RETOURS, RETOURSSITE, GARANTIE, REGLES, CREATION, CLIENT, DEVIS, DEPOT, CHAT, BANQUE, DEFI, PROCESS, MARKETING, EQUIPE, CHECKLIST, cmdClientJs,
   "viewRestore();render();viewRestoreOpen();",
   "</script></body></html>",
 ].join("\n");
