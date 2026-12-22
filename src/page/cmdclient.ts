@@ -38,11 +38,9 @@ function vCmdCli(){
   h+="<div class='cxside'><div class='cxs'><div class='cxrh'>Paiement</div>"
     +"<div class='cxln'><span>À commander ("+T.nc+")</span><b>"+eur(T.cmd)+"</b></div><div class='cxln'><span>Remis maintenant ("+T.nr+")</span><b>"+eur(T.rem)+"</b></div>"
     +"<div class='cxtot'><span>Total</span><b>"+eur(T.all)+"</b></div>"
-    +"<div class='caplab'>Le client paie</div><div class='cxseg'>"+[["tout","Tout"],["acompte","Un acompte"],["liv","À la livraison"]].map(function(x){return"<button type='button' class='"+(C.pay===x[0]?"on":"")+"' data-act='cmcPay' data-v='"+x[0]+"'>"+x[1]+"</button>"}).join("")+"</div>"
-    +(C.pay==="acompte"?"<input id='cmc-ac' inputmode='decimal' placeholder='Montant de l acompte (€)' value='"+esc(C.ac)+"' style='margin-top:8px'>":"")
-    +"<div class='cxln'><span>À encaisser maintenant</span><b class='cmcvert'>"+eur(apay)+"</b></div>"
-    +(C.pay==="liv"?"":"<div class='cxseg cmcmoy'>"+[["carte","Carte"],["especes","Espèces"],["virement","Virement"]].map(function(x){return"<button type='button' class='"+(C.moy===x[0]?"on":"")+"' data-act='cmcMoy' data-v='"+x[0]+"'>"+x[1]+"</button>"}).join("")+"</div>")
-    +"<button class='cxgo' data-act='cmcGo'"+(C.busy?" disabled":"")+">"+(C.pay==="liv"?"Passer la commande":"Encaisser et passer la commande")+"</button><div class='cxlinks'><button class='link' data-act='cmcRetour'>Annuler</button></div>"
+    +payBox({ctx:"cmc",titre:"Le client paie",modes:[["ac","Acompte","facture d'acompte"],["enc","Tout","payé en entier maintenant"],["liv","À la livraison","rien maintenant"]],defMode:"enc",base:T.all,mlab:"Montant de l'acompte",encTotal:T.all,encLab:"toute la commande",busy:C.busy,
+      go:function(c,md){return md==="liv"?"Passer la commande":md==="enc"?"Encaisser "+eur(T.all)+" et passer la commande":(c?"Encaisser l'acompte de "+eur(c)+" et passer la commande":"Encaisser l'acompte et passer la commande")},goAct:"cmcGo",
+      sec:"<div class='cxlinks'><button class='link' data-act='cmcRetour'>Annuler</button></div>"})
     +"<div class='muted' style='margin-top:10px;font-size:12px'>Les articles « À commander » partent dans Commandes, rangés par fournisseur.</div></div></div></div></div>";
   app.innerHTML=h}
 ACTS.dashCmd=function(){cReset();CREC=null;CPOP=false;CCMD=false;CDEV=false;CUR=null;TAB="accueil";CMC=cmcNew();render();setTimeout(function(){var e=document.getElementById("cmc-q");if(e)e.focus()},80)};
@@ -63,8 +61,8 @@ ACTS.cmcGo=async function(){
   if(!CMC||CMC.busy)return;cmcLire();var C=CMC,T=cmcTot();
   if(!C.lns.length){alert("Ajoute au moins un produit.");return}
   if(!T.nc){alert("Aucun article « À commander » : pour une vente de produits en stock, utilise la caisse.");return}
-  var apay=C.pay==="tout"?T.all:(C.pay==="acompte"?Math.min(T.all,pxCents(C.ac)):0);
-  if(C.pay==="acompte"&&apay<=0){alert("Saisis le montant de l'acompte.");return}
+  var pr=payPret();if(!pr)return;C.pay=pr.mode==="enc"?"tout":pr.mode==="ac"?"acompte":"liv";var apay=pr.cents;
+  if(C.pay==="acompte"&&apay>T.all){alert("L'acompte dépasse le total de la commande ("+eur(T.all)+").");return}
   C.busy=true;render();
   try{
     var cli=C.cli;
@@ -77,8 +75,8 @@ ACTS.cmcGo=async function(){
       cli={id:dc.id,name:(pn+" "+nm).trim(),phone:tel,email:em};C.cli=cli}
     cReset();CCLI=cli;
     PAN=C.lns.map(function(l){return{libelle:l.libelle,quantite:l.quantite,prix:l.prix,type:"piece",variantId:l.variantId,sku:l.sku,barcode:l.barcode,cmd:l.cmd}});
-    CPAY={carte:"",especes:"",virement:"",bon_achat:""};
-    if(apay>0)CPAY[C.moy]=String(apay/100).replace(".",",");
+    var PF={carte:"",especes:"",virement:"",alma:"",bon_achat:""};
+    pr.pays.forEach(function(x){PF[x.moyen]=((pxCents(PF[x.moyen])+x.cents)/100).toFixed(2).replace(".",",")});PAYFORCE=PF;CPAY=PF;
     window.CCZERO=apay<=0;
     window.CCNOTE=[C.note.trim(),C.sms?"Prévenir le client par SMS à l'arrivée":"Ne pas prévenir par SMS",C.autre?"À livrer dans l'autre magasin":""].filter(Boolean).join(" · ");
     var keep=C;

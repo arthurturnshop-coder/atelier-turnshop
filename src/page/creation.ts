@@ -81,7 +81,7 @@ function vCreer(){
     else h+="<div class='muted' style='margin-bottom:6px'>Aucune ligne : tu peux aussi les ajouter après sur la fiche.</div>";
     if(T.remise)h+="<div class='muted'>Remise plusieurs prestations : -"+eur(T.remise)+"</div>";
     h+="<div class='cxtot'><span>Total</span><b>"+eur(T.net)+"</b></div>";
-    h+=payBox({ctx:"cre",titre:"Acompte",libre:true,base:T.net,mlab:"Montant de l'acompte",go:function(c){return c?"Encaisser "+eur(c)+" et créer":"Encaisser l'acompte et créer"},goAct:"crePay",busy:CRE.busy,
+    h+=payBox({ctx:"cre",titre:"Encaisser",modes:[["ac","Acompte","facture d'acompte"],["enc","Encaisser","tout, facture tout de suite"]],defMode:"ac",base:T.net,mlab:"Montant de l'acompte",encTotal:T.net,encLab:"tout le devis : la facture est faite tout de suite",go:function(c,md){return md==="enc"?"Encaisser "+eur(T.net)+", créer et facturer":(c?"Encaisser l'acompte de "+eur(c)+" et créer":"Encaisser l'acompte et créer")},goAct:"crePay",busy:CRE.busy,
       tickets:"<div class='cxrow pxtk' style='align-items:center'><label class='cxk'><input id='cr-pec' type='checkbox' checked> Imprimer les tickets</label>"+pecNbSelect("cr")+"</div>",
       sec:"<button class='cxsec' data-act='creOk'"+(CRE.busy?" disabled":"")+">Créer sans acompte</button><div class='cxlinks'><button class='link' data-act='creAnnule'>Annuler</button></div>"})}
   else h+="<button class='cxgo' data-act='creOk'"+(CRE.busy?" disabled":"")+">"+(m==="devis"?"Créer le devis":(m==="rdv"?"Créer le rendez-vous":"Créer la prise en charge"))+"</button><div class='cxlinks'><button class='link' data-act='creAnnule'>Annuler</button></div>";
@@ -146,7 +146,8 @@ async function creRun(payer,rapide){
   if(needT&&(!v("ct-m")||!v("ct-mo"))){alert("Indique la marque et le modèle de la trottinette.");return}
   var pays=[],codeP=null;
   var renduP=0;
-  if(payer){var pr=payPret();if(!pr)return;pays=pr.pays.map(function(x){return{moyen:x.moyen,montant:x.montant}});renduP=pr.rendu;codeP=await demandeCode("Qui encaisse ?");if(codeP===null)return}
+  var solder=false;
+  if(payer){var pr=payPret();if(!pr)return;solder=pr.mode==="enc";if(solder&&pr.cents<=0){alert("Ajoute d'abord les lignes du devis pour tout encaisser.");return}pays=pr.pays.map(function(x){return{moyen:x.moyen,montant:x.montant}});renduP=pr.rendu;codeP=await demandeCode("Qui encaisse ?");if(codeP===null)return}
   var lns=(CRE.lns||[]).slice();
   CRE.busy=true;
   try{
@@ -171,10 +172,11 @@ async function creRun(payer,rapide){
       var rc=creRemC(lns[li]);
       if(rc>0&&rl&&rl.devis&&rl.devis.lignes&&rl.devis.lignes.length){var nl=rl.devis.lignes.reduce(function(a,b){return b.id>a.id?b:a});
         await api("/devis/ligne/remise",{id:nl.id,valeur:lns[li].remT==="pct"?String(Number(String(lns[li].rem).replace(",","."))||0)+"%":(rc/Math.max(1,lns[li].quantite)/100).toFixed(2)})}}
-    if(payer){try{await api("/reparations/acompte",{mdpCaissier:codeP,repairId:d.id,paiements:pays});ACS=[];pxReset("");bigOk("Acompte encaissé",renduP>0?"💶 Monnaie à rendre au client : "+eur(renduP):"")}catch(e2){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e2.message+" (tu peux l encaisser sur la fiche).");payer=false}}
+    if(payer&&!solder){try{await api("/reparations/acompte",{mdpCaissier:codeP,repairId:d.id,paiements:pays});ACS=[];pxReset("");bigOk("Acompte encaissé",renduP>0?"💶 Monnaie à rendre au client : "+eur(renduP):"")}catch(e2){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e2.message+" (tu peux l encaisser sur la fiche).");payer=false}}
     if(CRE.dm){try{await api("/demandes-site/statut",{id:CRE.dm,statut:"devis"});DMS=null}catch(e3){}}
     CRE.busy=false;CRE.tid=0;CREF={};ATSUB="liste";
     await ouvrirFiche(d.id);
+    if(solder){try{await soldeCree(pays,codeP,renduP)}catch(e4){alert("La prise en charge est créée, mais la facture n'a pas été faite : "+e4.message+" (tu peux encaisser sur la fiche).");payer=false}}
     if(m==="prise"&&pec&&pec.checked&&!(abs&&abs.checked)){if(payer)await imprimerPEC(d.id,nbp);else PECPEND={id:d.id,nb:nbp}}
   }catch(e){CRE.busy=false;CRE.msg=e.message;render();alert(e.message)}}
 ACTS.creOk=function(){return creRun(false)};ACTS.creRap=function(){return creRun(false,true)};ACTS.crePay=function(){return creRun(true)};
