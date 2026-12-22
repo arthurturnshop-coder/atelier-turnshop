@@ -48,16 +48,26 @@ function vCreer(){
   h+="</div>";
   // 4. Arrivée et atelier
   var st=CREF["cr-st"]||"à faire",ech=CREF["cr-ech"]||"",etat=CREF["cr-e"]||"";
-  h+="<div class='cxs'>"+creSecH(4,"Arrivée et atelier");
-  h+="<div class='cx2'>";
-  if(m==="prise")h+="<div><div class='muted cxl'>Statut de départ</div><input type='hidden' id='cr-st' value='"+esc(st)+"'><div class='cxseg'>"+[["à faire","À faire"],["diagnostic","Diagnostic"],["en attente de pièce","À commander"]].map(function(x){return"<button type='button' class='"+(st===x[0]?"on":"")+"' data-act='creSt' data-v='"+esc(x[0])+"'>"+x[1]+"</button>"}).join("")+"</div></div>";
-  h+="<div><div class='muted cxl'>Casier</div>"+boiteSelect("cr-b")+"</div><div><div class='muted cxl'>Code / mot de passe de la trottinette</div><input id='cr-k' placeholder='Facultatif'></div><div><div class='muted cxl'>Date de dépôt</div><input id='cr-d' type='date' value='"+today()+"'></div></div>";
-  h+="<div class='muted cxl'>Prévue pour</div><input type='hidden' id='cr-ech' data-ech='1' value='"+esc(ech)+"'><input type='checkbox' id='cr-rep' style='display:none'"+(CREF["cr-rep"]?" checked":"")+"><div class='cxch'>"+creEchChips().map(function(x){return creChip("creEch",x[1],x[0],ech===x[1])}).join("")+"</div>"
-    +"<input type='date' id='cr-ech-d' class='cxdate' value='"+(/^\d{4}-/.test(ech)?esc(ech):"")+"'>";
-  h+="<div class='muted cxl'>État à l'arrivée</div><input type='hidden' id='cr-e' value='"+esc(etat)+"'><div class='cxch'>"+LE.map(function(t){return creChip("creEtat",t,t,etat===t)}).join("")+"<label class='cxc cxph'>📷 Photo de l état<input type='file' accept='image/*' multiple style='display:none' id='cr-ph'></label>"+(CRPH.length?"<span class='muted'>"+CRPH.length+" photo(s) prête(s)</span>":"")+"</div>";
-  h+="<div class='muted cxl'>Affaires laissées</div>"+affairesBox("cr");
-  h+="<div class='cxch' style='margin-top:10px'><label class='cxk'><input id='cr-abs' type='checkbox'"+(m!=="prise"?" checked":"")+"> Pas encore en magasin (rendez-vous)</label><label class='cxk'><input id='cr-gar' type='checkbox'> 🛡 Demande de garantie (crée le ticket SAV)</label></div>";
-  h+="<details class='cxd'><summary>Remarques et commentaire interne</summary><textarea id='cr-r' rows='2' placeholder='Remarques'></textarea><textarea id='cr-n' rows='2' placeholder='🔒 Commentaire privé (interne : jamais sur le ticket ni pour le client)' style='margin-top:8px;background:#fff8e1'></textarea></details>";
+  h+="<div class='cxs cx4'>"+creSecH(4,"Arrivée et atelier");
+  var chips=creEchChips(),echChip=chips.some(function(x){return x[1]===ech}),autreD=CREF.echAutre||(!!ech&&!echChip);
+  // Planning
+  h+="<div class='cxst'>Planning</div><div class='cx2'>"
+    +(m==="prise"?"<div><div class='muted cxl'>Statut de départ</div><input type='hidden' id='cr-st' value='"+esc(st)+"'><div class='cxseg'>"+[["à faire","À faire"],["diagnostic","Diagnostic"],["en attente de pièce","À commander"]].map(function(x){return"<button type='button' class='"+(st===x[0]?"on":"")+"' data-act='creSt' data-v='"+esc(x[0])+"'>"+x[1]+"</button>"}).join("")+"</div></div>":"")
+    +"<div><div class='muted cxl'>Date de dépôt</div><input id='cr-d' type='date' value='"+today()+"'></div></div>";
+  h+="<div class='muted cxl'>Prévue pour</div><input type='hidden' id='cr-ech' data-ech='1' value='"+esc(ech)+"'><input type='checkbox' id='cr-rep' style='display:none'"+(CREF["cr-rep"]?" checked":"")+"><div class='cxch'>"+chips.map(function(x){return creChip("creEch",x[1],x[0],!autreD&&ech===x[1])}).join("")+creChip("creEchAutre","1","Autre date…",autreD)
+    +(autreD?"<input type='date' id='cr-ech-d' class='cxdate' value='"+(/^\d{4}-/.test(ech)?esc(ech):"")+"'>":"")+"</div>";
+  // Rangement et accès
+  h+="<div class='cxsep'></div><div class='cxst'>Rangement et accès</div><div class='cx2'><div><div class='muted cxl'>Casier</div>"+boiteSelect("cr-b")+"</div><div><div class='muted cxl'>Code / mot de passe de la trottinette</div><input id='cr-k' placeholder='Facultatif'></div></div>";
+  // État et affaires
+  h+="<div class='cxsep'></div><div class='cxst'>État et affaires</div>";
+  h+="<div class='muted cxl'>État à l'arrivée</div><input type='hidden' id='cr-e' value='"+esc(etat)+"'><div class='cxch'>"+LE.map(function(t){return creChip("creEtat",t,t,etat===t)}).join("")+"<label class='cxc cxph'>📷 Photo de l'état<input type='file' accept='image/*' multiple style='display:none' id='cr-ph'></label>"+(CRPH.length?"<span class='muted'>"+CRPH.length+" photo(s) prête(s)</span>":"")+"</div>";
+  h+="<div class='muted cxl'>Affaires laissées par le client</div><div class='cxch'>"+AFFL.map(function(a,i){return"<label class='cxc cxaf'><input type='checkbox' id='cr-af"+i+"'"+(CREF["cr-af"+i]?" checked":"")+"><span>"+a+"</span></label>"}).join("")+"</div><input id='cr-autre' class='cxautre' placeholder='Autre : quoi ? (antivol, sac, béquille…)' value='"+esc(CREF["cr-autre"]||"")+"'>";
+  // Options
+  h+="<div class='cxsep'></div><div class='cxst'>Options</div><div class='cx2'>"
+    +"<label class='cxopt'><input id='cr-abs' type='checkbox'"+(m!=="prise"?" checked":"")+"><span><b>Pas encore en magasin</b><i>C'est un rendez-vous : la trottinette arrivera plus tard.</i></span></label>"
+    +"<label class='cxopt'><input id='cr-gar' type='checkbox'><span><b>🛡 Demande de garantie</b><i>Crée le ticket SAV, rattaché à cette prise en charge.</i></span></label></div>";
+  // Remarques
+  h+="<div class='cxsep'></div><div class='cxst'>Remarques</div><div class='cx2'><div><div class='muted cxl'>Remarques (imprimées sur le ticket)</div><textarea id='cr-r' rows='2' placeholder='Ex : rayure sur le garde-boue'></textarea></div><div><div class='muted cxl'>🔒 Commentaire interne (jamais montré au client)</div><textarea id='cr-n' rows='2' placeholder='Pour l’équipe' style='background:#fff8e1'></textarea></div></div>";
   h+="</div></div>";
   // Récapitulatif
   h+="<div class='cxside'><div class='cxs'><div class='cxrh'>Récapitulatif</div>";
@@ -101,7 +111,8 @@ ACTS.creDel=function(b){(CRE.lns||[]).splice(+b.dataset.i,1);render()};
 ACTS.creNv=function(b){CRE.nv=b.dataset.v==="1";render();if(CRE.nv)creFocusNew()};
 ACTS.creSt=function(b){CREF["cr-st"]=b.dataset.v;render()};
 ACTS.creEtat=function(b){CREF["cr-e"]=CREF["cr-e"]===b.dataset.v?"":b.dataset.v;render()};
-ACTS.creEch=function(b){var x=b.dataset.v;CREF["cr-ech"]=x;CREF["cr-rep"]=(x===echIso(new Date()));render()};
+ACTS.creEchAutre=function(){CREF.echAutre=true;render();var d=document.getElementById("cr-ech-d");if(d)d.focus()};
+ACTS.creEch=function(b){var x=b.dataset.v;CREF.echAutre=false;CREF["cr-ech"]=x;CREF["cr-rep"]=(x===echIso(new Date()));render()};
 document.addEventListener("change",function(e){if(e.target&&e.target.id==="cr-ech-d"&&e.target.value){CREF["cr-ech"]=e.target.value;CREF["cr-rep"]=(e.target.value===echIso(new Date()));render()}});
 ACTS.creFam=function(b){CRE.fam=b.dataset.v;render()};
 ACTS.creQ=function(b){var l=CRE.lns[+b.dataset.i];if(!l)return;l.quantite=Math.round((+l.quantite+ +b.dataset.d)*100)/100;if(l.quantite<=0)CRE.lns.splice(+b.dataset.i,1);render()};
