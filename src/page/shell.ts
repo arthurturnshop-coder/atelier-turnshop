@@ -1063,6 +1063,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid #2e6b45!important;outl
 .parsec{display:flex;flex-direction:column;gap:16px}.parsec>.card{margin:0}
 .frow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 140px 220px auto;gap:10px;align-items:end;padding:10px 0;box-shadow:inset 0 -1px 0 #efefeb}.frow label{display:flex;flex-direction:column;gap:4px;font-size:12px}.frow input,.frow select{margin:0}.frow button{width:auto;margin:0}.frow b{align-self:center}
 @media (max-width:900px){.pagrid{grid-template-columns:1fr}.frow{grid-template-columns:1fr}}
+.cx4 .cxst{font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#6b6b66;margin:4px 0 2px}.cx4 .cxsep{height:1px;background:#efefeb;margin:16px 0 12px}
+.cxaf{display:inline-flex!important;align-items:center;gap:0;margin:0}.cxaf input{display:none}.cxaf:has(input:checked){border-color:#2e6b45!important;background:#f3f8f3!important;color:#1f4d31!important}.cxaf:has(input:checked) span:before{content:"✓ "}
+.cxautre{display:none;margin-top:8px}.cx4:has(#cr-af3:checked) .cxautre{display:block}
+.cxopt{display:flex!important;gap:10px;align-items:flex-start;border:2px solid #e6e6e1;border-radius:12px;padding:12px 14px;cursor:pointer;margin:0;background:#fff}.cxopt input{width:18px!important;height:18px;margin:2px 0 0!important;flex:none;accent-color:#2e6b45}.cxopt span{display:flex;flex-direction:column;gap:2px}.cxopt b{font-size:14px}.cxopt i{font-style:normal;font-size:12px;color:#6b6b66}.cxopt:has(input:checked){border-color:#2e6b45;background:#f3f8f3}
+.cx4 .cxdate{margin-top:0}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
