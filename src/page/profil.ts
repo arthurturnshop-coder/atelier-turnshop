@@ -8,7 +8,7 @@ function blocAvisRep(r){
 function repHtml(r){
   var hist=(r.journal||[]).slice(-3).map(function(j){return"<div class='hist'>"+esc(dayHour(j.date))+" · "+esc(j.texte)+"</div>"}).join("");
   var abs=r.en_magasin===false;
-  return"<div class='rep'><div class='st'><b>"+esc(day(r.date_depot))+"</b><span class='tag'>"+esc(r.statut)+"</span>"+(abs?"<span class='tag warn'>Trottinette pas en magasin</span>":"")+(r.sous_garantie?"<span class='tag ok'>Sous garantie</span>":"")+"</div><div>"+esc(r.panne)+"</div>"+hist
+  return"<div class='rep'><div class='st'><b>"+esc(day(r.date_depot))+"</b><span class='tag'>"+esc(r.statut)+"</span>"+(abs?"<span class='tag warn'>Trottinette pas en magasin</span>":"")+(r.sous_garantie?"<span class='tag ok'>Demande de garantie</span>":"")+"</div><div>"+esc(r.panne)+"</div>"+hist
     +(abs?"<button data-act='arrivee' data-id='"+r.id+"'>Trottinette arrivée</button>":"")
     +"<button class='sec' data-act='repday' data-id='"+r.id+"' data-v='"+(r.repday?0:1)+"'>"+(r.repday?"⚡ Repday ✓ (retirer)":"⚡ Ajouter Repday")+"</button><button class='sec' data-act='ouvrirFiche' data-id='"+r.id+"'>Ouvrir la fiche</button>"+factRep(r)+blocAvisRep(r)+"</div>"}
 function factRep(r){
@@ -22,14 +22,14 @@ function payeLib(r){
   return r.statut==="récupéré"?"<span class='tag warn'>Aucune facture trouvée</span>":"<span class='tag'>Pas encore payé</span>"}
 function repLigne(r){
   var j=(r.journal||[]).map(function(x){return"<div class='hist'>"+esc(dayHour(x.date))+" · "+esc(x.texte)+"</div>"}).join("");
-  return"<div class='rep'><div class='st'><b>"+esc(day(r.date_depot))+"</b><span class='tag'>"+esc(r.statut)+"</span>"+payeLib(r)+(r.sous_garantie?"<span class='tag ok'>Sous garantie</span>":"")+"</div><div>"+esc(r.panne)+"</div>"
+  return"<div class='rep'><div class='st'><b>"+esc(day(r.date_depot))+"</b><span class='tag'>"+esc(r.statut)+"</span>"+payeLib(r)+(r.sous_garantie?"<span class='tag ok'>Demande de garantie</span>":"")+"</div><div>"+esc(r.panne)+"</div>"
     +"<button class='sec' data-act='repday' data-id='"+r.id+"' data-v='"+(r.repday?0:1)+"'>"+(r.repday?"⚡ Repday ✓ (retirer)":"⚡ Ajouter Repday")+"</button><button class='sec' data-act='ouvrirFiche' data-id='"+r.id+"'>Ouvrir la fiche</button>"+factRep(r)
     +(j?"<details style='margin-top:6px'><summary class='muted' style='cursor:pointer'>Journal du passage</summary>"+j+"</details>":"")+"</div>"}
 function recepForm(t){
   return"<div class='rep'><div class='step'>Nouvelle prise en charge pour "+esc(t.marque+" "+t.modele)+"</div>"
     +"<div class='pec2'><div class='cre-sec'>"+stDepart("st")+boiteSelect("b")+affairesBox("a")+"<input id='k' placeholder='🔑 Code / mot de passe de la trottinette (facultatif)'><input id='d' type='date' value='"+today()+"'><label style='display:flex;gap:10px;align-items:center;margin-top:10px;font-weight:800;font-size:16px;color:#c0392b;border:2px solid #c0392b;border-radius:8px;padding:10px 12px;background:#fde8e8'><input id='rep' type='checkbox' style='width:22px;height:22px;margin:0'> ⚡ Repday (réparation dans la journée)</label><div class='muted' style='margin-top:8px'>📅 Prévue pour</div>"+echSelect("ech","")+"</div><div class='cre-sec pan'><textarea id='p' rows='6' placeholder='Panne décrite par le client'></textarea><select id='e'><option value=''>État à l arrivée…</option>"+((typeof listesCharge==="function"&&(listesCharge(),LISTES&&LISTES.etats))||[]).map(function(t){return"<option>"+t+"</option>"}).join("")+"</select><textarea id='r' rows='2' placeholder='Remarques'></textarea></div></div>"
     +"<label class='muted' style='display:flex;gap:8px;align-items:center'><input id='abs' type='checkbox' style='width:auto;margin:0'"+(RACC==="rdv"||RACC==="devis"?" checked":"")+"> La trottinette n'est pas encore en magasin (rendez-vous)</label>"
-    +"<label class='muted' style='display:flex;gap:8px;align-items:center'><input id='gar' type='checkbox' style='width:auto;margin:0'> Sous garantie</label>"
+    +"<label class='muted' style='display:flex;gap:8px;align-items:center'><input id='gar' type='checkbox' style='width:auto;margin:0'> Demande de garantie</label>"
     +"<label class='muted' style='display:flex;gap:8px;align-items:center'><input id='pec' type='checkbox' checked style='width:auto;margin:0'> Imprimer le ticket de prise en charge "+pecNbSelect("rc")+"</label>"
     +"<button data-act='addR' data-t='"+t.id+"'>Créer la fiche de réparation</button><button class='sec' data-act='cancelRecep'>Annuler</button></div>"}
 function fidHtml(){
