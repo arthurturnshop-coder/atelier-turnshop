@@ -56,7 +56,7 @@ function vCreer(){
     +"<input type='date' id='cr-ech-d' class='cxdate' value='"+(/^\d{4}-/.test(ech)?esc(ech):"")+"'>";
   h+="<div class='muted cxl'>État à l'arrivée</div><input type='hidden' id='cr-e' value='"+esc(etat)+"'><div class='cxch'>"+LE.map(function(t){return creChip("creEtat",t,t,etat===t)}).join("")+"<label class='cxc cxph'>📷 Photo de l état<input type='file' accept='image/*' multiple style='display:none' id='cr-ph'></label>"+(CRPH.length?"<span class='muted'>"+CRPH.length+" photo(s) prête(s)</span>":"")+"</div>";
   h+="<div class='muted cxl'>Affaires laissées</div>"+affairesBox("cr");
-  h+="<div class='cxch' style='margin-top:10px'><label class='cxk'><input id='cr-abs' type='checkbox'"+(m!=="prise"?" checked":"")+"> Pas encore en magasin (rendez-vous)</label><label class='cxk'><input id='cr-gar' type='checkbox'> Sous garantie</label></div>";
+  h+="<div class='cxch' style='margin-top:10px'><label class='cxk'><input id='cr-abs' type='checkbox'"+(m!=="prise"?" checked":"")+"> Pas encore en magasin (rendez-vous)</label><label class='cxk'><input id='cr-gar' type='checkbox'> 🛡 Demande de garantie (crée le ticket SAV)</label></div>";
   h+="<details class='cxd'><summary>Remarques et commentaire interne</summary><textarea id='cr-r' rows='2' placeholder='Remarques'></textarea><textarea id='cr-n' rows='2' placeholder='🔒 Commentaire privé (interne : jamais sur le ticket ni pour le client)' style='margin-top:8px;background:#fff8e1'></textarea></details>";
   h+="</div></div>";
   // Récapitulatif

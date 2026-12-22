@@ -1034,6 +1034,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid #2e6b45!important;outl
 .svext{display:flex;flex-direction:column;gap:8px;background:#f7f7f5;border-radius:10px;padding:12px}.svext input{margin:0}.svext>button{width:auto;align-self:flex-end;margin:0}
 .mkpan .mkkind,.svfac,.svfacs .mkkind,.mkpan .dvcc,.svkinds .mkkind{height:auto!important;min-height:0!important;white-space:normal}
 .mkpan .dvcc{padding:10px 12px!important}
+.svnow{border:2px solid #2e6b45;background:#f3f8f3;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}.svnow.late{border-color:#d97706;background:#fff8ec}
+.svnowh{display:flex;align-items:center;gap:8px}.svnowh span{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#2e6b45}.svnowh i{margin-left:auto;font-style:normal;font-size:12px;color:#6b6b66}
+.svnow>b{font-size:17px}.svnow textarea,.svnow input{margin:0}.svnow .svfa{flex-wrap:wrap}
+.svchk{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:10px;background:#f7f7f5;margin-top:6px}.svchk.ok{background:#f3f8f3}.svchk.todo{background:#fff6e5}.svchk.ko{background:#fdecea}
+.svchk>span:first-child{font-size:16px}.svchk>span:nth-child(2){flex:1;display:flex;flex-direction:column;min-width:0}.svchk b{font-size:14px}.svchk i{font-style:normal;font-size:12px;color:#6b6b66}.svchk .link{width:auto;margin:0;font-size:12px}
+.svchk button,.svchk .svup{width:auto;margin:0;min-height:32px!important;font-size:13px}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;

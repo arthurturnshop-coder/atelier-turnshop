@@ -17,6 +17,16 @@ function facturesAchatHtml(f){
   else if(!d.close)h+="<div class='actions'><button class='sec' data-act='garDemande' data-id='"+f.id+"' data-e='collecte'>🚚 Fournisseur doit la récupérer</button></div><div class='muted'>La trottinette est en magasin et le fournisseur viendra la chercher : étiquette visible + relances lancées.</div>";
   if(GAR.msg)h+="<div class='muted'>"+esc(GAR.msg)+"</div>";
   return h+"</div>"}
+// Sur la prise en charge, seul reste ici le cas « le grossiste vient chercher la trottinette » : le reste se gère sur le ticket SAV.
+function garCollecteHtml(f){
+  if(!f.sousGarantie)return"";
+  if(!GAR||GAR.id!==f.id){GAR={id:f.id,d:null,msg:""};garLoad(f.id)}
+  var d=GAR.d;if(!d)return"";
+  var h="<div class='card'><div class='step'>Récupération par le grossiste</div>";
+  if(d.collecte)h+="<div><span class='tag warn'>🚚 Le grossiste doit venir la récupérer</span></div><div class='actions'><button class='sec' data-act='garDemande' data-id='"+f.id+"' data-e='collecte_ok'>Récupérée par le grossiste</button></div>";
+  else h+="<div class='actions'><button class='sec' data-act='garDemande' data-id='"+f.id+"' data-e='collecte'>🚚 Le grossiste doit la récupérer</button></div><div class='muted'>La trottinette est en magasin et le grossiste viendra la chercher : étiquette visible + relances lancées.</div>";
+  if(GAR.msg)h+="<div class='muted'>"+esc(GAR.msg)+"</div>";
+  return h+"</div>"}
 function garantieHtml(f){
   if(!f.sousGarantie)return"";
   if(!GAR||GAR.id!==f.id){GAR={id:f.id,d:null,msg:""};garLoad(f.id)}
