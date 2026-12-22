@@ -972,6 +972,31 @@ input:focus,select:focus,textarea:focus{outline:2px solid #2e6b45!important;outl
 .card>.step:first-child,.card>h3:first-child{background:none!important;margin:0 0 10px!important;padding:0!important;border:0!important;font-size:15px!important;color:#1c1c1a!important;font-weight:700;text-transform:none!important;letter-spacing:0!important}
 .card .step{color:#1c1c1a;text-transform:none;letter-spacing:0}
 .tag{border-radius:99px}
+
+/* ----- SAV (liste unique) ----- */
+.svv{max-width:1280px;margin:0 auto;padding:4px 0 40px;display:flex;flex-direction:column;gap:14px}
+.svv .card{margin:0}
+.svtop{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}.svtop h2{margin:0;font-size:24px;font-weight:700}.svnew{width:auto;margin:0 0 0 auto}
+.svback{width:auto;margin:0 0 8px;font-weight:600}
+.svcnt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.svc{display:flex!important;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:0;min-height:0!important;padding:12px 16px!important;text-align:left;background:#fff!important;color:#1c1c1a!important;border:2px solid transparent!important;font-weight:400;letter-spacing:0}
+.svc.on{border-color:#2e6b45!important}.svc span{font-size:13px;font-weight:600;color:#55554f}.svc b{font-size:28px}.svc i{font-style:normal;font-size:12px;font-weight:600;color:#b42318}
+.svfil{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.svq{margin-left:auto}.svq input{margin:0}
+.svlist{padding:0!important;overflow:hidden}
+.svrow{display:grid;grid-template-columns:90px 1.1fr 2fr 1.2fr 170px;gap:12px;padding:12px 18px;align-items:center;border-top:1px solid #efefeb;font-size:14px;cursor:pointer;background:#fff}
+.svrow:hover{background:#f9f9f7}.svrow.late{background:#fffbf5}.svrow.svh{background:#f7f7f5;border-top:0;cursor:default;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#8a8a84;padding:10px 18px}
+.svrow>span{display:flex;flex-direction:column;gap:3px;min-width:0}.svrow i{font-style:normal;font-size:12px;color:#8a8a84}
+.svtag{align-self:flex-start;width:auto!important;margin:0;min-height:0!important;padding:2px 8px!important;border:0!important;border-radius:99px;font-size:11px!important;font-weight:700;letter-spacing:0}
+.svtag.devine{outline:1px dashed currentColor!important}
+.svpb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.svst{align-self:flex-start;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px}.svrow i.svlate{color:#b42318;font-weight:600}
+.svis{font-size:13px}
+.svfoot{font-size:12px}.svfoot .link{width:auto;margin:0;font-size:12px}
+.svpop{position:fixed;left:50%;top:18%;transform:translateX(-50%);width:440px;max-width:94vw;background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.2);padding:20px;z-index:61;display:flex;flex-direction:column;gap:10px}
+.svpop h3{margin:0}.svkinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}.svpop>.sec{width:auto;align-self:flex-end;margin:0}
+.svnk{display:flex;flex-direction:column;gap:8px}.svnk .mkkind span{font-size:12px;line-height:1.4}
+.navbd{display:inline-block;margin-left:4px;font-size:11px;font-weight:700;background:#c2410c;color:#fff;border-radius:99px;padding:1px 6px;line-height:1.3}
+@media (max-width:900px){.svcnt{grid-template-columns:repeat(2,1fr)}.svrow{grid-template-columns:1fr 1fr}}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;

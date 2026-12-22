@@ -167,4 +167,63 @@ ACTS.cUpsNon=function(b){CUPSNO[+b.dataset.id]=1;render()};
 ACTS.cUpsAdd=function(b){var u=(UPS||[]).filter(function(x){return x.id===+b.dataset.id})[0];if(!u)return;PAN.push({libelle:u.nom,quantite:1,prix:String(u.prixCents/100).replace(".",","),type:u.type});render()};
 var FBUSY=false;
 ["cEncaisser","acSolder","acompte"].forEach(function(n){var o=ACTS[n];ACTS[n]=async function(b){if(FBUSY)return;FBUSY=true;try{return await o(b)}finally{FBUSY=false}}});
+
+// ---------- SAV : une seule liste (prises en charge Garantie, dossiers SAV des ventes, retours du site) ----------
+var SVU={d:null,busy:false,vue:"cours",et:"cours",ty:"tous",q:"",nouv:false,legacy:false,msg:""},SVUR=null,SVURT=0;
+var SVTY={pose:["🔧 Pièce posée","#1d4f91","#eaf1fb"],achat:["🛒 Pièce achetée","#6d4ab8","#f0ebfa"],trott:["🛴 Trottinette","#2e6b45","#e3f0e7"],site:["📦 Commande site","#c2410c","#fff1e8"],fourn:["↩ Retour fournisseur","#55554f","#f0f0ec"]};
+var SVET=[["recu","À traiter"],["atelier","En atelier"],["four","Chez le fournisseur"],["pret","Prêt à rendre"],["clos","Clos"]];
+var SVETC={recu:["#fff1db","#8a5a00"],atelier:["#eaf1fb","#1d4f91"],four:["#f0ebfa","#6d4ab8"],pret:["#e3f0e7","#1f4d31"],clos:["#f0f0ec","#55554f"]};
+function svuCharge(){if(SVU.d===null&&!SVU.busy){SVU.busy=true;api("/savu").then(function(d){SVU.d=d.dossiers;SVUR=d.retard;SVURT=Date.now();SVU.busy=false;if(TAB==="rsite")render()}).catch(function(e){SVU.d=[];SVU.msg=e.message;SVU.busy=false;if(TAB==="rsite")render()})}}
+function svuRetard(){if(TOK&&(SVUR===null||Date.now()-SVURT>5*60000)){SVURT=Date.now();api("/savu/retard").then(function(d){var a=SVUR;SVUR=d.retard;if(a!==SVUR&&typeof render==="function")render()}).catch(function(){})}return SVUR}
+function svuEt(k){var e=SVET.filter(function(x){return x[0]===k})[0];return e?e[1]:k}
+function svuJ(s){if(!s)return"";var d=new Date(s);return("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear()}
+function vSav(){
+  if(SVU.legacy){vRsite();var b=document.createElement("div");b.innerHTML="<button class='link svback' data-act='svuLegacy' data-v='0'>‹ SAV</button>";app.insertBefore(b.firstChild,app.firstChild);return}
+  svuCharge();if(!RS.d)rsLoad();
+  if(!SVU.d){app.innerHTML="<div class='svv'><div class='card'>Chargement…</div></div>";return}
+  var D=SVU.d,arch=SVU.vue==="arch",ouv=D.filter(function(x){return x.etape!=="clos"}),fer=D.filter(function(x){return x.etape==="clos"});
+  var h="<div class='svv'><div class='svtop'><h2>SAV</h2><div class='prtabs'><button class='"+(arch?"":"on")+"' data-act='svuVue' data-v='cours'>En cours <i>"+ouv.length+"</i></button><button class='"+(arch?"on":"")+"' data-act='svuVue' data-v='arch'>Archives <i>"+fer.length+"</i></button></div><button class='svnew' data-act='svuNouv'>+ Nouveau SAV</button></div>"
+    +(SVU.msg?"<div class='pmsg'>"+esc(SVU.msg)+"</div>":"");
+  if(!arch){h+="<div class='svcnt'>"+[["cours","En cours"]].concat(SVET.slice(0,4)).map(function(e){var L=e[0]==="cours"?ouv:ouv.filter(function(x){return x.etape===e[0]}),r=L.filter(function(x){return x.enRetard}).length;return"<button class='card svc"+(SVU.et===e[0]?" on":"")+"' data-act='svuEtape' data-e='"+e[0]+"'><span>"+e[1]+"</span><b>"+L.length+"</b>"+(r?"<i>"+r+" en retard</i>":"")+"</button>"}).join("")+"</div>"}
+  h+="<div class='svfil'><span class='muted'>Type</span>"+[["tous","Tous"]].concat(Object.keys(SVTY).map(function(k){return[k,SVTY[k][0]]})).map(function(t){return"<button class='prchip"+(SVU.ty===t[0]?" on":"")+"' data-act='svuType' data-t='"+t[0]+"'>"+t[1]+"</button>"}).join("")+"<label class='prq svq'><input id='svu-q' placeholder='Client, produit, n° de dossier, RMA…' value='"+esc(SVU.q)+"' autocomplete='off'></label></div>";
+  var q=SVU.q.toLowerCase(),L=(arch?fer:ouv).filter(function(x){return(arch||SVU.et==="cours"||x.etape===SVU.et)&&(SVU.ty==="tous"||x.type===SVU.ty)&&(!q||(x.num+" "+x.client+" "+x.objet+" "+x.probleme+" "+x.rma+" "+x.origine).toLowerCase().indexOf(q)>=0)});
+  if(arch)L.sort(function(a,b){return(b.bougeLe||"").localeCompare(a.bougeLe||"")});
+  h+="<section class='card svlist'><div class='svrow svh'><span>Dossier</span><span>Client</span><span>Problème</span><span>Origine</span><span>"+(arch?"Résultat":"Étape")+"</span></div>";
+  if(!L.length)h+="<div class='muted' style='padding:16px 18px'>Aucun dossier.</div>";
+  h+=L.map(function(x){var t=SVTY[x.type]||["?","#55554f","#f0f0ec"],c=SVETC[x.etape];
+    return"<div class='svrow"+(x.enRetard?" late":"")+"' data-act='svuOuvre' data-s='"+x.source+"' data-id='"+x.sid+"'><b>"+esc(x.num)+"</b><span><b>"+esc(x.client||"—")+"</b><i>"+esc(x.magasin||"")+"</i></span>"
+      +"<span><button class='svtag"+(x.typeDevine?" devine":"")+"' style='background:"+t[2]+";color:"+t[1]+"' data-act='svuReclasse' data-s='"+x.source+"' data-id='"+x.sid+"' title='Changer le type'>"+t[0]+(x.typeDevine?" · à vérifier":"")+" ▾</button><span class='svpb'>"+esc([x.objet,x.probleme].filter(Boolean).join(" · ")||"—")+"</span></span>"
+      +"<span class='muted'>"+esc(x.origine||"—")+"<i>ouvert le "+svuJ(x.creeLe)+"</i></span>"
+      +"<span>"+(arch?"<b class='svis'>"+esc(x.issue||"Clos")+"</b><i>le "+svuJ(x.bougeLe)+"</i>":"<span class='svst' style='background:"+c[0]+";color:"+c[1]+"'>"+svuEt(x.etape)+"</span>"+(x.enRetard?"<i class='svlate'>sans changement depuis "+x.joursSansBouger+" j</i>":""))+"</span></div>"}).join("")+"</section>";
+  if(SVU.recl)h+=svuReclHtml();
+  if(SVU.nouv)h+=svuNouvHtml();
+  h+="<div class='muted svfoot'>Les dossiers en cours qui n'ont pas changé depuis 7 jours sont relancés dans la to-do de l'accueil, puis tous les 7 jours. · <button class='link' data-act='svuLegacy' data-v='1'>Outils des retours du site (mail type, réponses types)</button></div>";
+  app.innerHTML=h+"</div>"+(RS.pop&&RS.d?rsPopHtml():"")}
+function svuReclHtml(){var r=SVU.recl,x=(SVU.d||[]).filter(function(y){return y.source===r.s&&y.sid===r.id})[0];if(!x)return"";
+  return"<div class='mkpo' data-act='svuReclFerme'></div><section class='svpop'><h3>Type du dossier "+esc(x.num)+"</h3><div class='muted'>"+esc(x.client)+" · "+esc(x.objet||x.probleme)+"</div><div class='svkinds'>"+Object.keys(SVTY).map(function(k){return"<button class='mkkind"+(x.type===k?" on":"")+"' data-act='svuSetType' data-t='"+k+"'><b>"+SVTY[k][0]+"</b></button>"}).join("")+"</div><button class='sec' data-act='svuReclFerme'>Annuler</button></section>"}
+function svuNouvHtml(){
+  return"<div class='mkpo' data-act='svuNouvFerme'></div><section class='mkpan'><div class='mkph'><h3>Nouveau SAV</h3><button class='link' data-act='svuNouvFerme' aria-label='Fermer'>✕</button></div><div class='muted'>Qu'est-ce qui revient ?</div><div class='svnk'>"
+   +"<button class='mkkind' data-act='svuNouvGo' data-k='pec'><b>🔧 🛴 Le client laisse sa trottinette</b><span>Pièce posée chez nous ou trottinette achetée chez nous. Crée une prise en charge : coche « Sous garantie », elle arrive ici toute seule.</span></button>"
+   +"<button class='mkkind' data-act='svuNouvGo' data-k='achat'><b>🛒 Pièce achetée en boutique</b><span>Se fait depuis le ticket : fiche du client → Achats → Garantie. Le dossier arrive ici tout seul.</span></button>"
+   +"<button class='mkkind' data-act='svuNouvGo' data-k='site'><b>📦 Commande du site</b><span>Retour ou défaut sur une commande en ligne.</span></button>"
+   +"<button class='mkkind' data-act='svuNouvGo' data-k='fourn'><b>↩ Retour de pièce au fournisseur</b><span>Pièce de stock à renvoyer (défectueuse, mauvaise référence…).</span></button>"
+   +"</div></section>"}
+document.addEventListener("input",function(e){var t=e.target;if(t&&t.id==="svu-q"){SVU.q=t.value;var p=t.selectionStart;vSav();var n=document.getElementById("svu-q");if(n){n.focus();try{n.setSelectionRange(p,p)}catch(x){}}}});
+ACTS.svuVue=function(b){SVU.vue=b.dataset.v;render()};
+ACTS.svuEtape=function(b){SVU.et=b.dataset.e;render()};
+ACTS.svuType=function(b){SVU.ty=b.dataset.t;render()};
+ACTS.svuLegacy=function(b){SVU.legacy=b.dataset.v==="1";if(!SVU.legacy){RS.nouv=false;SVU.d=null}render();window.scrollTo(0,0)};
+ACTS.svuOuvre=function(b){var s=b.dataset.s,id=+b.dataset.id;
+  if(s==="rep"){TAB="enc";ATSUB="liste";ouvrirFiche(id);return}
+  if(s==="sav"){ACTS.svOuvre({dataset:{id:id}});return}
+  if(RS.d){RS.pop=id;render()}else{rsLoad();setTimeout(function(){RS.pop=id;render()},600)}};
+ACTS.svuReclasse=function(b){SVU.recl={s:b.dataset.s,id:+b.dataset.id};render()};
+ACTS.svuReclFerme=function(){SVU.recl=null;render()};
+ACTS.svuSetType=function(b){var r=SVU.recl;if(!r)return;api("/savu/type",{source:r.s,sid:r.id,type:b.dataset.t}).then(function(){(SVU.d||[]).forEach(function(x){if(x.source===r.s&&x.sid===r.id){x.type=b.dataset.t;x.typeDevine=false}});SVU.recl=null;render()}).catch(function(e){alert(e.message)})};
+ACTS.svuNouv=function(){SVU.nouv=true;render()};
+ACTS.svuNouvFerme=function(){SVU.nouv=false;render()};
+ACTS.svuNouvGo=function(b){var k=b.dataset.k;SVU.nouv=false;
+  if(k==="pec"){ACTS.creer({dataset:{k:"prise"}});return}
+  if(k==="achat"){TAB="cli";render();return}
+  SVU.legacy=true;RS.nouv=true;RS.type=k==="fourn"?"fournisseur":"retour";render();window.scrollTo(0,0)};
 `;
