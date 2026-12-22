@@ -17,6 +17,10 @@ await sql`CREATE TABLE IF NOT EXISTS sav_tickets (
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS sav_tickets_rep ON sav_tickets (reparation_id) WHERE reparation_id IS NOT NULL`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS sav_tickets_rs ON sav_tickets (retour_site_id) WHERE retour_site_id IS NOT NULL`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS sav_tickets_sd ON sav_tickets (sav_dossier_id) WHERE sav_dossier_id IS NOT NULL`;
+// Facture faite dans l'ancien logiciel (Shifter) : n°, date et montant saisis à la main, PDF joint au ticket.
+await sql`ALTER TABLE sav_tickets ADD COLUMN IF NOT EXISTS facture_ext TEXT NOT NULL DEFAULT ''`;
+await sql`ALTER TABLE sav_tickets ADD COLUMN IF NOT EXISTS facture_ext_le DATE`;
+await sql`ALTER TABLE sav_tickets ADD COLUMN IF NOT EXISTS facture_ext_total INT`;
 await sql`CREATE TABLE IF NOT EXISTS sav_ticket_journal (id SERIAL PRIMARY KEY, ticket_id INT NOT NULL, texte TEXT NOT NULL, par TEXT NOT NULL DEFAULT '', cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 await sql`CREATE TABLE IF NOT EXISTS sav_ticket_pdfs (id SERIAL PRIMARY KEY, ticket_id INT NOT NULL, nom TEXT NOT NULL, mime TEXT NOT NULL, taille INT NOT NULL, data BYTEA NOT NULL, par TEXT NOT NULL DEFAULT '', cree_le TIMESTAMPTZ NOT NULL DEFAULT now())`;
 // Table de l'étape 1 (catégorie choisie à la main) : reprise si elle existe.
@@ -30,6 +34,15 @@ const STATUT_PEC: Record<string, string> = { recu: "reçu", atelier: "en répara
 const NOM_ETAPE: Record<string, string> = { recu: "À traiter", atelier: "En atelier", four: "Chez le fournisseur", pret: "Prêt à rendre", clos: "Clos" };
 const NOM_TYPE: Record<string, string> = { pose: "pièce posée", achat: "pièce achetée", trott: "trottinette", site: "commande site", fourn: "retour fournisseur" };
 
+function factureExt(b: any) {
+  const f = b?.factureExt;
+  if (!f || typeof f !== "object") return null;
+  const numero = clean(f.numero, 60), date = String(f.date ?? "");
+  if (!numero) throw new AppError(400, "Indique le n° de la facture Shifter.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new AppError(400, "Indique la date de la facture Shifter.");
+  const total = f.total === "" || f.total == null ? null : Math.round(Number(String(f.total).replace(",", ".")) * 100);
+  return { numero, date, total: Number.isFinite(total as number) ? total : null };
+}
 const num = (id: number) => "SAV-" + id;
 const pcn = (id: number) => "PC-" + String(id).padStart(4, "0");
 const iso = (d: any) => (d ? new Date(d).toISOString() : null);
@@ -114,17 +127,19 @@ function vue(t: any, d: Record<string, number>) {
   const masque = !!t.reparation_id && (!!t.r_supprime || t.r_garantie === false) && !t.issue;
   const j = t.bouge_le ? Math.floor((Date.now() - new Date(t.bouge_le).getTime()) / 86400000) : 0;
   let garantie: any = null;
-  if (t.facture_le && t.type && d[t.type]) {
-    const fin = new Date(t.facture_le); fin.setMonth(fin.getMonth() + d[t.type]);
+  const debut = t.facture_le || t.facture_ext_le;
+  if (debut && t.type && d[t.type]) {
+    const fin = new Date(debut); fin.setMonth(fin.getMonth() + d[t.type]);
     const reste = Math.ceil((fin.getTime() - Date.now()) / 86400000);
-    garantie = { debut: iso(t.facture_le), fin: fin.toISOString(), mois: d[t.type], ok: reste >= 0, resteJours: reste };
+    garantie = { debut: iso(debut), fin: fin.toISOString(), mois: d[t.type], ok: reste >= 0, resteJours: reste };
   }
   const client = t.client_nom || t.rs_nom || (t.type === "fourn" ? t.fournisseur || "Fournisseur" : "");
   return {
     id: t.id, num: num(t.id), magasin: t.magasin || "", type: t.type || null, client, clientId: t.client_id,
     clientTel: t.client_tel || t.rs_tel || "", clientEmail: t.client_email || t.rs_email || "",
     reparationId: t.reparation_id, pc: t.reparation_id ? pcn(t.reparation_id) : "", pcStatut: t.r_statut || "",
-    venteId: t.vente_id, facture: t.vente_id ? (t.numero_facture || "Ticket n° " + t.vente_id) : "", factureLe: iso(t.facture_le), factureTotal: t.facture_total ?? null,
+    venteId: t.vente_id, facture: t.vente_id ? (t.numero_facture || "Ticket n° " + t.vente_id) : t.facture_ext ? t.facture_ext + " (Shifter)" : "", factureShifter: !t.vente_id && !!t.facture_ext,
+    factureExt: t.facture_ext || "", factureLe: iso(t.facture_le || t.facture_ext_le), factureTotal: t.vente_id ? (t.facture_total ?? null) : (t.facture_ext_total ?? null),
     retourSiteId: t.retour_site_id, commande: t.rs_commande || "", savDossierId: t.sav_dossier_id,
     objet: t.objet, probleme: t.probleme, diagnostic: t.diagnostic, fournisseur: t.fournisseur, rma: t.rma, solution: t.solution, demandeLe: iso(t.demande_le),
     etape, issue: etape === "clos" ? (t.issue || (t.rs_statut ? issueRs(t.rs_statut) : "") || (t.r_statut === "récupéré" ? "Rendu au client" : "Clos")) : "",
@@ -192,7 +207,9 @@ app.post("/api/savu/ticket", async (c) => {
   const probleme = clean(b.probleme, 2000);
   if (!probleme) throw new AppError(400, "Décris le problème.");
   const mag = magDe(c) ?? u?.magasin ?? null;
-  const [t] = (await sql`INSERT INTO sav_tickets (magasin, client_id, type, vente_id, objet, probleme, cree_par) VALUES (${mag}, ${clientId}, ${type}, ${venteId}, ${clean(b.objet, 200)}, ${probleme}, ${u?.prenom ?? ""}) RETURNING id`) as any[];
+  const fx = venteId ? null : factureExt(b);
+  const [t] = (await sql`INSERT INTO sav_tickets (magasin, client_id, type, vente_id, facture_ext, facture_ext_le, facture_ext_total, objet, probleme, cree_par)
+    VALUES (${mag}, ${clientId}, ${type}, ${venteId}, ${fx?.numero ?? ""}, ${fx?.date ?? null}, ${fx?.total ?? null}, ${clean(b.objet, 200)}, ${probleme}, ${u?.prenom ?? ""}) RETURNING id`) as any[];
   await jn(t.id, "Ticket créé", c);
   return c.json({ id: t.id });
 });
@@ -218,7 +235,14 @@ app.post("/api/savu/ticket/maj", async (c) => {
       if (!vv || (t.client_id && vv.client_id !== t.client_id)) throw new AppError(400, "Cette facture n'est pas à ce client.");
       msgs.push("Rattaché à la facture " + (vv.numero_facture || "n° " + vid));
     }
-    await sql`UPDATE sav_tickets SET vente_id = ${vid} WHERE id = ${id}`;
+    await sql`UPDATE sav_tickets SET vente_id = ${vid}, facture_ext = CASE WHEN ${vid}::int IS NULL THEN facture_ext ELSE '' END, facture_ext_le = CASE WHEN ${vid}::int IS NULL THEN facture_ext_le ELSE NULL END WHERE id = ${id}`;
+  }
+  if (b.factureExt !== undefined) {
+    const fx = factureExt(b);
+    if (fx) {
+      await sql`UPDATE sav_tickets SET vente_id = NULL, facture_ext = ${fx.numero}, facture_ext_le = ${fx.date}, facture_ext_total = ${fx.total} WHERE id = ${id}`;
+      msgs.push("Rattaché à la facture Shifter " + fx.numero + " du " + fx.date.split("-").reverse().join("/"));
+    }
   }
   const txt = (k: string, n: number) => (typeof b[k] === "string" ? clean(b[k], n) : null);
   const objet = txt("objet", 200), probleme = txt("probleme", 2000), diagnostic = txt("diagnostic", 2000), fournisseur = txt("fournisseur", 80), rma = txt("rma", 60), solution = txt("solution", 60);
@@ -342,4 +366,18 @@ setTimeout(relancerSav, 2 * 60 * 1000);
 app.get("/api/savu/fournisseurs", async (c) => {
   const rows = (await sql`SELECT * FROM fournisseurs WHERE actif = true ORDER BY nom`.catch(() => [])) as any[];
   return c.json({ fournisseurs: rows.map((f) => ({ nom: f.nom, email: f.email || f.email_commande || "" })) });
+});
+
+// Recherche pour « Nouveau SAV » : clients (nom, téléphone, e-mail) et factures FS (n° de facture).
+app.get("/api/savu/cherche", async (c) => {
+  const q = clean(c.req.query("q"), 80);
+  if (q.length < 2) return c.json({ clients: [], factures: [] });
+  const like = "%" + q.replace(/[%_]/g, "") + "%", tel = q.replace(/[^0-9]/g, "");
+  const clients = (await sql`SELECT id, prenom, nom, telephone, email FROM clients
+    WHERE (prenom || ' ' || nom) ILIKE ${like} OR (nom || ' ' || prenom) ILIKE ${like} OR email ILIKE ${like}
+      OR (${tel.length >= 4} AND regexp_replace(COALESCE(telephone, ''), '[^0-9]', '', 'g') LIKE ${"%" + tel + "%"})
+    ORDER BY nom, prenom LIMIT 8`) as any[];
+  const factures = (await sql`SELECT v.id, v.numero_facture, v.cree_le, v.total_cents, v.client_id, cl.prenom, cl.nom, cl.telephone, cl.email
+    FROM ventes v JOIN clients cl ON cl.id = v.client_id WHERE v.numero_facture ILIKE ${like} ORDER BY v.cree_le DESC LIMIT 5`) as any[];
+  return c.json({ clients, factures: factures.map((f) => ({ id: f.id, numero: f.numero_facture, le: iso(f.cree_le), total: f.total_cents, client: { id: f.client_id, prenom: f.prenom, nom: f.nom, telephone: f.telephone, email: f.email } })) });
 });
