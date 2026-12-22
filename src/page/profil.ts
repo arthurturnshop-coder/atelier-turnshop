@@ -151,7 +151,7 @@ function vProfil(){
   if(FID===null&&FIDLOAD!==c.id)loadFid();
   if((CACLI===null||CACLI.id!==c.id)&&CALOAD!==c.id)loadCa();
   if((!PACH||PACH.id!==c.id)&&PACHLOAD!==c.id)loadAch();
-  if((!PDEV||PDEV.id!==c.id)&&PDEVLOAD!==c.id){PDEVLOAD=c.id;api("/clients/devis?id="+c.id).then(function(d){PDEV={id:c.id,list:d.devis};render()}).catch(function(){PDEV={id:c.id,list:[]};render()})}}
+  if((!PDEV||PDEV.id!==c.id||Date.now()-(PDEV.t||0)>30000)&&PDEVLOAD!==c.id){PDEVLOAD=c.id;api("/clients/devis?id="+c.id).then(function(d){PDEV={id:c.id,list:d.devis,t:Date.now()};PDEVLOAD=null;render()}).catch(function(){PDEV={id:c.id,list:[],t:Date.now()};PDEVLOAD=null;render()})}}
 async function loadFid(){
   var c=CUR;if(!c)return;FIDLOAD=c.id;var d;
   try{d=await api("/fidelite?id="+c.id)}catch(e){d={trouve:false}}
