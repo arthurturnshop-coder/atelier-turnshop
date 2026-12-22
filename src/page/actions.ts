@@ -153,21 +153,22 @@ var ACTS={
   rbTrop:function(b){var e=document.getElementById("rb-m");if(e)e.value=b.dataset.v},
   acPlus:function(){var m=pxCents(v("ac-m"));if(m<=0){alert("Indique d'abord le montant payé avec ce moyen.");return}ACS.push({moyen:ACM,cents:m,montant:v("ac-m")});ACV="";ACM=ACM==="carte"?"especes":"carte";render()},
   acRetire:function(b){ACS.splice(+b.dataset.i,1);ACV=null;render()},
-  acompte:async function(b){var m=pxCents(v("ac-m"));if(m<=0&&!ACS.length){alert("Indique le montant.");return}
-    var mTxt=v("ac-m"),renduAuto=0;
-    if(ACM==="especes"&&m>0&&FICHE&&!FICHE.acompte.facture){var dueR=payInfo(FICHE).due-acsSum();if(dueR>0&&m>dueR){renduAuto=m-dueR;if(!confirm("Le client donne "+eur(m)+" pour un solde de "+eur(dueR)+".\\nEncaisser "+eur(dueR)+" et rendre "+eur(renduAuto)+" au client ?"))return;m=dueR;mTxt=String(dueR/100).replace(".",",")}}
-    try{var mdpA=await demandeCode("Qui encaisse ?");if(mdpA===null)return;var pays=ACS.map(function(x){return{moyen:x.moyen,montant:x.montant}});if(m>0)pays.push({moyen:ACM,montant:mTxt});var d=await api("/reparations/acompte",{mdpCaissier:mdpA,repairId:+b.dataset.id,paiements:pays});ACS=[];
-      var rendu=renduAuto>0?renduAuto:(ACM==="especes"?pxCents(v("ac-r"))-m:0);ACV=null;ACR="";CPOP=false;cReset();bigOk("Acompte encaissé",rendu>0?"💶 Monnaie à rendre au client : "+eur(rendu):"");await recharger(+b.dataset.id);CREC=null;if(PECPEND&&PECPEND.id===+b.dataset.id){var pp=PECPEND;PECPEND=null;await imprimerPEC(pp.id,pp.nb)}}catch(e){alert(e.message)}},
+  acompte:async function(b){var pr=payPret();if(!pr)return;
+    if(FICHE&&!FICHE.acompte.facture){var dueR=payInfo(FICHE).due;if(dueR>0&&pr.cents>dueR&&!confirm("Tu encaisses "+eur(pr.cents)+" alors qu'il reste "+eur(dueR)+" à payer. Continuer ?"))return}
+    try{var mdpA=await demandeCode("Qui encaisse ?");if(mdpA===null)return;var pays=pr.pays.map(function(x){return{moyen:x.moyen,montant:x.montant}});var d=await api("/reparations/acompte",{mdpCaissier:mdpA,repairId:+b.dataset.id,paiements:pays});ACS=[];
+      var rendu=pr.rendu;ACV=null;ACR="";CPOP=false;pxReset("");cReset();bigOk("Acompte encaissé",rendu>0?"💶 Monnaie à rendre au client : "+eur(rendu):"");await recharger(+b.dataset.id);CREC=null;if(PECPEND&&PECPEND.id===+b.dataset.id){var pp=PECPEND;PECPEND=null;await imprimerPEC(pp.id,pp.nb)}}catch(e){alert(e.message)}},
   acSolder:async function(b){var f=FICHE;if(!f)return;var P=payInfo(f),due=P.due;
-    if(due>0){var pm=pxCents(v("ac-m"));if(pm!==due){if(!confirm("Le montant saisi ("+eur(pm)+") ne correspond pas au solde ("+eur(due)+"). Encaisser le solde complet de "+eur(due)+" en "+({carte:"carte",especes:"espèces",virement:"virement"}[ACM])+" ?"))return}}
-    var rendu=(ACM==="especes"&&due>0)?pxCents(v("ac-r"))-due:0;
+    var payS=[];
+    if(due>0){if(PX.split){var prS=payLire();if(prS.cents!==due){alert("La répartition fait "+eur(prS.cents)+" pour un solde de "+eur(due)+".");return}payS=prS.pays.map(function(x){return{moyen:x.moyen,montant:x.montant}})}
+      else payS=[{moyen:PX.m,montant:String(due/100).replace(".",",")}]}
+    var rendu=(!PX.split&&PX.m==="especes"&&due>0)?pxCents(PX.recu)-due:0;
     try{var mdpC=await demandeCode("Qui encaisse ?");if(mdpC===null)return;
       var lignes=f.devis.lignes.map(function(l){var og=(l.origineCents!=null&&l.origineCents>l.prixCents);return{libelle:l.libelle,quantite:l.quantite,prix:String((og?l.origineCents:l.prixCents)/100).replace(".",","),remT:"eur",remV:og?String((l.origineCents-l.prixCents)*l.quantite/100).replace(".",","):"",type:l.type,variantId:l.variantId||"",sku:l.sku||""}});
       if(f.garde&&f.garde.fraisCents>0)lignes.push({libelle:"Gardiennage ("+f.garde.joursFrais+" jours x "+(f.garde.prixCents/100)+" EUR)",quantite:f.garde.joursFrais,prix:String(f.garde.prixCents/100).replace(".",","),type:"article",variantId:"",sku:""});
       var c=await api("/caisse/client?id="+f.customerId);
-      var pay=due>0?[{moyen:ACM,montant:String(due/100).replace(".",",")}]:[];
+      var pay=payS;
       var d=await api("/caisse/encaisser",{drop:CDROP,livraison:livBody(),lignes:lignes,paiements:pay,clientId:f.customerId,utiliserFidelite:false,avantageIds:[],repairId:f.id,mdpCaissier:mdpC});
-      ACV=null;ACR="";await recharger(f.id);alert("✅ Facture créée"+(d.vente&&d.vente.numeroFacture?" : "+d.vente.numeroFacture:"")+"."+(rendu>0?"\\n💶 Monnaie à rendre au client : "+eur(rendu):""))}catch(e){alert(e.message)}},
+      ACV=null;ACR="";pxReset("");await recharger(f.id);alert("✅ Facture créée"+(d.vente&&d.vente.numeroFacture?" : "+d.vente.numeroFacture:"")+"."+(rendu>0?"\\n💶 Monnaie à rendre au client : "+eur(rendu):""))}catch(e){alert(e.message)}},
   rbFait:async function(b){if(!RBM){alert("Choisis comment rembourser.");return}
     var P=payInfo(FICHE),mt=v("rb-m"),cents=mt?pxCents(mt):P.a.resteCents;
     if(!confirm("Rembourser "+eur(cents)+" au client ?"))return;
@@ -239,7 +240,7 @@ var ACTS={
   cPrint:function(b){btnFlash(b);var r=document.querySelector("[data-recu='"+b.dataset.id+"']");if(!r)return;var c=r.cloneNode(true);c.className="printme";impImprimer(c.outerHTML,"","",true)},
   cCase:function(b){return cCaseFn(b)},
   cCmdT:function(b){lirePay();var l=PAN[+b.dataset.i];if(l){l.cmd=b.dataset.v==="1"}render()},
-  cEncaisser:async function(){await rdvInfos();lirePay();var pay=["carte","especes","virement","bon_achat"].map(function(m){return{moyen:m,montant:CPAY[m]}}).filter(function(p){return p.montant});
+  cEncaisser:async function(){await rdvInfos();lirePay();var pay=["carte","especes","virement","alma","bon_achat"].map(function(m){return{moyen:m,montant:CPAY[m]}}).filter(function(p){return p.montant});
     var brut=panierTotal(),ids=avChoisis(brut).map(function(a){return a.id});
     if(!CREP){try{var need=await api("/caisse/series-requises",{lignes:PAN});need.indices.forEach(function(i){PAN[i].trott=true;PAN[i].series=PAN[i].series||[]})}catch(e){}}
     if(!CREP&&PAN.some(function(l){return l.trott})){

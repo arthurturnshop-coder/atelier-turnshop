@@ -8,7 +8,7 @@ import { vendeurParMdp } from "./caissier";
 import { AppError, clean, exigeResponsable, signature } from "../util";
 import { rembourserEnLigne } from "./pub";
 
-const MOYENS = ["carte", "especes", "virement"];
+const MOYENS = ["carte", "especes", "virement", "alma"];
 const pcn = (id: number) => "PC-" + String(id).padStart(4, "0");
 
 // Acomptes d'une réparation : total versé, ce qu'il reste à déduire, et la liste.

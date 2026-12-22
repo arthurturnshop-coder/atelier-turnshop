@@ -41,7 +41,7 @@ function multiRem(brut){
     var q=mo.filter(function(l){return l.libelle.trim().toLowerCase()===p.nom.trim().toLowerCase()}).reduce(function(s,l){return s+l.quantite},0);
     if(q>=p.qteSeuil&&p.qteRemiseCents>best)best=p.qteRemiseCents});
   return Math.min(best,brut)}
-var MOY={carte:"Carte",especes:"Espèces",virement:"Virement",bon_achat:"Bon d'achat",en_ligne:"En ligne"};
+var MOY={carte:"Carte",especes:"Espèces",virement:"Virement",alma:"Alma",bon_achat:"Bon d'achat",en_ligne:"En ligne"};
 function pxCents(s){return Math.round(Number(String(s).replace(",","."))*100)||0}
 function panierTotal(){return PAN.reduce(function(s,l){return s+l.quantite*pxCents(l.prix)},0)}
 function basePieces(){return PAN.filter(function(l){return l.type==="piece"&&!l.trott&&!/^Livraison à domicile/i.test(l.libelle)}).reduce(function(s,l){return s+l.quantite*pxCents(l.prix)},0)}
@@ -307,13 +307,7 @@ function caisseAcc(hLeft,brut,net,rem,aco){
     r+="<button data-act='cCmdClient' style='width:100%;margin-top:8px'>Encaisser et créer la commande</button><div class='muted'>"+esc(CMSG)+"</div>"
     +"<div class='pay'><span>Carte</span><input id='pc' placeholder='0,00' value='"+esc(CPAY.carte)+"'></div><div class='pay'><span>Espèces</span><input id='pe' placeholder='0,00' value='"+esc(CPAY.especes)+"'></div><div class='pay'><span>Virement</span><input id='pv' placeholder='0,00' value='"+esc(CPAY.virement)+"'></div>"}
   else{
-    if(CESP&&net>0){
-      var recu=CESP.recu||0,rendu=recu-net;
-      r+="<div class='espbox'><div class='muted'>Montant reçu du client</div><div class='espb'><button class='"+(recu===net?"":"sec")+"' data-act='cEspRecu' data-v='"+net+"'>Compte juste</button>"+[2000,5000,10000].filter(function(x){return x>=net}).map(function(x){return"<button class='"+(recu===x?"":"sec")+"' data-act='cEspRecu' data-v='"+x+"'>"+(x/100)+" €</button>"}).join("")+"<input id='esp-in' class='espin' inputmode='decimal' autocomplete='off' placeholder='Autre montant €' value='"+(recu!==net&&[2000,5000,10000].indexOf(recu)<0?String(recu/100).replace(".",","):"")+"'></div>"
-      +"<div class='rendu' id='esp-rendu'>"+(recu>net?"Rendu monnaie : <b>"+eur(rendu)+"</b>":"")+"</div>"
-      +"<div class='actions'><button id='esp-go' data-act='cPayGo' data-m='especes'"+(recu<net?" disabled":"")+">Valider l'encaissement</button><button class='sec' data-act='cEspNon'>Annuler</button></div></div>"}
-    else r+="<div class='caplab'>Le client paie</div><div class='paytiles'><button class='pt' data-act='cPayGo' data-m='carte'><b>Carte</b><span>Encaisser</span></button><button class='pt' data-act='cPayEsp'><b>Espèces</b><span>Rendu monnaie</span></button><button class='pt ptv' data-act='cPayGo' data-m='virement'><b>Virement</b><span>Encaisser</span></button></div>";
-    r+="<details class='mixte'><summary>Paiement mixte (carte + espèces + virement)</summary><div class='pay'><span>Carte</span><input id='pc' placeholder='0,00' value='"+esc(CPAY.carte)+"'></div><div class='pay'><span>Espèces</span><input id='pe' placeholder='0,00' value='"+esc(CPAY.especes)+"'></div><div class='pay'><span>Virement</span><input id='pv' placeholder='0,00' value='"+esc(CPAY.virement)+"'></div><button data-act='cEncaisser'>Encaisser</button></details>";
+    if(net>0)r+=payBox({ctx:"caisse",titre:"Le client paie",libre:false,total:net,go:function(){return"Encaisser "+eur(net)},goAct:"cPxGo"});
     r+="<div class='muted'>"+esc(CMSG)+"</div>"}
   r+="</div>";
   // Vente terminée : montant, ticket, e-mail, nouvelle vente

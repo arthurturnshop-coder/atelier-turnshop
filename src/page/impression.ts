@@ -162,7 +162,7 @@ function caisseBloquee(){var d=CLO.d;return !!d&&(!d.ouverte||!!d.ouverte.perime
 function cloLigne(l,v){return"<tr><td>"+l+"</td><td class='n'>"+eur(v)+"</td></tr>"}
 function cloHeure(x){var t=new Date(x);return t.toLocaleDateString("fr-FR")+" "+t.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}
 function cloTotaux(t){
-  var e=t.encaisse,r=t.rembourse||{},h="<table class='devis' style='width:100%'>"+cloLigne("Carte",e.carte)+cloLigne("Espèces encaissées",e.especes)+cloLigne("Virement",e.virement)+(e.bon_achat?cloLigne("Bon d achat",e.bon_achat):"")+cloLigne("En ligne (Shopify)",e.en_ligne);
+  var e=t.encaisse,r=t.rembourse||{},h="<table class='devis' style='width:100%'>"+cloLigne("Carte",e.carte)+cloLigne("Espèces encaissées",e.especes)+cloLigne("Virement",e.virement)+(e.alma?cloLigne("Alma (plusieurs fois, à part)",e.alma):"")+(e.bon_achat?cloLigne("Bon d achat",e.bon_achat):"")+cloLigne("En ligne (Shopify)",e.en_ligne);
   Object.keys(r).forEach(function(k){h+=cloLigne("Remboursé ("+esc(k)+")",-r[k])});
   (t.mouvements||[]).forEach(function(x){h+=cloLigne((x.sens==="entree"?"➕ Entrée espèces : ":"➖ Sortie espèces : ")+esc(x.motif)+(x.par?" ("+esc(x.par)+")":""),x.sens==="entree"?x.cents:-x.cents)});
   h+="</table><div class='muted'>"+t.nbVentes+" vente(s) · "+t.nbAcomptes+" acompte(s)</div><div class='muted'>Acomptes encaissés "+eur(t.acomptesCents||0)+" · Factures (règlements de ventes) "+eur(t.caCents)+" · <b>CA encaissé "+eur((t.acomptesCents||0)+t.caCents)+"</b></div>";
@@ -172,6 +172,7 @@ function cloTotaux(t){
 function ptgLire(id){try{return JSON.parse(localStorage.getItem("ptg-"+id)||"{}")}catch(e){return{}}}
 function ptgDe(t,m){return(t&&t.pointage||[]).filter(function(x){return x.moyen===m})}
 function ptgResume(t,m){var L=ptgDe(t,m),p=L.filter(function(x){return!x.remb}),r=L.length-p.length;return p.length+" paiement(s)"+(r?" + "+r+" remboursement(s)":"")}
+function ptgResteCarte(){var d=CLO.d;if(!d||!d.ouverte)return 0;var k=ptgLire(d.ouverte.id);return(d.live.pointage||[]).filter(function(x){return x.moyen==="carte"&&!k[x.cle]}).length}
 function ptgReste(){var d=CLO.d;if(!d||!d.ouverte)return 0;var k=ptgLire(d.ouverte.id);return(d.live.pointage||[]).filter(function(x){return!k[x.cle]}).length}
 function ptgBloc(d){
   var k=ptgLire(d.ouverte.id),h="";
@@ -189,10 +190,20 @@ function cntHtml(cible){
     +CNT.map(function(x){return"<label class='muted' style='display:flex;flex-direction:column;gap:2px'>"+x[1]+"<input type='number' min='0' step='1' inputmode='numeric' placeholder='0' data-cnt='"+cible+"' data-c='"+x[0]+"' style='margin:0'></label>"}).join("")
     +"</div><div style='margin-top:8px'>Total compté : <b id='cnt-tot-"+cible+"'>0,00 €</b></div></details>"}
 function cloEcartTxt(c){return(c>0?"+":"")+eur(c)}
+function mvBloc(k,titre,ex){var L=CLO[k]||[];
+  return"<div class='clomv'><div class='step'>"+titre+" <span class='muted' style='font-weight:400'>facultatif</span></div>"
+    +L.map(function(x,i){return"<div class='clomvr'><b style='color:"+(x.sens==="entree"?"#1f4d31":"#b42318")+"'>"+(x.sens==="entree"?"+ Ajouté":"− Retiré")+"</b><span>"+eur(pxCents(x.montant))+"</span><span class='muted'>"+esc(x.motif)+"</span><button class='link' data-act='cloMvDel' data-k='"+k+"' data-i='"+i+"'>✕</button></div>"}).join("")
+    +"<div class='dl'><select id='"+k+"-s' style='max-width:130px'><option value='sortie'>− Retirer</option><option value='entree'>+ Ajouter</option></select><input id='"+k+"-m' class='p' placeholder='Montant €' inputmode='decimal'><input id='"+k+"-o' class='lb' placeholder='Motif ("+ex+")'><button class='sec' data-act='cloMvAdd' data-k='"+k+"'>Ajouter</button></div></div>"}
+function mvNet(k){return(CLO[k]||[]).reduce(function(a,x){return a+(x.sens==="entree"?1:-1)*pxCents(x.montant)},0)}
+function cloLaisse(){var c=pxCents((CLO.vals||{})["clo-compte"]||"");return c+mvNet("mvF")}
 function cloOuvreForm(d){
-  var sug=d.fondConseilleCents?(d.fondConseilleCents/100).toFixed(2).split(".").join(","):"";
-  return"<div class='step' style='margin-top:10px'>Ouvrir la caisse</div><div class='dl'><label class='muted'>Montant présent dans le tiroir (€)</label><input id='clo-fond' placeholder='Compte le tiroir' value='"+sug+"'></div>"+cntHtml("clo-fond")
-    +"<div class='actions'><button data-act='cloOuvrir'>Ouvrir la caisse</button></div>"}
+  if(!d.dernier)return"<div class='step' style='margin-top:10px'>Ouvrir la caisse (première ouverture)</div><div class='dl'><label class='muted'>Montant présent dans le tiroir (€)</label><input id='clo-fond' placeholder='Compte le tiroir'></div>"+cntHtml("clo-fond")+"<div class='actions'><button data-act='cloOuvrir'>Ouvrir la caisse</button></div>";
+  var z=d.dernier,fond=d.fondConseilleCents||0,E=CLO.ecOuv;
+  var h="<div class='step' style='margin-top:10px'>Ouvrir la caisse</div><div class='clolaisse'><span><b>Fond de caisse</b><br><span class='muted'>laissé à la fermeture du "+esc(cloHeure(z.fermeeLe))+(z.fermePar?" par "+esc(z.fermePar):"")+"</span></span><b>"+eur(fond)+"</b></div>"
+    +mvBloc("mvO","Retirer ou ajouter des espèces à l'ouverture","ex : monnaie de la banque")
+    +"<button class='link' data-act='cloEcOuv' style='width:auto;margin:6px 0;color:#8a5a00'>⚠ Le tiroir ne correspond pas ? Signaler un écart</button>";
+  if(E)h+="<div class='card' style='background:#fff6e5;margin:6px 0'><div class='dl'><input id='clo-ouv-c' class='p' placeholder='Compté €' inputmode='decimal' value='"+esc(CLO.ecC||"")+"'><input id='clo-ouv-n' class='lb' placeholder='Explication (obligatoire)' value='"+esc(CLO.ecN||"")+"'></div><div class='muted'>L'écart est noté sur la session et dans l'historique.</div></div>";
+  return h+"<div class='rl' style='margin:8px 0'><span>Fond d'ouverture</span><b>"+eur((E&&CLO.ecC?pxCents(CLO.ecC):fond)+mvNet("mvO"))+"</b></div><div class='actions'><button data-act='cloOuvrir'>Ouvrir la caisse</button></div>"}
 function cloHist(){
   var h=CLO.h;if(!h)return"<div class='muted'>Chargement...</div>";
   var PER=[["30j","30 derniers jours"],["mois","Ce mois"],["mois-1","Mois dernier"]];
@@ -229,21 +240,23 @@ function cloHtml(){
     var e0=d.live.encaisse,r0=d.live.rembourse||{},aC=e0.carte-(r0.carte||0),aV=e0.virement-(r0.virement||0);
     h+="<div class='clo1'><div class='muted'>Ouverte depuis "+esc(cloHeure(o.ouverteLe))+" par "+esc(o.ouvertPar)+" · tiroir à l ouverture "+eur(o.fondCents)+"</div>"
       +"<table class='clot'><tr><th>Moyen de paiement</th><th>Attendu</th><th>Constaté</th><th>Écart</th></tr>"
-      +"<tr><td><b>Carte</b><div class='muted'>total du ticket TPE</div></td><td>"+eur(aC)+"</td><td><input id='clo-c-carte' data-att='"+aC+"' placeholder='0,00'></td><td id='clo-e-carte'>-</td></tr>"
-      +"<tr><td><b>Espèces</b><div class='muted'>fond de caisse compris</div></td><td id='clo-att'>"+eur(att)+"</td><td><input id='clo-compte' data-att='"+att+"' placeholder='Compte le tiroir'></td><td id='clo-ecart'>-</td></tr>"
-      +"<tr><td><b>Virement</b><div class='muted'>virements reçus</div></td><td>"+eur(aV)+"</td><td><input id='clo-c-vir' data-att='"+aV+"' placeholder='0,00'></td><td id='clo-e-vir'>-</td></tr></table>"
+      +"<tr><td><b>Carte</b><div class='muted'>total du ticket TPE (obligatoire)</div></td><td>"+eur(aC)+"</td><td><input id='clo-c-carte' data-att='"+aC+"' placeholder='Total du ticket TPE' value='"+esc((CLO.vals||{})['clo-c-carte']||"")+"'></td><td id='clo-e-carte'>-</td></tr>"
+      +"<tr><td><b>Espèces</b><div class='muted'>fond de caisse compris</div></td><td id='clo-att'>"+eur(att)+"</td><td><input id='clo-compte' data-att='"+att+"' placeholder='Compte le tiroir' value='"+esc((CLO.vals||{})['clo-compte']||"")+"'></td><td id='clo-ecart'>-</td></tr>"
+      +"<tr><td><b>Virement</b><div class='muted'>virements reçus</div></td><td>"+eur(aV)+"</td><td><input id='clo-c-vir' data-att='"+aV+"' placeholder='0,00' value='"+esc((CLO.vals||{})['clo-c-vir']||"")+"'></td><td id='clo-e-vir'>-</td></tr></table>"
       +"<div id='clo-msg' class='climsg'>Saisis ce que tu constates pour chaque moyen de paiement.</div>"
       +cntHtml("clo-compte")
       +"<details open class='card' style='margin:8px 0'><summary style='cursor:pointer;font-weight:700'>Détail des encaissements du jour</summary>"+cloTotaux(d.live)+"</details>"
       +"<details open class='card' style='margin:8px 0'><summary style='cursor:pointer;font-weight:700'>Contrôler ticket par ticket</summary>"+ptgBloc(d)+"</details>"
-      +"<div class='dl'><input id='clo-note' placeholder='Note (facultatif)'></div>"
+      +mvBloc("mvF","Retirer ou ajouter des espèces à la fermeture","ex : dépôt en banque")
+      +"<div class='clolaisse'><span><b>Laissé dans le tiroir pour l'ouverture</b><br><span class='muted'>compté − retiré + ajouté</span></span><b id='clo-laisse'>"+eur(cloLaisse())+"</b></div>"
+      +"<div class='dl'><input id='clo-note' placeholder='Note (obligatoire s il y a un écart carte ou espèces)' value='"+esc((CLO.vals||{})['clo-note']||"")+"'></div>"
       +"<div class='actions'><button class='sec' data-act='cloFerme'>Retour à la caisse</button><button data-act='cloFermer'>Valider la clôture</button></div></div>"}
   else{
     h+="<div><span class='tag'>Caisse fermée</span></div>";
     if(d.dernier){var z=d.dernier;h+="<div class='muted' style='margin-top:6px'>Dernier ticket Z : fermée le "+esc(cloHeure(z.fermeeLe))+" par "+esc(z.fermePar||"")+" · compté "+eur(z.compteCents)+" · <b>écart "+cloEcartTxt(z.ecartCents)+"</b></div>"
       +"<div class='actions'><button class='sec' data-act='cloZ' data-id='"+z.id+"'>Imprimer le ticket Z</button></div>"}
-    if((d.mouvementsFerme||[]).length)h+="<div class='muted' style='margin-top:6px'>Mouvements depuis la fermeture :"+d.mouvementsFerme.map(function(x){return" "+(x.sens==="entree"?"+":"-")+eur(x.cents)+" ("+esc(x.motif)+")"}).join(",")+". Pris en compte dans le tiroir conseillé à l ouverture.</div>";
-    h+=mvForm()+cloOuvreForm(d)}
+    if((d.mouvementsFerme||[]).length)h+="<div class='muted' style='margin-top:6px'>Mouvements depuis la fermeture :"+d.mouvementsFerme.map(function(x){return" "+(x.sens==="entree"?"+":"-")+eur(x.cents)+" ("+esc(x.motif)+")"}).join(",")+". Déjà comptés dans le fond de caisse ci-dessous.</div>";
+    h+=cloOuvreForm(d)}
   if(CLO.msg)h+="<div class='muted'>"+esc(CLO.msg)+"</div>";
   if(!blq&&!d.ouverte)h+="<div class='actions'><button class='sec' data-act='cloFerme'>Fermer ce panneau</button></div>";
   return h+"</div>"}
@@ -275,21 +288,37 @@ document.addEventListener("keydown",function(e){
   else{var n=document.getElementById("clo-note");if(n)n.focus()}});
 ACTS.cloFerme=function(){CLO={open:false,d:CLO.d,h:null,per:CLO.per,msg:"",aj:null};render()};
 ACTS.cloPer=function(b){CLO.per=b.dataset.v;var y=window.scrollY;render();window.scrollTo(0,y);cloHistCharge()};
+ACTS.cloMvAdd=function(b){var k=b.dataset.k,g=function(x){var e=document.getElementById(k+"-"+x);return e?e.value:""};
+  if(pxCents(g("m"))<=0){alert("Indique le montant.");return}if(!g("o").trim()){alert("Indique le motif.");return}
+  CLO[k]=(CLO[k]||[]).concat([{sens:g("s")==="entree"?"entree":"sortie",montant:g("m"),motif:g("o").trim()}]);render()};
+ACTS.cloMvDel=function(b){var k=b.dataset.k;(CLO[k]||[]).splice(+b.dataset.i,1);render()};
+ACTS.cloEcOuv=function(){CLO.ecOuv=!CLO.ecOuv;render()};
+document.addEventListener("input",function(e){var t=e.target;if(!t||!t.id||typeof CLO==="undefined"||!CLO)return;
+  if(["clo-c-carte","clo-compte","clo-c-vir","clo-note"].indexOf(t.id)>=0){CLO.vals=CLO.vals||{};CLO.vals[t.id]=t.value;var l=document.getElementById("clo-laisse");if(l)l.textContent=eur(cloLaisse())}
+  if(t.id==="clo-ouv-c")CLO.ecC=t.value;if(t.id==="clo-ouv-n")CLO.ecN=t.value});
 ACTS.cloOuvrir=function(){
-  var f=document.getElementById("clo-fond");if(!f||!f.value.trim()){CLO.msg="Saisis le montant présent dans le tiroir.";render();return}
-  demandeCode("Qui ouvre la caisse (fond de caisse) ?").then(function(code){if(code===null)return;return api("/caisse/ouvrir",{fond:f.value,mdpCaissier:code}).then(function(){CLO.msg="Caisse ouverte.";return cloCharge()})}).catch(function(e){CLO.msg=e.message;render()})};
+  var body={mouvements:(CLO.mvO||[]).slice()};
+  if(!CLO.d||!CLO.d.dernier){var f=document.getElementById("clo-fond");if(!f||!f.value.trim()){CLO.msg="Saisis le montant présent dans le tiroir.";render();return}body.fond=f.value}
+  if(CLO.ecOuv&&String(CLO.ecC||"").trim()){if(!String(CLO.ecN||"").trim()){alert("Explique l'écart.");return}body.compteOuverture=CLO.ecC;body.noteEcart=CLO.ecN}
+  demandeCode("Qui ouvre la caisse ?").then(function(code){if(code===null)return;body.mdpCaissier=code;return api("/caisse/ouvrir",body).then(function(){CLO.msg="Caisse ouverte.";CLO.mvO=[];CLO.ecOuv=false;CLO.ecC="";CLO.ecN="";return cloCharge()})}).catch(function(e){CLO.msg=e.message;render()})};
 ACTS.cloFermer=function(){
   var cp=document.getElementById("clo-compte");if(!cp||!cp.value.trim()){CLO.msg="Saisis les espèces comptées.";render();return}
+  var xc0=document.getElementById("clo-c-carte");if(!xc0||!xc0.value.trim()){alert("Saisis le total du ticket TPE (0 s'il n'y a eu aucune carte).");return}
+  var resteC=ptgResteCarte();if(resteC){alert("Coche chaque paiement carte en le comparant à son ticket TPE : "+resteC+" pas encore vérifié(s).");return}
+  var lv=CLO.d.live,aC0=lv.encaisse.carte-((lv.rembourse||{}).carte||0),att0=CLO.d.ouverte.fondCents+lv.especesNettes,nt0=(document.getElementById("clo-note")||{}).value||"";
+  if((pxCents(cp.value)!==att0||pxCents(xc0.value)!==aC0)&&!nt0.trim()){alert("Il y a un écart (carte ou espèces) : explique-le dans la note avant de fermer.");return}
   var att=CLO.d.ouverte.fondCents+CLO.d.live.especesNettes,cpt=Math.round((Number(cp.value.split(",").join("."))||0)*100);
   var reste=ptgReste();
   if(!confirm("Fermer la caisse ? Attendu "+eur(att)+", compté "+eur(cpt)+", écart "+eur(cpt-att)+". Cartes : "+ptgResume(CLO.d.live,"carte")+" · Virements : "+ptgResume(CLO.d.live,"virement")+(reste?". ⚠ "+reste+" ligne(s) pas encore vérifiée(s).":"")))return;
   var n=document.getElementById("clo-note"),xc=document.getElementById("clo-c-carte"),xv=document.getElementById("clo-c-vir"),nt=(n?n.value:"");
-  if(xc&&xc.value.trim())nt+=(nt?" · ":"")+"Carte constatée "+xc.value.trim()+" €";if(xv&&xv.value.trim())nt+=(nt?" · ":"")+"Virement constaté "+xv.value.trim()+" €";
-  api("/caisse/fermer",{compte:cp.value,note:nt}).then(function(){CLO.msg="Caisse fermée. Ticket Z enregistré.";return cloCharge()}).then(function(){cloHistCharge();var z=CLO.d&&CLO.d.dernier;if(z)cloImprimeZ(z)}).catch(function(e){CLO.msg=e.message;render()})};
+  if(xv&&xv.value.trim())nt+=(nt?" · ":"")+"Virement constaté "+xv.value.trim()+" €";
+  api("/caisse/fermer",{compte:cp.value,tpe:xc?xc.value:"",note:nt,mouvements:(CLO.mvF||[]).slice()}).then(function(){CLO.msg="Caisse fermée. Ticket Z enregistré.";CLO.mvF=[];CLO.vals={};return cloCharge()}).then(function(){cloHistCharge();var z=CLO.d&&CLO.d.dernier;if(z)cloImprimeZ(z)}).catch(function(e){CLO.msg=e.message;render()})};
 function cloImprimeZ(z){
   var t=z.totaux||{encaisse:{carte:0,especes:0,virement:0,en_ligne:0},rembourse:{},nbVentes:0,caCents:0},e=t.encaisse;
   var h="<div class='rc'><b>TICKET Z - CLÔTURE DE CAISSE</b><br>TURN SOCIETY · "+esc(z.magasin)+"<br>Ouverte "+esc(cloHeure(z.ouverteLe))+"<br>Fermée "+esc(cloHeure(z.fermeeLe))+"</div><hr>"
-    +"<div class='rl'><span>Carte</span><span>"+eur(e.carte)+"</span></div><div class='rl'><span>Espèces</span><span>"+eur(e.especes)+"</span></div><div class='rl'><span>Virement</span><span>"+eur(e.virement)+"</span></div>"+(e.bon_achat?"<div class='rl'><span>Bon d achat</span><span>"+eur(e.bon_achat)+"</span></div>":"")+"<div class='rl'><span>En ligne</span><span>"+eur(e.en_ligne)+"</span></div>";
+    +"<div class='rl'><span>Carte</span><span>"+eur(e.carte)+"</span></div><div class='rl'><span>Espèces</span><span>"+eur(e.especes)+"</span></div><div class='rl'><span>Virement</span><span>"+eur(e.virement)+"</span></div>"+(e.alma?"<div class='rl'><span>Alma</span><span>"+eur(e.alma)+"</span></div>":"")+(e.bon_achat?"<div class='rl'><span>Bon d achat</span><span>"+eur(e.bon_achat)+"</span></div>":"")+"<div class='rl'><span>En ligne</span><span>"+eur(e.en_ligne)+"</span></div>";
+  if(z.tpeCents!=null)h+="<div class='rl'><span>Ticket TPE</span><span>"+eur(z.tpeCents)+(z.ecartCarteCents?" (écart "+cloEcartTxt(z.ecartCarteCents)+")":"")+"</span></div>";
+  if(z.ecartOuvCents)h+="<div class='rl'><span>Écart à l'ouverture</span><span>"+cloEcartTxt(z.ecartOuvCents)+"</span></div>"+(z.noteOuv?"<div class='rl'><span>"+esc(z.noteOuv)+"</span></div>":"");
   if(t.pointage)h+="<div class='rl'><span>Nb cartes</span><span>"+ptgResume(t,"carte")+"</span></div><div class='rl'><span>Nb virements</span><span>"+ptgResume(t,"virement")+"</span></div>";
   Object.keys(t.rembourse||{}).forEach(function(k){h+="<div class='rl'><span>Remboursé "+esc(k)+"</span><span>-"+eur(t.rembourse[k])+"</span></div>"});
   h+="<hr><div class='rl'><span>Ventes</span><span>"+t.nbVentes+"</span></div><div class='rl'><span>Acomptes</span><span>"+eur(t.acomptesCents||0)+"</span></div><div class='rl'><span>Factures</span><span>"+eur(t.caCents)+"</span></div><div class='rl'><span><b>CA encaissé</b></span><span><b>"+eur((t.acomptesCents||0)+t.caCents)+"</b></span></div><hr>"

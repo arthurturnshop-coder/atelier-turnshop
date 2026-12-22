@@ -1,7 +1,7 @@
 export const STATS = `// ---------- Statistiques ----------
 var STA={periode:"mois",magasin:"",d:null,msg:"",busy:false};
 var STPER=[["jour","Aujourd hui"],["7j","7 jours"],["mois","Ce mois"],["mois-1","Mois dernier"],["annee","Cette année"]];
-var STMOY={carte:"Carte",especes:"Espèces",virement:"Virement",en_ligne:"En ligne"};
+var STMOY={carte:"Carte",especes:"Espèces",virement:"Virement",alma:"Alma",en_ligne:"En ligne"};
 var STTYPE={piece:"Pièces",main_oeuvre:"Main-d oeuvre",article:"Articles"};
 function stLoad(){
   STA.busy=true;

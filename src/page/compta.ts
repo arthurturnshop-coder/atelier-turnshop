@@ -2,7 +2,7 @@ export const COMPTA = `// ---------- Comptabilité (admins, dans Paramètres) --
 var CPT=null,CPTBUSY=false,CPTMSG="";
 ACTS.parSec=function(b){PSEC=b.dataset.s;render()};
 ACTS.parBack=function(){PSEC="";render()};
-var CPTLAB={piece:"Pièce vendue",article:"Article / produit vendu",trottinette:"Trottinette électrique vendue",main_oeuvre:"Main d'œuvre",consommable:"Consommables",port:"Port facturé",remise:"Remises accordées",piece_achetee:"Pièce achetée",tva_collectee:"TVA collectée",tva_deductible:"TVA déductible",acompte:"Acomptes clients",carte:"Encaissement carte",especes:"Encaissement espèces",virement:"Encaissement virement",en_ligne:"Encaissement en ligne (Shopify)"};
+var CPTLAB={piece:"Pièce vendue",article:"Article / produit vendu",trottinette:"Trottinette électrique vendue",main_oeuvre:"Main d'œuvre",consommable:"Consommables",port:"Port facturé",remise:"Remises accordées",piece_achetee:"Pièce achetée",tva_collectee:"TVA collectée",tva_deductible:"TVA déductible",acompte:"Acomptes clients",carte:"Encaissement carte",especes:"Encaissement espèces",virement:"Encaissement virement",en_ligne:"Encaissement en ligne (Shopify)",alma:"Encaissement Alma (plusieurs fois)"};
 function cptLoad(){if(CPT===null&&!CPTBUSY){CPTBUSY=true;api("/compta/config").then(function(d){CPT=d;CPTBUSY=false;render()}).catch(function(e){CPT={comptes:[],defauts:[],analytiques:[]};CPTMSG=e.message;CPTBUSY=false;render()})}}
 function cptCard(){
   var d=new Date(),pad=function(n){return(n<10?"0":"")+n},iso=function(x){return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate())};
