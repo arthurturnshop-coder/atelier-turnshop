@@ -100,7 +100,7 @@ function cptRep(t,r,enCours){
     +"<span class='tag'>"+esc(r.statut)+"</span>"+payeLib(r)+(abs?"<span class='tag warn'>Pas en magasin</span>":"")+(r.sous_garantie?"<span class='tag ok'>Demande de garantie</span>":"")
     +"<button class='sec' data-act='ouvrirFiche' data-id='"+r.id+"'>Ouvrir la fiche</button></div>"
     +"<div class='cptra'>"+(abs?"<button data-act='arrivee' data-id='"+r.id+"'>Trottinette arrivée</button>":"")
-    +(r.statut!=="récupéré"?"<button class='sec' data-act='repday' data-id='"+r.id+"' data-v='"+(r.repday?0:1)+"'>"+(r.repday?"⚡ Repday ✓ (retirer)":"⚡ Repday")+"</button>":"")+factRep(r)+"</div>"
+    +factRep(r)+"</div>"
     +blocAvisRep(r)+(j?"<details class='cptj'><summary class='muted'>Journal du passage</summary>"+j+"</details>":"")+"</div>"}
 function cptVeh(t){
   var h="<div class='cptveh'><div class='cptvh'><b>🛴 "+esc(t.marque)+" "+esc(t.modele)+"</b><span class='muted'>N° "+esc(t.serie)+"</span><span class='muted'>🔑 "+(t.code_acces?"Code : <b>"+esc(t.code_acces)+"</b>":"Pas de code")+"</span>"
