@@ -7,6 +7,7 @@ import "./routes/planning";
 import "./routes/consignes";
 import "./routes/parametres";
 import "./routes/avantages";
+import "./routes/gestes";
 import "./routes/prestations";
 import "./routes/favoris";
 import "./routes/modeles";

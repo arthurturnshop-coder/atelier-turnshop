@@ -1102,6 +1102,15 @@ input:focus,select:focus,textarea:focus{outline:2px solid #2e6b45!important;outl
 .fxcaisse .fxdv table td{padding:8px}.fxcaisse .fxdv table td:first-child{font-size:13.5px}
 .fxcaisse .lgp{width:64px!important}.fxcaisse .lgq{width:34px!important}
 .dvmore{margin-top:4px}.dvmore>summary{list-style:none;cursor:pointer;display:inline-block;font-weight:700;color:#6b6b66;padding:0 8px;border-radius:6px;line-height:22px}.dvmore>summary::-webkit-details-marker{display:none}.dvmore>summary:hover{background:#ebebe7}
+/* Gestes commerciaux + case avis Google */
+.gstban{display:flex;gap:12px;align-items:center;background:#fff6e5;border:1.5px solid #f0c47a;border-radius:12px;padding:10px 12px;margin:8px 0}.gstban .gsti{font-size:24px}.gstban .gstt{flex:1;min-width:0}.gstban button{width:auto;margin:0;min-height:36px;padding:0 14px}
+.gstbloc{margin-top:10px;padding:12px 14px;border:1px solid #e3e3de;border-radius:12px;background:#fff}.gsth{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}.gsth button{width:auto;margin:0;min-height:34px;padding:0 12px;background:#fff6e5;color:#1c1c1a;border:2px solid #c2410c}
+.gstrow{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid #f0f0ec;font-size:13px}.gstrow .gstl{flex:1;min-width:0}.gstrow .tag{white-space:nowrap}
+.gstform{max-width:460px;width:100%;padding:16px 18px;display:flex;flex-direction:column;gap:6px;max-height:90vh;overflow:auto}.gstform input,.gstform select{margin:0;width:100%}.gstsec{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6b6b66;margin-top:8px}
+.gstseg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.gstseg button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border:1.5px solid #dadad5;background:#fff;color:#1c1c1a;border-radius:10px;text-align:left;margin:0;width:auto;min-height:52px}.gstseg button span{font-size:11px;opacity:.7;font-weight:400}.gstseg button.on{border-color:#2e6b45;background:#e3f0e7}
+.gstform .cxgo{margin-top:12px}
+.pxavis{display:flex;gap:10px;align-items:center;cursor:pointer;border-radius:10px;padding:10px 12px;background:#fff6e5;border:2px solid #f0c47a;font-size:14px}.pxavis.on{background:#e3f0e7;border-color:#2e6b45}
+.pxavis .pxcb{flex:0 0 22px;height:22px;border-radius:6px;border:2px solid #b9b9b3;background:#fff;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}.pxavis.on .pxcb{border-color:#2e6b45;background:#2e6b45}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;

@@ -320,10 +320,7 @@ app.post("/api/reparations/maj", async (c) => {
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'statut', ${`Statut : ${r.statut} → ${statut}${signature(c)}`})`;
     touche = true;
     if (statut === "prêt") void envoyerPret(id);
-    if (statut === "récupéré" && r.avis_statut === "aucun") {
-      await sql`UPDATE reparations SET avis_statut = 'programme', avis_envoi_le = now() + ${D("avis_h")} * interval '1 hour' WHERE id = ${id}`;
-      await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'avis', ${`Demande d'avis Google programmée automatiquement dans ${D("avis_h")} h`})`;
-    }
+    // Avis Google : plus de programmation automatique au « récupéré » : c'est la case cochée à l'encaissement qui décide.
   }
   if (typeof b.commentaireInterne === "string" && b.commentaireInterne.trim() !== r.commentaire_interne) {
     await sql`UPDATE reparations SET commentaire_interne = ${clean(b.commentaireInterne, 2000)}, maj_le = now() WHERE id = ${id}`;
@@ -518,7 +515,7 @@ app.post("/api/reparations/avis", async (c) => {
   if (r.statut !== "récupéré") throw new AppError(400, "La demande d'avis se choisit une fois la réparation récupérée.");
   if (choix === "programme") {
     await sql`UPDATE reparations SET avis_statut = 'programme', avis_envoi_le = now() + ${D("avis_h")} * interval '1 hour', maj_le = now() WHERE id = ${id}`;
-    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'avis', ${`Demande d'avis Google programmée dans ${D("avis_h")} h (envoi pas encore branché)`})`;
+    await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'avis', ${`Demande d'avis Google programmée dans ${D("avis_h")} h `})`;
     return c.json({ message: `Demande d'avis programmée dans ${D("avis_h")} h.` });
   }
   await sql`UPDATE reparations SET avis_statut = 'refuse', avis_envoi_le = NULL, maj_le = now() WHERE id = ${id}`;
