@@ -997,6 +997,36 @@ input:focus,select:focus,textarea:focus{outline:2px solid #2e6b45!important;outl
 .svnk{display:flex;flex-direction:column;gap:8px}.svnk .mkkind span{font-size:12px;line-height:1.4}
 .navbd{display:inline-block;margin-left:4px;font-size:11px;font-weight:700;background:#c2410c;color:#fff;border-radius:99px;padding:1px 6px;line-height:1.3}
 @media (max-width:900px){.svcnt{grid-template-columns:repeat(2,1fr)}.svrow{grid-template-columns:1fr 1fr}}
+
+/* ----- Fiche ticket SAV ----- */
+.svf .card{margin:0}
+.svfh{display:flex;flex-direction:column;gap:12px;padding:18px 22px!important}
+.svfh1{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start}.svft{flex:1;min-width:280px}
+.svfn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.svfn h1{margin:0;font-size:23px}
+.svfh .practs button,.svfa button{width:auto;margin:0}
+.svcls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fdecea;color:#7a1d14;border-radius:10px;padding:10px 12px;font-size:14px}.svcls button{width:auto;margin:0;min-height:34px!important}
+.svbar{display:flex;gap:6px}
+.svbt{flex:1;display:flex!important;flex-direction:column;gap:6px;align-items:stretch;width:auto;margin:0;min-height:0!important;padding:0!important;background:transparent!important;border:0!important;color:#8a8a84!important;font-size:12px;font-weight:500;letter-spacing:0;text-align:left}
+.svbt span{height:8px;border-radius:99px;background:#e3e3de}.svbt.on span{background:#2e6b45}.svbt.cur{color:#1c1c1a!important;font-weight:700}.svbt:disabled{cursor:default}
+.svsync{font-size:13px;color:#55554f;background:#f7f7f5;border-radius:8px;padding:8px 12px}.svsync .link{width:auto;margin:0;font-size:13px}
+.svfg{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+.svcol{display:flex;flex-direction:column;gap:16px}.svcol .card{display:flex;flex-direction:column;gap:8px}
+.svcol textarea{margin:0;font-family:inherit;font-size:14px;font-weight:400;color:#1c1c1a}
+.svfa{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.svln{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;padding:4px 0}.svln>span{color:#6b6b66}.svln .link{width:auto;margin:0}
+.svfacs{display:flex;flex-direction:column;gap:6px}.svfac span{font-size:12px;color:#6b6b66}
+.svf3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}.svf3 select{margin:0}
+.svwarn{font-size:13px;color:#8a5a00;background:#fff6e5;border-radius:8px;padding:8px 12px}
+.svup{position:relative;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid #dadad5;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;background:#fff}
+.svup input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.svdocs{display:flex;flex-wrap:wrap;gap:6px}
+.svhist{display:grid;grid-template-columns:110px 1fr auto;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px solid #efefeb}.svhist>span:first-child{color:#8a8a84}.svhist i{font-style:normal;color:#8a8a84}
+.svgb{height:8px;background:#e3e3de;border-radius:99px;overflow:hidden}.svgb b{display:block;height:100%}
+.svmsg{padding:9px 12px!important}.svbul{background:#e9f2ff!important;border:0!important;border-radius:14px 14px 14px 4px!important;line-height:1.5}
+.btnlike{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:8px;background:#2e6b45;color:#fff!important;font-weight:600;text-decoration:none;font-size:14px}
+.fxsav{background:#eaf1fb!important;color:#1d4f91!important}.fxsav .link{width:auto;margin:0}
+@media (max-width:900px){.svfg{grid-template-columns:1fr}.svf3{grid-template-columns:1fr}}
+.svlv{display:flex;gap:12px;align-items:center;color:#1c1c1a!important}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;
