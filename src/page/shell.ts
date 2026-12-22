@@ -1111,6 +1111,25 @@ input:focus,select:focus,textarea:focus{outline:2px solid #2e6b45!important;outl
 .gstform .cxgo{margin-top:12px}
 .pxavis{display:flex;gap:10px;align-items:center;cursor:pointer;border-radius:10px;padding:10px 12px;background:#fff6e5;border:2px solid #f0c47a;font-size:14px}.pxavis.on{background:#e3f0e7;border-color:#2e6b45}
 .pxavis .pxcb{flex:0 0 22px;height:22px;border-radius:6px;border:2px solid #b9b9b3;background:#fff;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}.pxavis.on .pxcb{border-color:#2e6b45;background:#2e6b45}
+/* Compte client */
+.cpt{display:flex;flex-direction:column;gap:14px}
+.cpth{display:flex;flex-direction:column;gap:12px}.cpth1{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.cpth .avatar{width:56px;height:56px;border-radius:14px;font-size:20px;flex:0 0 auto}
+.cptid{flex:1;min-width:260px}.cptid h1{margin:0;font-size:24px}.cptid>div{font-size:14px;margin-top:2px}.cptid input{margin:0 0 6px}
+.cptbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cptbtns>button{width:auto;margin:0;min-height:40px;padding:0 14px}
+.cptkpi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}@media (max-width:1000px){.cptkpi{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cptk{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:10px;background:#f7f7f5;min-width:0}.cptk>.muted{font-size:12px}.cptk b{font-size:18px}.cptk .cpts{font-size:11px}
+.cptgrid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}@media (max-width:1100px){.cptgrid{grid-template-columns:minmax(0,1fr)}}
+.cptmain{display:flex;flex-direction:column;gap:10px}
+.cpttabs{display:flex;gap:18px;border-bottom:1px solid #ebebe7;overflow-x:auto}.cpttabs button{background:none!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;color:#6b6b66!important;padding:10px 2px!important;font-weight:600;width:auto;margin:0;white-space:nowrap;box-shadow:none!important}.cpttabs button.on{color:#1c1c1a!important;border-bottom-color:#2e6b45!important}
+.cptrep{border:1px solid #e3e3de;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.cptrh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.cptri{flex:1;min-width:220px}.cptrh>button{width:auto;margin:0;min-height:34px;padding:0 12px}
+.cptra{display:flex;gap:6px;flex-wrap:wrap}.cptra:empty{display:none}.cptra button{width:auto;margin:0;min-height:30px;padding:0 10px;font-size:13px}.cptj summary{cursor:pointer;font-size:12px}
+.cptveh{border:1px solid #e3e3de;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}.cptvh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.cptvh b{font-size:16px}
+.cptvb{margin-left:auto;display:flex;gap:6px;align-items:center}.cptvb>button{width:auto;margin:0;min-height:34px;padding:0 14px}.cptveh .cptrep{border:0;border-top:1px solid #f0f0ec;border-radius:0;padding:8px 0 0}
+.cptadd{align-self:flex-start;width:auto;border-style:dashed!important}
+.cptach{display:flex;flex-direction:column}.cptarow{display:flex!important;gap:10px;align-items:center;width:100%;text-align:left;background:none!important;border:0!important;border-bottom:1px solid #f0f0ec!important;border-radius:0!important;padding:9px 2px!important;margin:0;color:#1c1c1a!important;font-weight:400;box-shadow:none!important}.cptarow:hover{background:#f7f7f5!important}.cptad{min-width:76px}.cptat{flex:1;min-width:0}.tag.bleu{background:#e8f0fb;color:#1d4ed8}
+.cptside{display:flex;flex-direction:column;gap:14px}.cpt .card{margin:0!important}.cptbox{padding:0!important;overflow:hidden}.cptbox>div{margin:0!important;border-radius:0!important}.cptbox>.muted{padding:12px 14px}.cptbox .gstbloc{border:0;padding:12px 14px}
+.cptid a{color:#2e6b45}.cpth .fxback{align-self:flex-start;width:auto;margin:0;padding:0;min-height:0}
 </style></head><body><header><span data-act='logoHome' style='cursor:pointer' title='Retour au Dashboard'>FS <small style='font-weight:400;font-size:14px;opacity:.9'>by TURN Shop</small></span><div id="rech" class="rech" style="display:none"><input id="rq" type="search" placeholder="Chercher : n° PC, client, modèle, produit..." autocomplete="off"><div id="rpanel" class="rpanel" style="display:none"></div></div><span id="who"></span></header><nav id="nav"></nav><main id="app">Chargement…</main>
 <script>
 `;

@@ -4,7 +4,7 @@ function blocAvisRep(r){
   if(r.statut!=="récupéré")return"";
   if(r.avis_statut==="programme")return"<div class='avis'><b>Avis Google</b><div>Demande programmée pour le "+esc(dayHour(r.avis_envoi_le))+".</div><div class='row'><button class='sec' data-act='avisNon' data-id='"+r.id+"'>Annuler la demande d avis</button></div></div>";
   if(r.avis_statut==="refuse")return"<div class='avis'><b>Avis Google</b><div class='muted'>Pas de demande d'avis pour cette réparation.</div></div>";
-  return"<div class='avis'><b>Avis Google</b><div class='muted'>Le client est-il content ? Tu choisis.</div><div class='row'><button data-act='avisOui' data-id='"+r.id+"'>Demander un avis dans 24 h</button><button class='sec' data-act='avisNon' data-id='"+r.id+"'>Pas de demande d'avis</button></div></div>"}
+  return"<div class='avis'><b>Avis Google</b><div class='muted'>Le client est-il content ? Tu choisis.</div><div class='row'><button data-act='avisOui' data-id='"+r.id+"'>Demander un avis Google</button><button class='sec' data-act='avisNon' data-id='"+r.id+"'>Pas de demande d'avis</button></div></div>"}
 function repHtml(r){
   var hist=(r.journal||[]).slice(-3).map(function(j){return"<div class='hist'>"+esc(dayHour(j.date))+" · "+esc(j.texte)+"</div>"}).join("");
   var abs=r.en_magasin===false;
@@ -48,7 +48,7 @@ function fusionHtml(){
   h+="<div class='dl' style='margin-top:8px'><input id='fus-q' value='"+esc(FUS.q||"")+"' placeholder='Ou cherche : nom, email, téléphone'><button data-act='fusCherche'>Chercher</button><button class='link' data-act='fusNo'>Fermer</button></div>";
   if(FUS.res){var ex=FUS.res.filter(function(r){return !(FUS.sug||[]).some(function(s){return s.id===r.id})});h+=ex.length?ex.map(function(x){return fusLigne(x,FUS.liste.indexOf(x))}).join(""):"<div class='muted'>Rien d'autre trouvé.</div>"}
   return h+"</div>"}
-var PTAB="rep";
+var PTAB="enc";
 var PDEV=null,PDEVLOAD=0;
 function devisCliHtml(c){
   if(!PDEV||PDEV.id!==c.id)return"<div class='card muted'>Chargement des devis…</div>";
@@ -57,19 +57,22 @@ function devisCliHtml(c){
 var CACLI=null,CALOAD=null,PACH=null,PACHLOAD=0,PACHOPEN=0;
 function achatsHtml(){
   var c=CUR;if(!c)return"";
-  var h="<div class='step' style='margin-top:14px'>Achats en caisse</div>";
-  if(!PACH||PACH.id!==c.id)return h+"<div class='card muted'>Chargement…</div>";
-  if(!PACH.list.length)return h+"<div class='card muted'>Aucun achat en caisse pour ce client.</div>";
-  h+="<div class='card'>";
+  if(!PACH||PACH.id!==c.id)return"<div class='muted'>Chargement…</div>";
+  if(!PACH.list.length)return"<div class='muted'>Aucune facture pour ce client.</div>";
+  var h="<div class='cptach'>";
   PACH.list.forEach(function(r){
+    var k=r.type==="acompte"?["Acompte","warn"]:r.reparationId?["Atelier","bleu"]:["Caisse",""];
     var res=r.lignes.slice(0,2).map(function(l){return esc(l.libelle)}).join(", ")+(r.lignes.length>2?"…":"");
-    h+="<button class='sec hrow' data-act='pAchOpen' data-id='"+r.id+"'><b>"+esc(dateLongue(r.date))+"</b> · "+eur(r.totalCents)+savTags(r)+"<br><span class='muted'>"+res+"</span></button>";
+    h+="<button class='cptarow' data-act='pAchOpen' data-id='"+r.id+"'><span class='muted cptad'>"+esc(day(r.date))+"</span><span class='tag "+k[1]+"'>"+k[0]+"</span><span class='cptat'>"+(r.reparationId?esc(pcn(r.reparationId))+" · ":"")+res+savTags(r)+"</span><span class='muted'>"+esc(r.numero||"")+"</span><b>"+eur(r.totalCents)+"</b></button>";
     if(PACHOPEN===r.id)h+=recuBloc(r)});
-  return h+"</div>"}
+  h+="</div>";
+  if(PACH.plus)h+="<button class='sec cptadd' data-act='pAchPlus'>Voir plus</button>";
+  return h+"<div class='muted' style='margin-top:8px'>Toutes les factures du client : ventes en caisse, factures d'atelier, factures d'acompte. Les commandes sur turnshop.fr sont comptées dans « Dépensé sur Shopify ».</div>"}
+var PACHLIM=30,PACHLIMID=0;
 async function loadAch(){
-  var c=CUR;if(!c)return;PACHLOAD=c.id;var d;
-  try{d=await api("/caisse/historique?clientId="+c.id)}catch(e){d={ventes:[]}}
-  PACHLOAD=0;PACH={id:c.id,list:d.ventes||[]};if(CUR&&CUR.id===c.id&&TAB==="accueil")render()}
+  var c=CUR;if(!c)return;PACHLOAD=c.id;var d;if(PACHLIMID!==c.id){PACHLIM=30;PACHLIMID=c.id}
+  try{d=await api("/caisse/historique?clientId="+c.id+"&limite="+PACHLIM)}catch(e){d={ventes:[]}}
+  PACHLOAD=0;PACH={id:c.id,list:d.ventes||[],plus:(d.ventes||[]).length>=PACHLIM};if(CUR&&CUR.id===c.id&&TAB==="accueil")render()}
 function caHtml(){
   if(CACLI===null||CACLI.id!==(CUR&&CUR.id))return"Chiffre d'affaires : chargement…";
   var d=CACLI.d,t="Chiffre d'affaires atelier : <b>"+eur(d.atelierCents)+"</b> ("+d.nb+" facture"+(d.nb>1?"s":"")+(d.derniere?", dernière le "+esc(day(d.derniere)):"")+")";
@@ -80,65 +83,75 @@ async function loadCa(){
   try{d=await api("/clients/ca?id="+c.id)}catch(e){d={atelierCents:0,nb:0}}
   CALOAD=null;if(!CUR||CUR.id!==c.id)return;
   CACLI={id:c.id,d:d};kpiMaj()}
-function kpiHtml(){
-  var f=FID,d=CACLI&&CUR&&CACLI.id===CUR.id?CACLI.d:null;
-  function ln(l,x){return"<tr><td style='padding:4px 14px 4px 0;color:#666'>"+l+"</td><td style='padding:4px 0;text-align:right;font-weight:700;white-space:nowrap'>"+x+"</td></tr>"}
-  var t="<table style='border-collapse:collapse;font-size:15px'>";
-  t+=ln("Points fidélité",f===null?"…":f.trouve?esc(f.points)+" pts":"-");
-  t+=ln("Cagnotte caisse (bons d'achat, fidélité)",d?"<span style='color:var(--vert2)'>"+(Math.round((d.cagnotteEuros||0)*100)/100).toString().replace(".",",")+" €</span>":"…");
-  t+=ln("Réduction Shopify",f===null?"…":f.trouve?esc(f.euros)+" €":"-");
-  t+=ln("CA atelier",d?eur(d.atelierCents):"…");
-  t+=ln("Factures atelier",d?d.nb+(d.derniere?" <span style='font-weight:400;color:#666'>(dernière le "+esc(day(d.derniere))+")</span>":""):"…");
-  t+=ln("Dépensé sur Shopify",d?(d.shopifyCents!=null?eur(d.shopifyCents):"-"):"…");
-  return t+"</table>"}
-function kpiMaj(){var el=document.getElementById("kpi");if(el)el.innerHTML=kpiHtml()}
+function kpiMaj(){var el=document.getElementById("kpi");if(el)el.innerHTML=cptKpi()}
+function cptKpi(){
+  var f=FID,d=CACLI&&CUR&&CACLI.id===CUR.id?CACLI.d:null,nA=PACH&&CUR&&PACH.id===CUR.id?PACH.list.filter(function(x){return !x.reparationId&&x.type!=="acompte"}).length:null;
+  function k(l,v,s,c){return"<div class='cptk'><span class='muted'>"+l+"</span><b"+(c?" style='color:"+c+"'":"")+">"+v+"</b><span class='muted cpts'>"+(s||"")+"</span></div>"}
+  return k("Points fidélité",f===null?"…":f.trouve?esc(f.points)+" pts":"-","")
+    +k("Cagnotte caisse",d?(Math.round((d.cagnotteEuros||0)*100)/100).toString().replace(".",",")+" €":"…","bons d'achat, fidélité","var(--vert2)")
+    +k("Réduction Shopify",f===null?"…":f.trouve?esc(f.euros)+" €":"-","sur turnshop.fr")
+    +k("CA atelier",d?eur(d.atelierCents):"…",d?d.nb+" facture"+(d.nb>1?"s":"")+(d.derniere?" · dernière le "+esc(day(d.derniere)):""):"")
+    +k("Achats boutique",nA===null?"…":String(nA),"ventes en caisse")
+    +k("Dépensé sur Shopify",d?(d.shopifyCents!=null?eur(d.shopifyCents):"-"):"…","commandes en ligne")}
+function kpiHtml(){return cptKpi()}
+function cptRep(t,r,enCours){
+  var abs=r.en_magasin===false,j=(r.journal||[]).map(function(x){return"<div class='hist'>"+esc(dayHour(x.date))+" · "+esc(x.texte)+"</div>"}).join("");
+  return"<div class='cptrep'><div class='cptrh'><div class='cptri'><b>"+esc(pcn(r.id))+(enCours?" · "+esc(t.marque+" "+t.modele):"")+"</b><div class='muted'>Déposée le "+esc(day(r.date_depot))+(r.panne?" · "+esc(r.panne):"")+"</div></div>"
+    +"<span class='tag'>"+esc(r.statut)+"</span>"+payeLib(r)+(abs?"<span class='tag warn'>Pas en magasin</span>":"")+(r.sous_garantie?"<span class='tag ok'>Demande de garantie</span>":"")
+    +"<button class='sec' data-act='ouvrirFiche' data-id='"+r.id+"'>Ouvrir la fiche</button></div>"
+    +"<div class='cptra'>"+(abs?"<button data-act='arrivee' data-id='"+r.id+"'>Trottinette arrivée</button>":"")
+    +(r.statut!=="récupéré"?"<button class='sec' data-act='repday' data-id='"+r.id+"' data-v='"+(r.repday?0:1)+"'>"+(r.repday?"⚡ Repday ✓ (retirer)":"⚡ Repday")+"</button>":"")+factRep(r)+"</div>"
+    +blocAvisRep(r)+(j?"<details class='cptj'><summary class='muted'>Journal du passage</summary>"+j+"</details>":"")+"</div>"}
+function cptVeh(t){
+  var h="<div class='cptveh'><div class='cptvh'><b>🛴 "+esc(t.marque)+" "+esc(t.modele)+"</b><span class='muted'>N° "+esc(t.serie)+"</span><span class='muted'>🔑 "+(t.code_acces?"Code : <b>"+esc(t.code_acces)+"</b>":"Pas de code")+"</span>"
+    +"<span class='cptvb'>"+(RECEP===t.id?"":"<button data-act='openRecep' data-t='"+t.id+"'>Réception</button>")
+    +"<details class='fxmenu fxr'><summary class='fxsum fxghost'>⋯</summary><div class='fxpop'>"
+    +"<button data-act='codeProfil' data-t='"+t.id+"' data-c='"+esc(t.code_acces||"")+"'>"+(t.code_acces?"Modifier le code":"Ajouter un code")+"</button>"
+    +(typeof TRF!=="undefined"&&TRF&&TRF.t===t.id?"":"<button data-act='trfOpen' data-t='"+t.id+"'>↔ Changer de propriétaire</button>")
+    +"<button class='rouge' data-act='voleProfil' data-t='"+t.id+"' data-v='"+(t.vole_le?0:1)+"'>"+(t.vole_le?"Retirer la déclaration de vol":"🚨 Déclarer volé")+"</button>"
+    +"<button class='rouge' data-act='trottSupp' data-t='"+t.id+"'>🗑 Supprimer (doublon, erreur)</button></div></details></span></div>";
+  if(t.vole_le)h+="<div class='card' style='background:#fde8e8;border:2px solid #c0392b'><b>🚨 VÉHICULE DÉCLARÉ VOLÉ</b>"+(t.vole_note?"<div>"+esc(t.vole_note)+"</div>":"")+"</div>";
+  if(typeof TRF!=="undefined"&&TRF&&TRF.t===t.id){
+    h+="<div class='card'><b>Nouveau propriétaire</b><div class='dl'><input id='trf-q' value='"+esc(TRF.q||"")+"' placeholder='Nom, téléphone ou email'><button data-act='trfCherche'>Chercher</button><button class='link' data-act='trfNon'>Annuler</button></div>";
+    if(TRF.res)h+=TRF.res.length?TRF.res.map(function(x,i){return"<div><button class='sec' data-act='trfOk' data-i='"+i+"'>"+esc(x.prenom+" "+x.nom)+(x.telephone?" · "+esc(x.telephone):"")+"</button></div>"}).join(""):"<div class='muted'>Aucun client trouvé.</div>";
+    h+="</div>"}
+  if(RECEP===t.id)h+=recepForm(t);
+  h+=t.reparations.length?t.reparations.map(function(r){return cptRep(t,r,false)}).join(""):"<div class='muted'>Aucun passage à l'atelier.</div>";
+  return h+"</div>"}
 function vProfil(){
-  var c=CUR;
-  var h="<button class='sec' data-act='back' style='max-width:260px'>← Retour au dashboard</button>"
-    +"<div class='card'><div class='profil'><div class='avatar'>"+esc(initiales(c))+"</div><div style='flex:1 1 auto'>";
+  var c=CUR;if(PTAB==="rep")PTAB="enc";
+  var encours=[],nbR=0;c.trottinettes.forEach(function(t){nbR+=t.reparations.length;t.reparations.forEach(function(r){if(r.statut!=="récupéré")encours.push({t:t,r:r})})});
+  var h="<div class='cpt'><div class='card cpth'><button class='link fxback' data-act='back'>← Retour</button><div class='cpth1'><div class='avatar'>"+esc(initiales(c))+"</div>";
   if(EDITCLI){
-    h+="<input id='ep' placeholder='Prénom' value='"+esc(c.prenom||"")+"'><input id='en' placeholder='Nom' value='"+esc(c.nom||"")+"'><input id='et' placeholder='Téléphone' value='"+esc(c.phone||"")+"'><input id='ee' placeholder='Email' value='"+esc(c.email||"")+"'>"
-      +"<button data-act='saveCli'>Enregistrer</button><button class='sec' data-act='cancelCli'>Annuler</button>";
+    h+="<div class='cptid'><input id='ep' placeholder='Prénom' value='"+esc(c.prenom||"")+"'><input id='en' placeholder='Nom' value='"+esc(c.nom||"")+"'><input id='et' placeholder='Téléphone' value='"+esc(c.phone||"")+"'><input id='ee' placeholder='Email' value='"+esc(c.email||"")+"'>"
+      +"<div class='actions'><button data-act='saveCli'>Enregistrer</button><button class='sec' data-act='cancelCli'>Annuler</button></div></div></div>";
   }else{
-    h+="<div class='big'>"+esc(c.name||"Client")+"</div>"
-      +"<div class='muted'>"+esc(c.phone||"Pas de téléphone")+" · "+esc(c.email||"Pas d'email")+"</div><div class='muted'>Client depuis le "+esc(day(c.creeLe))+"</div>"
-      +avisBandeau(c.id)+gestesBloc(c.id)+sigBandeau(c.id)+recoBandeau(c.id)+"<button class='sec' data-act='editCli'>Modifier</button>"+(estResp()?" <button class='sec' data-act='cliFusion'>Fusionner dans une autre fiche</button> <button class='danger' data-act='cliSuppr'>Supprimer la fiche</button>":"");
+    h+="<div class='cptid'><h1>"+esc(c.name||"Client")+"</h1><div>"+(c.phone?"<a href='tel:"+esc(c.phone)+"'>"+esc(c.phone)+"</a>":"<span class='muted'>Pas de téléphone</span>")+" · "+(c.email?"<a href='mailto:"+esc(c.email)+"'>"+esc(c.email)+"</a>":"<span class='muted'>Pas d'email</span>")+" · <span class='muted'>client depuis le "+esc(day(c.creeLe))+"</span></div></div>"
+      +"<div class='cptbtns'><button data-act='cptPec'>+ Prise en charge</button><button class='sec' data-act='cptDevis'>+ Devis</button><button class='sec' data-act='editCli'>Modifier</button>"
+      +(estResp()?"<details class='fxmenu fxr'><summary class='fxsum fxghost'>Plus ▾</summary><div class='fxpop'><button data-act='cliFusion'>Fusionner dans une autre fiche</button><button class='rouge' data-act='cliSuppr'>Supprimer la fiche</button></div></details>":"")+"</div></div>";
   }
-  h+="</div><div id='kpi' style='flex:0 0 auto;margin-left:auto'>"+kpiHtml()+"</div></div></div>";
-  h+=fusionHtml();
-  if(ADDT)h+="<div class='card'><b>Ajouter une trottinette</b><input id='m' placeholder='Marque' list='dl-marques' autocomplete='off'>"+marqDL()+"<input id='mo' placeholder='Modèle'><input id='s' placeholder='Numéro de série'><button data-act='addT'>Associer</button><button class='sec' data-act='cancelAddT'>Annuler</button></div>";
-  else h+="<button class='sec' data-act='showAddT'>+ Ajouter une trottinette</button> <button data-act='profCaisse'>🛒 Faire un achat</button>";
-  var nbR=0;c.trottinettes.forEach(function(t){nbR+=t.reparations.length});
-  h+="<div class='dl' style='margin-top:14px'><button class='"+(PTAB==="rep"?"":"sec")+"' data-act='pTab' data-t='rep'>🔧 Réparations ("+nbR+")</button><button class='"+(PTAB==="ach"?"":"sec")+"' data-act='pTab' data-t='ach'>🛒 Achats"+(PACH&&PACH.id===c.id?" ("+PACH.list.length+")":"")+"</button><button class='"+(PTAB==="dev"?"":"sec")+"' data-act='pTab' data-t='dev'>📝 Devis"+(PDEV&&PDEV.id===c.id?" ("+PDEV.list.length+")":"")+"</button></div>";
-  if(PTAB==="dev"){h+=devisCliHtml(c);app.innerHTML=h;if((!PDEV||PDEV.id!==c.id)&&PDEVLOAD!==c.id){PDEVLOAD=c.id;api("/clients/devis?id="+c.id).then(function(d){PDEV={id:c.id,list:d.devis};render()}).catch(function(){PDEV={id:c.id,list:[]};render()})}return}
-  if(PTAB==="ach"){h+=achatsHtml();app.innerHTML=h;if((!PACH||PACH.id!==c.id)&&PACHLOAD!==c.id)loadAch();if(FID===null&&FIDLOAD!==c.id)loadFid();if((CACLI===null||CACLI.id!==c.id)&&CALOAD!==c.id)loadCa();return}
-  h+="<div class='step' style='margin-top:14px'>🛠 Prise en charge d'aujourd'hui et réparations en cours</div>";
-  var encours=[];c.trottinettes.forEach(function(t){t.reparations.forEach(function(r){if(r.statut!=="récupéré")encours.push({t:t,r:r})})});
-  if(!encours.length)h+="<div class='card muted'>Rien en cours pour ce client. Pour une nouvelle prise en charge, clique sur « Réception » sur le véhicule ci-dessous.</div>";
-  encours.forEach(function(x){h+="<div class='card'><b>"+esc(x.t.marque+" "+x.t.modele)+"</b> <span class='tag'>N° "+esc(x.t.serie)+"</span>"+repHtml(x.r)+"</div>"});
-  h+="<div class='step' style='margin-top:18px'>🛴 Mes véhicules</div>";
-  if(!c.trottinettes.length)h+="<div class='card muted'>Aucune trottinette associée. Ajoute-la ci-dessus.</div>";
-  c.trottinettes.forEach(function(t){
-    var open=t.reparations.filter(function(r){return r.statut!=="récupéré"}).length;
-    h+="<div class='card scoot'><div class='head'><div><b>"+esc(t.marque)+" "+esc(t.modele)+"</b> <span class='tag'>N° "+esc(t.serie)+"</span></div>"
-      +(open?"<span class='tag'>"+open+" en cours</span>":"")+"</div>"+(t.vole_le?"<div class='card' style='background:#fde8e8;border:2px solid #c0392b'><b>🚨 VÉHICULE DÉCLARÉ VOLÉ</b>"+(t.vole_note?"<div>"+esc(t.vole_note)+"</div>":"")+"</div>":"")+"<div class='muted'>🔑 "+(t.code_acces?"Code : <b>"+esc(t.code_acces)+"</b> ":"Pas de code enregistré ")+"<button class='link' data-act='codeProfil' data-t='"+t.id+"' data-c='"+esc(t.code_acces||"")+"' style='font-size:12px'>"+(t.code_acces?"modifier":"ajouter")+"</button></div>";
-    if(typeof TRF!=="undefined"&&TRF&&TRF.t===t.id){
-      h+="<div class='card'><b>Nouveau propriétaire</b><div class='dl'><input id='trf-q' value='"+esc(TRF.q||"")+"' placeholder='Nom, téléphone ou email'><button data-act='trfCherche'>Chercher</button><button class='link' data-act='trfNon'>Annuler</button></div>";
-      if(TRF.res)h+=TRF.res.length?TRF.res.map(function(x,i){return"<div><button class='sec' data-act='trfOk' data-i='"+i+"'>"+esc(x.prenom+" "+x.nom)+(x.telephone?" · "+esc(x.telephone):"")+"</button></div>"}).join(""):"<div class='muted'>Aucun client trouvé.</div>";
-      h+="</div>"}
-    h+="<div><button class='link' data-act='voleProfil' data-t='"+t.id+"' data-v='"+(t.vole_le?0:1)+"' style='font-size:12px;color:#c0392b'>"+(t.vole_le?"Retirer la déclaration de vol":"🚨 Déclarer ce véhicule volé")+"</button></div>";
-    if(!(typeof TRF!=="undefined"&&TRF&&TRF.t===t.id))h+="<div><button class='link' data-act='trfOpen' data-t='"+t.id+"' style='font-size:12px;opacity:.7'>↔ Changer de propriétaire</button></div>";
-    h+="<div><button class='link' data-act='trottSupp' data-t='"+t.id+"' style='font-size:12px;color:#c0392b'>🗑 Supprimer ce véhicule (doublon, erreur)</button></div>";
-    if(RECEP===t.id)h+=recepForm(t);
-    else h+="<button data-act='openRecep' data-t='"+t.id+"'>Réception</button>";
-    if(!t.reparations.length)h+="<div class='muted' style='margin-top:8px'>Aucun passage à l'atelier.</div>";
-    if(t.reparations.length)h+="<div class='step' style='margin-top:10px'>Historique du véhicule</div>";
-    t.reparations.forEach(function(r){h+=repLigne(r)});
-    h+="</div>"});
+  h+="<div class='cptkpi' id='kpi'>"+cptKpi()+"</div></div>"+fusionHtml();
+  var nA=PACH&&PACH.id===c.id?PACH.list.length+(PACH.plus?"+":""):"…",nD=PDEV&&PDEV.id===c.id?PDEV.list.length:"…";
+  var TB=[["enc","En cours ("+encours.length+")"],["veh","Véhicules et réparations ("+nbR+")"],["ach","Factures et achats ("+nA+")"],["dev","Devis ("+nD+")"]];
+  h+="<div class='cptgrid'><div class='card cptmain'><div class='cpttabs'>"+TB.map(function(x){return"<button class='"+(PTAB===x[0]?"on":"")+"' data-act='pTab' data-t='"+x[0]+"'>"+x[1]+"</button>"}).join("")+"</div>";
+  if(PTAB==="enc"){h+=encours.length?encours.map(function(x){return cptRep(x.t,x.r,true)}).join(""):"<div class='muted'>Rien en cours pour ce client. « + Prise en charge » en haut, ou « Réception » sur un véhicule.</div>"}
+  else if(PTAB==="veh"){
+    h+=c.trottinettes.length?c.trottinettes.map(cptVeh).join(""):"<div class='muted'>Aucune trottinette associée.</div>";
+    h+=ADDT?"<div class='card'><b>Ajouter une trottinette</b><input id='m' placeholder='Marque' list='dl-marques' autocomplete='off'>"+marqDL()+"<input id='mo' placeholder='Modèle'><input id='s' placeholder='Numéro de série'><div class='actions'><button data-act='addT'>Associer</button><button class='sec' data-act='cancelAddT'>Annuler</button></div></div>"
+      :"<button class='sec cptadd' data-act='showAddT'>+ Ajouter une trottinette</button>"}
+  else if(PTAB==="ach")h+=achatsHtml();
+  else h+=devisCliHtml(c);
+  h+="</div><div class='cptside'>"
+    +"<div class='card cptbox'>"+sigBandeau(c.id)+"</div>"
+    +"<div class='card cptbox'>"+gestesBloc(c.id)+"</div>"
+    +"<div class='card cptbox'>"+(avisBandeau(c.id)||"<div class='muted'>⭐ Avis Google : chargement…</div>")+"</div>"
+    +(recoBandeau(c.id)?"<div class='card cptbox'>"+recoBandeau(c.id)+"</div>":"")
+    +"</div></div></div>";
   app.innerHTML=h;
   if(FID===null&&FIDLOAD!==c.id)loadFid();
   if((CACLI===null||CACLI.id!==c.id)&&CALOAD!==c.id)loadCa();
-  if((!PACH||PACH.id!==c.id)&&PACHLOAD!==c.id)loadAch()}
+  if((!PACH||PACH.id!==c.id)&&PACHLOAD!==c.id)loadAch();
+  if((!PDEV||PDEV.id!==c.id)&&PDEVLOAD!==c.id){PDEVLOAD=c.id;api("/clients/devis?id="+c.id).then(function(d){PDEV={id:c.id,list:d.devis};render()}).catch(function(){PDEV={id:c.id,list:[]};render()})}}
 async function loadFid(){
   var c=CUR;if(!c)return;FIDLOAD=c.id;var d;
   try{d=await api("/fidelite?id="+c.id)}catch(e){d={trouve:false}}

@@ -174,4 +174,8 @@ ACTS.gstSave=async function(){gstLire();var F=GSF;if(!F||F.busy)return;var body=
   if(F.genre==="presta"){var x=(PRESTA?PRESTA.prestations:[]).filter(function(p){return String(p.id)===String(F.pid)})[0];if(!x){alert("Choisis la prestation offerte.");return}body.presta=x.nom;body.prixCents=x.prixCents||0}
   else body.valeur=F.v;
   F.busy=true;try{var d=await api("/gestes",body);GSF=null;gstOuvrir();gstRecharge(F.cid);toastOk(d.message)}catch(e){F.busy=false;gstOuvrir();alert(e.message)}};
+// Compte client : créer une prise en charge ou un devis déjà au nom du client.
+ACTS.cptPec=function(){var c=CUR;if(!c)return;ACTS.creer({dataset:{k:"prise"}});CRE.cli={id:c.id,name:c.name,phone:c.phone||"",email:c.email||"",trottinettes:c.trottinettes||[]};render()};
+ACTS.cptDevis=function(){var c=CUR;if(!c)return;ACTS.dvNouveau();DV.ed.clientId=c.id;DV.ed.nom=c.name||"";DV.ed.telephone=c.phone||"";DV.ed.email=c.email||"";dvR()};
+ACTS.pAchPlus=function(){if(!CUR)return;PACHLIM+=100;PACHLIMID=CUR.id;PACH=null;loadAch()};
 `;
