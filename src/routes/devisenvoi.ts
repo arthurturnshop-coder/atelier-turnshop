@@ -6,7 +6,7 @@ import { brevoConfigure, envoiEmail, envoiSms, numeroSms } from "../brevo";
 import { devisDe } from "./reparations";
 import { acomptesDe } from "./acomptes";
 import { creerPaiementWeb, limite } from "./pub";
-import { D } from "../regles";
+import { D, actif } from "../regles";
 
 // Envoi du devis au client : lien sécurisé (jeton aléatoire, 30 jours), accepter / refuser, acompte en ligne.
 await sql`CREATE TABLE IF NOT EXISTS devis_envois (
@@ -82,7 +82,7 @@ app.post("/pub/devis/:token/repondre", async (c) => {
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${id}, 'note', ${`Devis ${decision === "accepte" ? "ACCEPTÉ" : "REFUSÉ"} par le client (lien email)${com ? " : " + com : ""}`})`;
   // Devis accepté : le statut ne change pas tout seul, l'atelier choisit « À faire » ou « À commander » selon les pièces.
   const [nomCl] = (await sql`SELECT trim(cl.prenom || ' ' || cl.nom) AS n FROM reparations r JOIN clients cl ON cl.id = r.client_id WHERE r.id = ${id}`) as any[];
-  await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Devis ${decision === "accepte" ? "accepté : à faire ou à commander ?" : "refusé"} ${pc(id)}${nomCl?.n ? " · " + nomCl.n : ""}${com ? " : " + com : ""}`}, (now() AT TIME ZONE 'Europe/Paris')::date, true, 'Espace client', ${id})`;
+  if (actif("devisrep")) await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Devis ${decision === "accepte" ? "accepté : à faire ou à commander ?" : "refusé"} ${pc(id)}${nomCl?.n ? " · " + nomCl.n : ""}${com ? " : " + com : ""}`}, (now() AT TIME ZONE 'Europe/Paris')::date, true, 'Espace client', ${id})`;
   return c.json({ ok: true, decision });
 });
 
@@ -123,7 +123,7 @@ function pay(m){msg("Ouverture du paiement...");post("/payer",{mode:m}).then(fun
 // Relance unique après 48 h sans réponse ; expiration à 30 jours.
 export async function relancesDevis() {
   await sql`UPDATE devis_envois SET statut = 'expire' WHERE statut = 'envoye' AND expire_le < now()`;
-  if (!brevoConfigure()) return;
+  if (!brevoConfigure() || !actif("devis")) return;
   const rows = (await sql`SELECT e.id, e.token, e.email, e.reparation_id, cl.prenom, t.marque, t.modele FROM devis_envois e JOIN reparations r ON r.id = e.reparation_id JOIN clients cl ON cl.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id
     WHERE e.statut = 'envoye' AND e.relance_le IS NULL AND e.email <> '' AND e.envoye_le < now() - make_interval(hours => ${D("devis_relance_h")}::int) AND r.supprime_le IS NULL LIMIT 20`) as any[];
   for (const e of rows) {

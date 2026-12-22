@@ -2,6 +2,7 @@ import { app } from "../app";
 import { sql } from "../db";
 import "./auth";
 import { AppError, clean, exigeAdmin, magDe, signature } from "../util";
+import { actif } from "../regles";
 
 // Garantie fournisseur : n° RMA, PDF de la demande, "demande faite" + relance hebdomadaire dans la to-do.
 await sql`ALTER TABLE reparations ADD COLUMN IF NOT EXISTS garantie_rma TEXT NOT NULL DEFAULT ''`;
@@ -147,6 +148,7 @@ app.post("/api/garantie/pdf/supprimer", async (c) => {
 
 // Relances : appelée avec la liste des tâches. Crée une tâche si la date de relance est atteinte et qu'aucune n'est ouverte.
 export async function genererRelancesGarantie() {
+  if (!actif("garantie")) return;
   const jours = await delaiRelance();
   const rows = (await sql`SELECT r.id, r.garantie_rma, trim(c.prenom || ' ' || c.nom) AS client, t.marque, t.modele
     FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id

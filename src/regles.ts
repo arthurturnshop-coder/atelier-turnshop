@@ -3,7 +3,7 @@ import { sql } from "./db";
 import "./routes/auth";
 import { AppError, clean } from "./util";
 import { GARDE } from "./garde";
-import { lireAuto } from "./brevo";
+import { lireAuto, QUAND } from "./brevo";
 
 // ===== Règles automatiques =====
 // Le catalogue de tout ce que FS fait tout seul, et les délais et textes qui se changent dans Réglages → Règles automatiques.
@@ -34,6 +34,8 @@ export const DELAIS: Record<string, Delai> = {
   garde_gratuit: { l: "Gratuit pendant", u: "jours d'ouverture", def: 5, min: 1, max: 30 },
   garde_prix: { l: "Puis", u: "€ par jour", def: 5, min: 0, max: 50, dec: true },
   garde_abandon: { l: "Abandon après", u: "jours", def: 30, min: 7, max: 365 },
+  // Enregistré au même endroit qu'avant (ancienne section « Garanties fournisseur »).
+  garantie_jours: { l: "Relance tous les", u: "jours", def: 7, min: 1, max: 60 },
 };
 
 const SIGN = " L'équipe TURN Shop";
@@ -57,6 +59,8 @@ const VAL = new Map<string, string>();
 async function charger() {
   VAL.clear();
   for (const r of (await sql`SELECT cle, valeur FROM reglages WHERE cle LIKE 'regle:%'`) as any[]) VAL.set(String(r.cle).slice(6), r.valeur);
+  const [g0] = (await sql`SELECT valeur FROM parametres WHERE cle = 'garantie_relance_jours'`.catch(() => [])) as any[];
+  if (g0 && String(g0.valeur) !== "7") VAL.set("garantie_jours", String(g0.valeur));
   const g = D("garde_gratuit");
   GARDE.franchiseJours = g; GARDE.rappelJour = Math.max(1, g - 1); GARDE.prixCents = Math.round(D("garde_prix") * 100); GARDE.abandonJour = D("garde_abandon");
 }
@@ -66,6 +70,9 @@ export function D(cle: string): number {
   const n = Number(String(VAL.get(cle) ?? "").replace(",", "."));
   return d && VAL.has(cle) && Number.isFinite(n) && n >= d.min && n <= d.max ? n : d?.def ?? 0;
 }
+// Interrupteur d'une règle (tâches, relance du devis) : allumée tant qu'on ne l'a pas coupée.
+export const actif = (id: string) => VAL.get("on_" + id) !== "0";
+const INTER = ["devis", "sav", "cmdf", "cmdc", "devisrep", "web", "retours", "garantie", "rec"];
 export const euros = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
 
 // Texte d'un message, variables remplacées. Sans prénom : « Bonjour, … » ; sans heure : « demain pour … ».
@@ -98,7 +105,7 @@ const REGLES: Regle[] = [
   { id: "devisrep", fam: "tache", nom: "Réponse au devis", quand: "le client accepte ou refuse le devis en ligne", fait: "tâche « Devis accepté : à faire ou à commander ? » ou « Devis refusé »." },
   { id: "web", fam: "tache", nom: "Espace client et RDV en ligne", quand: "demande de RDV payée, paiement reçu, créneau accepté ou demande annulée", fait: "une tâche pour chaque cas (ex : « rembourser l'acompte »)." },
   { id: "retours", fam: "tache", nom: "Retours du site qui traînent", quand: "un retour reste bloqué dans son statut", fait: "tâche « relancer » (mail d'instructions, colis pas reçu, à tester, à rembourser…), une seule ouverte à la fois.", delais: ["retour_demande", "retour_attente", "retour_recu", "retour_ok", "retour_ko", "retour_fourn"] },
-  { id: "garantie", fam: "tache", nom: "Relance garantie (ancien suivi)", quand: "« Demande faite au fournisseur » ou « Le grossiste doit la récupérer » sur une prise en charge", fait: "tâche « Relancer le fournisseur » à intervalle régulier. Les nouveaux dossiers passent par les tickets SAV.", section: ["garantie", "Garanties fournisseur"] },
+  { id: "garantie", fam: "tache", nom: "Relance garantie (ancien suivi)", quand: "« Demande faite au fournisseur » ou « Le grossiste doit la récupérer » sur une prise en charge", fait: "tâche « Relancer le fournisseur » à intervalle régulier. Les nouveaux dossiers passent par les tickets SAV.", delais: ["garantie_jours"] },
   { id: "rec", fam: "tache", nom: "Tâches récurrentes", quand: "à chaque échéance réglée", fait: "la tâche réapparaît (une seule ouverte à la fois).", section: ["todo", "To-do récurrente"] },
   // Statuts
   { id: "crea", fam: "statut", nom: "Nouvelle prise en charge", quand: "création", fait: "statut « à faire » (ou celui choisi). Avec « Demande de garantie » : ticket SAV créé." },
@@ -120,11 +127,11 @@ app.get("/api/regles", async (c) => {
   for (const h of hist) if (!dernier.has(h.cle)) dernier.set(h.cle, { par: h.par, le: h.cree_le });
   return c.json({
     regles: REGLES.map((r) => ({
-      ...r, canal: r.brevo ? (auto as any)[r.brevo] || "off" : null,
+      ...r, canal: r.brevo ? (auto as any)[r.brevo] || "off" : null, inter: INTER.includes(r.id), on: actif(r.id),
       delais: (r.delais || []).map((k) => ({ cle: k, ...DELAIS[k], v: D(k), modifie: VAL.has(k), dernier: dernier.get(k) ?? null })),
       textes: (r.textes || []).map((k) => ({ cle: k, l: TEXTES[k].l, vars: TEXTES[k].vars, def: TEXTES[k].def, v: VAL.get(k) ?? TEXTES[k].def, modifie: VAL.has(k), dernier: dernier.get(k) ?? null })),
     })),
-    historique: hist.slice(0, 50).map((h) => ({ cle: h.cle, nom: DELAIS[h.cle]?.l || TEXTES[h.cle]?.l || h.cle, avant: h.avant, apres: h.apres, par: h.par, le: h.cree_le })),
+    historique: hist.slice(0, 50).map((h) => ({ cle: h.cle, nom: DELAIS[h.cle]?.l || TEXTES[h.cle]?.l || (h.cle.startsWith("on_") ? REGLES.find((x) => x.id === h.cle.slice(3))?.nom : h.cle.startsWith("canal_") ? "Envoi « " + h.cle.slice(6) + " »" : "") || h.cle, avant: h.avant, apres: h.apres, par: h.par, le: h.cree_le })),
   });
 });
 
@@ -134,6 +141,24 @@ app.post("/api/regles", async (c) => {
   if (!(u?.secours || u?.role === "admin" || u?.role === "responsable")) throw new AppError(403, "Réservé aux responsables.");
   const b = await c.req.json().catch(() => ({}));
   const cle = String(b.cle ?? "");
+  // Interrupteur d'une règle
+  if (cle.startsWith("on_") && INTER.includes(cle.slice(3))) {
+    const on = b.valeur === true || b.valeur === "1";
+    if (on) await sql`DELETE FROM reglages WHERE cle = ${"regle:" + cle}`;
+    else await sql`INSERT INTO reglages (cle, valeur) VALUES (${"regle:" + cle}, '0') ON CONFLICT (cle) DO UPDATE SET valeur = '0'`;
+    const nom = REGLES.find((x) => x.id === cle.slice(3))?.nom ?? cle;
+    if (on !== actif(cle.slice(3))) await sql`INSERT INTO regles_journal (cle, avant, apres, par) VALUES (${cle}, ${on ? "coupée" : "active"}, ${on ? "active" : "coupée"}, ${u?.prenom ?? ""})`;
+    await charger();
+    return c.json({ message: nom + (on ? " : activée." : " : coupée.") });
+  }
+  // Envoi d'un message (même réglage qu'avant dans la section Brevo : SMS, email, les deux ou coupé)
+  if (cle.startsWith("canal_") && (QUAND as string[]).includes(cle.slice(6))) {
+    const v = ["off", "email", "sms", "both"].includes(String(b.valeur)) ? String(b.valeur) : "off";
+    const q = cle.slice(6), avant0 = ((await lireAuto()) as any)[q] || "off";
+    await sql`INSERT INTO reglages (cle, valeur) VALUES (${"brevo_" + q}, ${v}) ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur`;
+    if (v !== avant0) await sql`INSERT INTO regles_journal (cle, avant, apres, par) VALUES (${cle}, ${avant0}, ${v}, ${u?.prenom ?? ""})`;
+    return c.json({ message: "Envoi enregistré." });
+  }
   const d = DELAIS[cle], t = TEXTES[cle];
   if (!d && !t) throw new AppError(400, "Règle inconnue.");
   const avant = d ? String(D(cle)) : VAL.get(cle) ?? t.def;
@@ -151,10 +176,41 @@ app.post("/api/regles", async (c) => {
     }
     if ((d && Number(apres) === d.def) || (t && apres === t.def)) apres = null; // valeur d'origine : on efface le réglage
   }
-  if (apres === null) await sql`DELETE FROM reglages WHERE cle = ${"regle:" + cle}`;
+  if (cle === "garantie_jours") await sql`INSERT INTO parametres (cle, valeur, maj_le) VALUES ('garantie_relance_jours', ${apres ?? "7"}, now()) ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur, maj_le = now()`;
+  else if (apres === null) await sql`DELETE FROM reglages WHERE cle = ${"regle:" + cle}`;
   else await sql`INSERT INTO reglages (cle, valeur) VALUES (${"regle:" + cle}, ${apres}) ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur`;
   const nouv = apres ?? (d ? String(d.def) : t.def);
   if (nouv !== avant) await sql`INSERT INTO regles_journal (cle, avant, apres, par) VALUES (${cle}, ${avant}, ${nouv}, ${u?.prenom ?? ""})`;
   await charger();
   return c.json({ message: apres === null ? "Valeur d'origine remise." : "Enregistré." });
+});
+
+// Accueil des Réglages : l'état de chaque section en un coup d'œil.
+app.get("/api/reglages/apercu", async (c) => {
+  const n = async (q: Promise<any>) => { try { const [r] = (await q) as any[]; return Number(r?.n ?? 0); } catch { return null; } };
+  const ok = "ok", warn = "warn", neu = "";
+  const out: Record<string, [string, string]> = {};
+  const pl = (x: number | null, un: string, plur: string) => (x === null ? "" : x + " " + (x > 1 ? plur : un));
+  try {
+    const [m] = (await sql`SELECT valeur FROM reglages WHERE cle = 'sauvegarde_email'`) as any[];
+    const [d] = (await sql`SELECT valeur FROM reglages WHERE cle = 'sauvegarde_derniere'`) as any[];
+    const [iso, etat] = String(d?.valeur ?? "").split("|");
+    if (!m?.valeur) out.sauv = ["Pas d'email réglé", warn];
+    else if (!iso) out.sauv = ["Jamais envoyée", warn];
+    else { const h = (Date.now() - new Date(iso).getTime()) / 3600000; out.sauv = [h < 30 && etat === "ok" ? "Envoyée cette nuit" : "Dernière : " + new Date(iso).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }), h < 30 && etat === "ok" ? ok : warn]; }
+  } catch { /* rien */ }
+  const nc = await n(sql`SELECT count(*) AS n FROM reparations WHERE supprime_le > now() - interval '60 days'`);
+  out.corb = [nc ? pl(nc, "récupérable", "récupérables") : "Vide", neu];
+  out.presta = [pl(await n(sql`SELECT count(*) AS n FROM prestations`), "prestation", "prestations"), neu];
+  out.ups = [pl(await n(sql`SELECT count(*) AS n FROM upsells`), "upsell", "upsells"), neu];
+  out.modeles = [pl(await n(sql`SELECT count(*) AS n FROM modeles WHERE actif = true`), "modèle", "modèles"), neu];
+  out.fid = [pl(await n(sql`SELECT count(*) AS n FROM avantages WHERE actif = true`), "offre active", "offres actives"), neu];
+  out.fourn = [pl(await n(sql`SELECT count(*) AS n FROM fournisseurs WHERE actif = true`), "fournisseur", "fournisseurs"), neu];
+  out.maitres = [pl(await n(sql`SELECT count(*) AS n FROM maitre_produits`), "produit maître", "produits maîtres"), neu];
+  out.todo = [pl(await n(sql`SELECT count(*) AS n FROM taches_rec WHERE actif = true`), "tâche", "tâches"), neu];
+  out.brevo = [Bun.env.BREVO_API_KEY ? "Connecté" : "Non connecté", Bun.env.BREVO_API_KEY ? ok : warn];
+  const modif = new Set([...VAL.keys()].filter((k) => !k.startsWith("on_")).map((k) => REGLES.find((r) => (r.delais || []).includes(k) || (r.textes || []).includes(k))?.id).filter(Boolean));
+  const coupees = INTER.filter((k) => !actif(k)).length;
+  out.regles = [REGLES.length + " règles" + (modif.size ? " · " + modif.size + " modifiée" + (modif.size > 1 ? "s" : "") : "") + (coupees ? " · " + coupees + " coupée" + (coupees > 1 ? "s" : "") : ""), coupees ? warn : neu];
+  return c.json({ etats: out });
 });

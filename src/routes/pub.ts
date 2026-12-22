@@ -9,6 +9,7 @@ import { devisDe } from "./reparations";
 import { lienFacture } from "./caisse";
 import { acomptesDe } from "./acomptes";
 import { infosGarde } from "../garde";
+import { actif } from "../regles";
 
 // API publique pour l'espace client de turnshop.fr. Pas de mot de passe atelier :
 // chaque appel est signé par le thème Shopify (HMAC-SHA256 avec ESPACE_SECRET), valable 2 h.
@@ -234,7 +235,7 @@ export async function activeRdvPayes(forceRepId = 0) {
   for (const br of rows) {
     try {
       await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${br.id}, 'statut', ${`Demande de rendez-vous en ligne (payée) : ${br.magasin}, ${br.rdv_souhaite}`})`;
-      await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Demande RDV en ligne ${pcn(br.id)} : ${br.rdv_info || br.magasin + ", " + br.rdv_souhaite}`}, (now() AT TIME ZONE 'Europe/Paris')::date, true, 'Espace client', ${br.id})`;
+      if (actif("web")) await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Demande RDV en ligne ${pcn(br.id)} : ${br.rdv_info || br.magasin + ", " + br.rdv_souhaite}`}, (now() AT TIME ZONE 'Europe/Paris')::date, true, 'Espace client', ${br.id})`;
     } catch (e) { console.error("activeRdvPayes journal", e); }
   }
 }
@@ -275,7 +276,7 @@ export async function enregistrePaiementWeb(pid: number, orderId: string) {
   try { await activeRdvPayes(); } catch (e) { console.error("activeRdvPayes", e); }
   await rangerCommandeAtelier(orderId, magasinRep);
   await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${p.reparation_id}, 'caisse', ${`Paiement en ligne reçu : ${(p.montant_cents / 100).toFixed(2)} € (Shopify)`})`;
-  await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Paiement en ligne reçu ${pcn(p.reparation_id)} : ${(p.montant_cents / 100).toFixed(2)} €`}, (now() AT TIME ZONE 'Europe/Paris')::date, false, 'Espace client', ${p.reparation_id})`;
+  if (actif("web")) await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Paiement en ligne reçu ${pcn(p.reparation_id)} : ${(p.montant_cents / 100).toFixed(2)} €`}, (now() AT TIME ZONE 'Europe/Paris')::date, false, 'Espace client', ${p.reparation_id})`;
 }
 
 export async function verifierPaiementsWeb() {
@@ -406,13 +407,13 @@ app.post("/pub/rdv/reponse", async (c) => {
   if (b.reponse === "accepter") {
     await sql`UPDATE reparations SET rdv_statut = 'confirme', maj_le = now() WHERE id = ${repId}`;
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${repId}, 'statut', 'Le client a accepté le créneau proposé (espace client)')`;
-    await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Créneau accepté par le client ${pcn(repId)} : à planifier`}, (now() AT TIME ZONE 'Europe/Paris')::date, false, 'Espace client', ${repId})`;
+    if (actif("web")) await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Créneau accepté par le client ${pcn(repId)} : à planifier`}, (now() AT TIME ZONE 'Europe/Paris')::date, false, 'Espace client', ${repId})`;
     return c.json({ message: "Rendez-vous confirmé, merci !" });
   }
   if (b.reponse === "annuler") {
     await sql`UPDATE reparations SET rdv_statut = 'annule', maj_le = now() WHERE id = ${repId}`;
     await sql`INSERT INTO journal (reparation_id, type, texte) VALUES (${repId}, 'statut', 'Le client a refusé le créneau proposé : demande annulée (espace client)')`;
-    await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Demande annulée par le client ${pcn(repId)} : rembourser l'acompte s'il y en a un`}, (now() AT TIME ZONE 'Europe/Paris')::date, true, 'Espace client', ${repId})`;
+    if (actif("web")) await sql`INSERT INTO taches (texte, echeance, priorite, cree_par, reparation_id) VALUES (${`Demande annulée par le client ${pcn(repId)} : rembourser l'acompte s'il y en a un`}, (now() AT TIME ZONE 'Europe/Paris')::date, true, 'Espace client', ${repId})`;
     return c.json({ message: "Demande annulée. Si tu as versé un acompte, il te sera remboursé." });
   }
   throw new AppError(400, "Réponse inconnue.");

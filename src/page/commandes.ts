@@ -84,11 +84,11 @@ ACTS.cclArch=function(){CCARCH=!CCARCH;render()};
 var CMDF=null;
 function francoHtml(f){
   var d=CMDF&&CMDF.filter(function(x){return x.id===f.id})[0];
-  var h="<div class='dl' style='align-items:center;margin-top:6px;flex-wrap:wrap'><span class='muted'>Franco de port :</span><input id='fr-"+f.id+"' value='"+(f.francoCents!=null?String(f.francoCents/100).replace(".",","):"")+"' placeholder='€ (ex : 300)' style='max-width:130px'><button class='sec' data-act='cmdFranco' data-id='"+f.id+"'>Enregistrer</button></div>";
+  var h="";
   if(f.panier.length){
     if(!d)h+="<div class='muted'>Calcul du total…</div>";
     else{var reste=f.francoCents!=null?f.francoCents-d.totalCents:null;
-      h+="<div style='margin-top:6px;padding:8px 12px;border-radius:8px;background:"+(reste==null?"#f2f2f2":reste<=0?"#e1f3e8":"#fdf0d5")+"'><b>Total estimé : "+eur(d.totalCents)+"</b> (au moins cher)"+(d.sansPrix?" <span class='muted'>· "+d.sansPrix+" ligne(s) sans prix</span>":"")+(reste==null?" <span class='muted'>· indique le franco pour voir s'il est atteint</span>":reste<=0?" · <b style='color:#145c35'>✅ franco atteint</b>":" · <b>il manque "+eur(reste)+" pour le franco ("+eur(f.francoCents)+")</b>")+"</div>"}}
+      h+="<div style='margin-top:6px;padding:8px 12px;border-radius:8px;background:"+(reste==null?"#f2f2f2":reste<=0?"#e1f3e8":"#fdf0d5")+"'><b>Total estimé : "+eur(d.totalCents)+"</b> (au moins cher)"+(d.sansPrix?" <span class='muted'>· "+d.sansPrix+" ligne(s) sans prix</span>":"")+(reste==null?" <span class='muted'>· règle le franco dans Réglages → Fournisseurs pour voir s'il est atteint</span>":reste<=0?" · <b style='color:#145c35'>✅ franco atteint</b>":" · <b>il manque "+eur(reste)+" pour le franco ("+eur(f.francoCents)+")</b>")+"</div>"}}
   return h}
 ACTS.cmdFranco=function(b){api("/achats/franco",{id:+b.dataset.id,franco:v("fr-"+b.dataset.id)}).then(function(d){CMD=null;CMDF=null;CMDMSG=d.message;render()}).catch(function(e){alert(e.message)})};
 function feuilleCss(){return"@page{size:A4;margin:12mm}@media print{body>*:not(#impzone){display:none!important}#impzone{position:absolute;left:0;top:0;width:100%}.fcmd{page-break-after:always;break-after:page}.fcmd:last-child{page-break-after:auto;break-after:auto}}"}
@@ -164,10 +164,10 @@ function vCmd(){
         +"<button data-act='cmdReappro' data-id='"+p.id+"'>Ajouter au panier</button></div>"});
     rh+="</div>"}
   h+="<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:12px;align-items:start'><div>"+acHtml()+cclHtml()+"</div><div>"+rh+"</div></div><div class='actions'><button class='sec' data-act='cmdFeuille' data-id=''>🖨 Imprimer toutes les commandes (A4)</button></div>";
-  if(!CMD.fournisseurs.length)h+="<div class='card'>Ajoute ton premier fournisseur ci-dessus (eWheel, ...). Chaque fournisseur a son panier.</div>";
+  if(!CMD.fournisseurs.length)h+="<div class='card'>Ajoute ton premier fournisseur dans Réglages → Fournisseurs (eWheel, ...). Chaque fournisseur a son panier.</div>";
   CMD.fournisseurs.forEach(function(f,fi){
     var tc=TINTS[fi%TINTS.length];
-    var b="<div class='head'><div class='dl'><input id='fe-"+f.id+"' value='"+esc(f.email)+"' placeholder='Email de commande' class='lb'><button class='sec' data-act='fMail' data-id='"+f.id+"'>Enregistrer l'email</button><button class='sec' data-act='fMode' data-id='"+f.id+"' title='Bloc = un seul suivi pour toute la commande ; Unitaire = un suivi par produit'>Mode : "+(f.mode==="unitaire"?"par produit":"bloc")+"</button></div></div>";
+    var b="<div class='head muted' style='display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center'><span>✉ "+(f.email?esc(f.email):"<b>pas d'email</b>")+"</span><span>Franco : "+(f.francoCents!=null?eur(f.francoCents):"—")+"</span><span>Suivi : "+(f.mode==="unitaire"?"par produit":"par commande")+"</span><button class='link' data-act='fRegl' style='width:auto;margin:0'>Modifier dans Réglages → Fournisseurs</button></div>";
     b+=francoHtml(f);
     if(REC&&REC.fid===f.id)b+=recepHtml(f);
     b+="<div class='step' style='margin-top:10px'>Panier ("+f.panier.length+")</div>";
@@ -198,6 +198,8 @@ ACTS.cmdAide=function(){var o=document.createElement("div");o.style.cssText="pos
   +"<div class='actions' style='justify-content:flex-end;margin-top:16px'><button id='ca-ok'>Fermer</button></div></div>";
   document.body.appendChild(o);o.onclick=function(e){if(e.target===o)o.remove()};document.getElementById("ca-ok").onclick=function(){o.remove()}};
 ACTS.cmdReappro=function(b){var id=+b.dataset.id,f=document.getElementById("rf-"+id);if(!f||!f.value){CMDMSG="Ajoute d'abord un fournisseur.";render();return}cmdRun(api("/stock/reappro/ajouter",{id:id,fournisseurId:+f.value,quantite:v("rq-"+id)}))};
+ACTS.fRegl=function(){TAB="param";PSEC="fourn";FOURNP=null;render();window.scrollTo(0,0)};
+ACTS.fSaveP=function(b){var id=+b.dataset.id;Promise.all([api("/achats/fournisseur/modifier",{id:id,email:v("fe-"+id),mode:v("fm-"+id)}),api("/achats/franco",{id:id,franco:v("fr-"+id)})]).then(function(){toastOk("Fournisseur enregistré.");FOURNP=null;CMD=null;CMDF=null;render()}).catch(function(e){alert(e.message)})};
 ACTS.fAdd=function(){FOURNP=null;cmdRun(api("/achats/fournisseur",{nom:v("fn"),email:v("fe")}))};
 ACTS.fMail=function(b){cmdRun(api("/achats/fournisseur/modifier",{id:+b.dataset.id,email:v("fe-"+b.dataset.id)}))};
 ACTS.cmdLigne=function(b){var id=+b.dataset.id;cmdRun(api("/achats/ligne",{fournisseurId:id,libelle:v("cl-"+id),quantite:v("cq-"+id)}))};
