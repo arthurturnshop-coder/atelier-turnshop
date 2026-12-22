@@ -113,7 +113,10 @@ app.get("/api/savu/retard", async (c) => {
 app.post("/api/savu/type", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const source = String(b.source ?? ""), sid = Number(b.sid), type = String(b.type ?? "");
-  if (!["rep", "sav", "rs"].includes(source) || !Number.isInteger(sid) || !TYPES.includes(type)) throw new AppError(400, "Type ou dossier invalide.");
+  // Seules les prises en charge Garantie se classent à la main (pièce posée ou trottinette), une seule fois : ensuite le type est figé.
+  if (source !== "rep" || !Number.isInteger(sid) || !["pose", "trott"].includes(type)) throw new AppError(400, "Type ou dossier invalide.");
+  const [m] = (await sql`SELECT type FROM sav_meta WHERE source = ${source} AND sid = ${sid}`) as any[];
+  if (m?.type) throw new AppError(400, "Ce dossier est déjà classé : le type ne se change plus.");
   await sql`INSERT INTO sav_meta (source, sid, type) VALUES (${source}, ${sid}, ${type})
     ON CONFLICT (source, sid) DO UPDATE SET type = ${type}, maj_le = now()`;
   return c.json({ message: "Classé." });

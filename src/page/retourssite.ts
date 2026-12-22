@@ -186,13 +186,14 @@ function vSav(){
     +(SVU.msg?"<div class='pmsg'>"+esc(SVU.msg)+"</div>":"");
   if(!arch){h+="<div class='svcnt'>"+[["cours","En cours"]].concat(SVET.slice(0,4)).map(function(e){var L=e[0]==="cours"?ouv:ouv.filter(function(x){return x.etape===e[0]}),r=L.filter(function(x){return x.enRetard}).length;return"<button class='card svc"+(SVU.et===e[0]?" on":"")+"' data-act='svuEtape' data-e='"+e[0]+"'><span>"+e[1]+"</span><b>"+L.length+"</b>"+(r?"<i>"+r+" en retard</i>":"")+"</button>"}).join("")+"</div>"}
   h+="<div class='svfil'><span class='muted'>Type</span>"+[["tous","Tous"]].concat(Object.keys(SVTY).map(function(k){return[k,SVTY[k][0]]})).map(function(t){return"<button class='prchip"+(SVU.ty===t[0]?" on":"")+"' data-act='svuType' data-t='"+t[0]+"'>"+t[1]+"</button>"}).join("")+"<label class='prq svq'><input id='svu-q' placeholder='Client, produit, n° de dossier, RMA…' value='"+esc(SVU.q)+"' autocomplete='off'></label></div>";
+  h+=svuMemo();
   var q=SVU.q.toLowerCase(),L=(arch?fer:ouv).filter(function(x){return(arch||SVU.et==="cours"||x.etape===SVU.et)&&(SVU.ty==="tous"||x.type===SVU.ty)&&(!q||(x.num+" "+x.client+" "+x.objet+" "+x.probleme+" "+x.rma+" "+x.origine).toLowerCase().indexOf(q)>=0)});
   if(arch)L.sort(function(a,b){return(b.bougeLe||"").localeCompare(a.bougeLe||"")});
   h+="<section class='card svlist'><div class='svrow svh'><span>Dossier</span><span>Client</span><span>Problème</span><span>Origine</span><span>"+(arch?"Résultat":"Étape")+"</span></div>";
   if(!L.length)h+="<div class='muted' style='padding:16px 18px'>Aucun dossier.</div>";
   h+=L.map(function(x){var t=SVTY[x.type]||["?","#55554f","#f0f0ec"],c=SVETC[x.etape];
     return"<div class='svrow"+(x.enRetard?" late":"")+"' data-act='svuOuvre' data-s='"+x.source+"' data-id='"+x.sid+"'><b>"+esc(x.num)+"</b><span><b>"+esc(x.client||"—")+"</b><i>"+esc(x.magasin||"")+"</i></span>"
-      +"<span><button class='svtag"+(x.typeDevine?" devine":"")+"' style='background:"+t[2]+";color:"+t[1]+"' data-act='svuReclasse' data-s='"+x.source+"' data-id='"+x.sid+"' title='Changer le type'>"+t[0]+(x.typeDevine?" · à vérifier":"")+" ▾</button><span class='svpb'>"+esc([x.objet,x.probleme].filter(Boolean).join(" · ")||"—")+"</span></span>"
+      +"<span>"+(x.typeDevine?"<button class='svtag devine' data-act='svuReclasse' data-s='"+x.source+"' data-id='"+x.sid+"' title='Choisir la catégorie'>❓ À classer ▾</button>":"<span class='svtag' style='background:"+t[2]+";color:"+t[1]+"'>"+t[0]+"</span>")+"<span class='svpb'>"+esc([x.objet,x.probleme].filter(Boolean).join(" · ")||"—")+"</span></span>"
       +"<span class='muted'>"+esc(x.origine||"—")+"<i>ouvert le "+svuJ(x.creeLe)+"</i></span>"
       +"<span>"+(arch?"<b class='svis'>"+esc(x.issue||"Clos")+"</b><i>le "+svuJ(x.bougeLe)+"</i>":"<span class='svst' style='background:"+c[0]+";color:"+c[1]+"'>"+svuEt(x.etape)+"</span>"+(x.enRetard?"<i class='svlate'>sans changement depuis "+x.joursSansBouger+" j</i>":""))+"</span></div>"}).join("")+"</section>";
   if(SVU.recl)h+=svuReclHtml();
@@ -200,10 +201,20 @@ function vSav(){
   h+="<div class='muted svfoot'>Les dossiers en cours qui n'ont pas changé depuis 7 jours sont relancés dans la to-do de l'accueil, puis tous les 7 jours. · <button class='link' data-act='svuLegacy' data-v='1'>Outils des retours du site (mail type, réponses types)</button></div>";
   app.innerHTML=h+"</div>"+(RS.pop&&RS.d?rsPopHtml():"")}
 function svuReclHtml(){var r=SVU.recl,x=(SVU.d||[]).filter(function(y){return y.source===r.s&&y.sid===r.id})[0];if(!x)return"";
-  return"<div class='mkpo' data-act='svuReclFerme'></div><section class='svpop'><h3>Type du dossier "+esc(x.num)+"</h3><div class='muted'>"+esc(x.client)+" · "+esc(x.objet||x.probleme)+"</div><div class='svkinds'>"+Object.keys(SVTY).map(function(k){return"<button class='mkkind"+(x.type===k?" on":"")+"' data-act='svuSetType' data-t='"+k+"'><b>"+SVTY[k][0]+"</b></button>"}).join("")+"</div><button class='sec' data-act='svuReclFerme'>Annuler</button></section>"}
+  return"<div class='mkpo' data-act='svuReclFerme'></div><section class='svpop'><h3>Classer le dossier "+esc(x.num)+"</h3><div class='muted'>"+esc(x.client)+" · "+esc([x.objet,x.probleme].filter(Boolean).join(" · "))+"</div><div class='svkinds'>"
+   +"<button class='mkkind' data-act='svuSetType' data-t='pose'><b>"+SVTY.pose[0]+"</b><span>Une pièce que nous avons posée lors d'une réparation ne marche pas.</span></button>"
+   +"<button class='mkkind' data-act='svuSetType' data-t='trott'><b>"+SVTY.trott[0]+"</b><span>La trottinette elle-même, achetée chez nous, est en panne.</span></button></div>"
+   +"<div class='muted'>⚠️ Ce choix est définitif.</div><button class='sec' data-act='svuReclFerme'>Annuler</button></section>"}
+function svuMemo(){return"<details class='card svmemo'"+(ACCO["sv-memo"]?" open":"")+" data-acc='sv-memo'><summary>ℹ️ Quelle catégorie choisir ?</summary><div class='svmg'>"
+  +"<div><b>"+SVTY.pose[0]+"</b>Une pièce que <u>nous avons posée</u> lors d'une réparation ne marche pas (ex : batterie changée le mois dernier). Le client laisse sa trottinette.</div>"
+  +"<div><b>"+SVTY.trott[0]+"</b>La <u>trottinette achetée chez nous</u> (neuve ou d'occasion) est en panne. Le client la laisse.</div>"
+  +"<div><b>"+SVTY.achat[0]+"</b>Une pièce ou un accessoire <u>acheté au comptoir</u> ne marche pas (ex : chargeur). Se crée depuis le ticket de caisse du client.</div>"
+  +"<div><b>"+SVTY.site[0]+"</b>Un retour ou un défaut sur une <u>commande du site internet</u>.</div>"
+  +"<div><b>"+SVTY.fourn[0]+"</b>Une pièce de <u>notre stock</u> à renvoyer au fournisseur (arrivée cassée, mauvaise référence). Pas de client.</div>"
+  +"</div><div class='muted'>La catégorie se choisit une fois, à la création. Elle ne se change plus ensuite.</div></details>"}
 function svuNouvHtml(){
   return"<div class='mkpo' data-act='svuNouvFerme'></div><section class='mkpan'><div class='mkph'><h3>Nouveau SAV</h3><button class='link' data-act='svuNouvFerme' aria-label='Fermer'>✕</button></div><div class='muted'>Qu'est-ce qui revient ?</div><div class='svnk'>"
-   +"<button class='mkkind' data-act='svuNouvGo' data-k='pec'><b>🔧 🛴 Le client laisse sa trottinette</b><span>Pièce posée chez nous ou trottinette achetée chez nous. Crée une prise en charge : coche « Sous garantie », elle arrive ici toute seule.</span></button>"
+   +"<button class='mkkind' data-act='svuNouvGo' data-k='pec'><b>🔧 🛴 Le client laisse sa trottinette</b><span>Pièce posée chez nous ou trottinette achetée chez nous. Crée une prise en charge en cochant « Sous garantie ». Elle arrive ici, et tu choisis une fois : pièce posée ou trottinette.</span></button>"
    +"<button class='mkkind' data-act='svuNouvGo' data-k='achat'><b>🛒 Pièce achetée en boutique</b><span>Se fait depuis le ticket : fiche du client → Achats → Garantie. Le dossier arrive ici tout seul.</span></button>"
    +"<button class='mkkind' data-act='svuNouvGo' data-k='site'><b>📦 Commande du site</b><span>Retour ou défaut sur une commande en ligne.</span></button>"
    +"<button class='mkkind' data-act='svuNouvGo' data-k='fourn'><b>↩ Retour de pièce au fournisseur</b><span>Pièce de stock à renvoyer (défectueuse, mauvaise référence…).</span></button>"
