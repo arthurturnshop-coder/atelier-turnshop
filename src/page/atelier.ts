@@ -275,9 +275,23 @@ function acsSum(){return ACS.reduce(function(s,x){return s+x.cents},0)}
 // Encaisser depuis la fiche : même encadré que partout, avec le choix Acompte / Encaisser (facture finale).
 function ficheEncaisser(f){var P=payInfo(f),a=P.a,due=Math.max(0,P.due);
   if(a.facture||!(f.devis.lignes||[]).length||P.tot<=0)return"";
+  if(PX.ctx!=="fiche"+f.id)pxReset("fiche"+f.id,"enc");
+  // Version simple : moyen de paiement, puis Acompte 50 % ou Solde. Le reste (autre montant, plusieurs moyens) est derrière un lien.
+  if(!PX.plus)return ficheSimple(f,due,P.net);
   return"<div class='pxfiche'>"+payBox({ctx:"fiche"+f.id,titre:"Encaisser",avis:true,modes:[["ac","Acompte","facture d'acompte"],["enc","Encaisser","facture finale"]],defMode:"enc",base:due,resteLib:"le reste à payer",mlab:"Montant de l'acompte",encTotal:due,encLab:P.net>0?"le reste à payer (acomptes déduits)":"tout le devis",
     go:function(c,m){return m==="enc"?(due>0?"Encaisser "+eur(due)+" et facturer":"Facturer (déjà soldé)"):(c?"Encaisser l'acompte de "+eur(c):"Encaisser l'acompte")},goAct:"pxFicheGo",goData:" data-id='"+f.id+"'",
-    sec:"<div class='cxlinks'><button class='link' data-act='facturer' data-m='paiement' data-id='"+f.id+"'>Passer en caisse (offres, cagnotte)</button></div>"})+"</div>"}
+    sec:"<div class='cxlinks'><button class='link' data-act='pxPlus' data-v='0'>Retour au paiement simple</button><button class='link' data-act='facturer' data-m='paiement' data-id='"+f.id+"'>Passer en caisse (offres, cagnotte)</button></div>"})+"</div>"}
+function ficheSimple(f,due,net){
+  var moitie=Math.round(due/2);
+  var h="<div class='pxfiche'><div class='pxb'><div class='pxh'><b>Encaisser</b> <span class='muted'>"+(net>0?"Reste à payer : ":"Total : ")+eur(due)+"</span></div>";
+  if(due>0){
+    h+="<div class='pxt'>"+[["carte","💳","Carte"],["especes","💶","Espèces"],["virement","🏦","Virement"],["alma","🗓","Alma"]].map(function(x){return"<button type='button' class='"+(PX.m===x[0]?"on":"")+"' data-act='pxM' data-m='"+x[0]+"'><span>"+x[1]+"</span><b>"+x[2]+"</b></button>"}).join("")+"</div>";
+    if(PX.m==="especes")h+="<div class='pxesp'><input id='px-recu' inputmode='decimal' autocomplete='off' placeholder='Espèces données (pour la monnaie)' value='"+esc(PX.recu)+"'></div>"}
+  h+="<label class='pxavis"+(PX.avis?" on":"")+"' data-act='pxAvis'><span class='pxcb'>"+(PX.avis?"✓":"")+"</span><span><b>📩 Demander un avis Google</b> <span class='muted'>avec la facture</span></span></label>";
+  if(net<=0&&due>0)h+="<button type='button' class='cxsec' data-act='pxRapide' data-k='moitie' data-id='"+f.id+"'>Acompte 50 % · "+eur(moitie)+"</button>";
+  h+="<button type='button' class='cxgo' data-act='pxRapide' data-k='solde' data-id='"+f.id+"'>"+(due>0?"Solde · "+eur(due)+" et facturer":"Facturer (déjà soldé)")+"</button>";
+  h+="<div class='cxlinks'>"+(due>0?"<button class='link' data-act='pxPlus' data-v='1'>Autre montant / plusieurs moyens</button>":"")+"<button class='link' data-act='facturer' data-m='paiement' data-id='"+f.id+"'>Passer en caisse (offres, cagnotte)</button></div>";
+  return h+"</div></div>"}
 function acompteHtml(f){
   var P=payInfo(f),a=P.a,tot=P.tot,net=P.net,due=P.due;
   var h="<div class='card'><div class='step'>💶 Paiements de la réparation</div>";

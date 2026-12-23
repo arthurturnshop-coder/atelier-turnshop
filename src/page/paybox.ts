@@ -78,6 +78,12 @@ function payPret(o2){var r=payLire(),o=PXO||{};r.mode=PX.mode;r.avis=!!(o.avis&&
   return r}
 // Fiche : Acompte → facture d'acompte ; Encaisser → facture finale (acomptes déduits).
 ACTS.pxFicheGo=function(b){return PX.mode==="ac"?ACTS.acompte(b):ACTS.acSolder(b)};
+ACTS.pxPlus=function(b){PX.plus=b.dataset.v==="1";PX.split=false;PX.parts=[];PX.mode="enc";PX.s="";render()};
+// Fiche, paiement simple : un clic sur « Acompte 50 % » ou « Solde » encaisse avec le moyen choisi (le code vendeur confirme).
+ACTS.pxRapide=function(b){var f=FICHE;if(!f)return;var due=Math.max(0,payInfo(f).due);
+  PXO={modes:[["ac"],["enc"]],avis:true,base:due,encTotal:due,go:function(){return""}};PX.split=false;PX.parts=[];PX.u="eur";
+  if(b.dataset.k==="moitie"){PX.mode="ac";PX.s=(Math.round(due/2)/100).toFixed(2).replace(".",",")}else{PX.mode="enc";PX.s=""}
+  return ACTS.pxFicheGo(b)};
 // Case avis cochée au dernier « Encaisser » (valable 3 min, puis oubliée).
 function pxAvisPris(){var a=window.PXAVIS;window.PXAVIS=null;return !!(a&&a.v&&Date.now()-a.t<180000)}
 // ---------- Planifier depuis la fiche : un calendrier, on touche le jour prévu pour la réparation ----------
