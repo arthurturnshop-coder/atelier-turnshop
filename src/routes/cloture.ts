@@ -138,8 +138,8 @@ app.post("/api/caisse/fermer", async (c) => {
   if (b.compte === undefined || b.compte === "") throw new AppError(400, "Saisis le montant d'espèces compté dans le tiroir.");
   const compte = euros(b.compte);
   if (compte < 0) throw new AppError(400, "Montant invalide.");
-  if (b.tpe === undefined || b.tpe === "") throw new AppError(400, "Saisis le total du ticket TPE (0 s'il n'y a eu aucune carte).");
-  const tpe = euros(b.tpe);
+  // Total du ticket TPE : plus demandé à la clôture (les cartes se contrôlent ticket par ticket).
+  const tpe = b.tpe === undefined || b.tpe === "" ? null : euros(b.tpe);
   const mvs = lireMouvements(b);
   const [ouv] = (await sql`SELECT * FROM caisse_sessions WHERE magasin = ${m} AND fermee_le IS NULL ORDER BY id DESC LIMIT 1`) as any[];
   if (!ouv) throw new AppError(409, "La caisse n'est pas ouverte.");
@@ -148,10 +148,10 @@ app.post("/api/caisse/fermer", async (c) => {
   const attendu = ouv.fond_cents + calc.especesNettes;
   const attCarte = (calc.encaisse.carte ?? 0) - ((calc.rembourse as any).carte ?? 0);
   const note = clean(b.note, 300);
-  if ((compte !== attendu || tpe !== attCarte) && !note) throw new AppError(400, "Il y a un écart : explique-le dans la note avant de fermer.");
+  if ((compte !== attendu || (tpe !== null && tpe !== attCarte)) && !note) throw new AppError(400, "Il y a un écart : explique-le dans la note avant de fermer.");
   const u = c.get("user") as any;
   await sql`UPDATE caisse_sessions SET fermee_le = ${fin}, ferme_par = ${u?.prenom ?? ""}, especes_attendues_cents = ${attendu}, especes_comptees_cents = ${compte},
-    ecart_cents = ${compte - attendu}, tpe_cents = ${tpe}, ecart_carte_cents = ${tpe - attCarte}, totaux = ${JSON.stringify(calc)}::jsonb, nb_ventes = ${calc.nbVentes}, note = ${note} WHERE id = ${ouv.id}`;
+    ecart_cents = ${compte - attendu}, tpe_cents = ${tpe}, ecart_carte_cents = ${tpe === null ? null : tpe - attCarte}, totaux = ${JSON.stringify(calc)}::jsonb, nb_ventes = ${calc.nbVentes}, note = ${note} WHERE id = ${ouv.id}`;
   // Espèces retirées / ajoutées à la fermeture : comptées pour le fond de la prochaine ouverture.
   for (const x of mvs) await sql`INSERT INTO mouvements_cash (magasin, sens, montant_cents, motif, par, cree_le) VALUES (${m}, ${x.sens}, ${x.cents}, ${"Fermeture : " + x.motif}, ${u?.prenom ?? ""}, ${fin}::timestamptz + interval '1 second')`;
   return c.json({ message: "Caisse fermée. Ticket Z enregistré." });
