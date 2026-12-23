@@ -262,7 +262,7 @@ function ligneCents(l){return l.quantite*pxCents(l.prix)}
 function caisseAcc(hLeft,brut,net,rem,aco){
   topLoad();
   var h=hLeft;
-  // Colonne gauche : barre de scan, accès rapide, article libre, devis / prise en charge
+  // Colonne gauche : barre de scan, accès rapide, article libre
   h+="<div class='scanbar'>"+prodBox("caisse")+"</div>";
   h+="<div class='favs'><div class='favh'><span>"+(CTOPPERSO?"Produits rapides":"Les plus vendus en caisse")+"</span><button class='link' data-act='cTopEd'>"+(CTOPED?"Terminé":"Changer les références")+"</button></div>";
   if(CTOPED){
@@ -272,7 +272,6 @@ function caisseAcc(hLeft,brut,net,rem,aco){
   else h+="<div class='favgrid'>"+(CTOP||[]).map(function(f,i){return"<button class='favb' data-act='cTop' data-i='"+i+"'><span>"+esc(f.libelle)+"</span><b>"+eur(f.prixCents)+(f.emplacement?" · "+esc(f.emplacement):"")+"</b></button>"}).join("")+"</div>";
   h+="</div>";
   h+="<div class='libre'><div class='favh'><span>Article libre</span></div><div class='dl'><input id='cl' class='lb' placeholder='Article (libellé)'><input id='cq2' class='q' type='number' min='1' value='1'><input id='cp' class='p' placeholder='Prix €'><button class='sec' data-act='cAdd'>Ajouter</button></div></div>";
-  h+="<div class='cdecide'><span class='muted'>Le client ne se décide pas maintenant ?</span><button class='sec' data-act='cEnDevis'>Créer un devis</button><button class='sec' data-act='cEnPec'>Créer une prise en charge</button></div>";
   var iL=h.indexOf("<!--L-->");
   // Colonne droite : ticket en cours
   var r="<div class='tk'><div class='tkh'><b>Ticket en cours</b>"+(PAN.length?"<span class='muted'>"+PAN.length+" article"+(PAN.length>1?"s":"")+"</span>":"")+"</div>";
@@ -309,6 +308,8 @@ function caisseAcc(hLeft,brut,net,rem,aco){
   else{
     if(net>0)r+=payBox({ctx:"caisse",titre:"Le client paie",modes:[["ac","Acompte","commande client"],["enc","Encaisser","facture tout de suite"]],defMode:"enc",avis:!!CCLI,base:net,mlab:"Montant de l'acompte",encTotal:net,encLab:"tout le panier",go:function(c,md){return md==="ac"?(c?"Encaisser l'acompte de "+eur(c)+" (commande client)":"Encaisser l'acompte (commande client)"):"Encaisser "+eur(net)},goAct:"cPxGo"});
     r+="<div class='muted'>"+esc(CMSG)+"</div>"}
+  // Panier → devis ou prise en charge : dans le ticket, sous le paiement
+  if(PAN.length&&!CREP&&!CCMD)r+="<div class='cdecide'><span class='muted'>Le client ne se décide pas maintenant ?</span><button class='sec' data-act='cEnDevis'>Créer un devis</button><button class='sec' data-act='cEnPec'>Créer une prise en charge</button></div>";
   r+="</div>";
   // Vente terminée : montant, ticket, e-mail, nouvelle vente
   if(CREC)r="<div class='tk done'><div class='tkh'><b>Vente enregistrée</b></div>"+affBanner(CRAFF)+recuHtml(CREC)+shopHtml(CREC)+avisBtns(CREC)+"<div class='actions'><button class='sec' data-act='cPrint' data-id='"+CREC.id+"'>Imprimer le ticket</button><button class='sec' data-act='cEmail' data-id='"+CREC.id+"'>Envoyer par e-mail</button></div><button data-act='cFermeRecu' class='bignv'>Nouvelle vente</button></div>";
