@@ -294,7 +294,10 @@ function ficheSimple(f,due,net){
     h+="<div class='pxt'>"+[["carte","💳","Carte"],["especes","💶","Espèces"],["virement","🏦","Virement"],["alma","🗓","Alma"]].map(function(x){return"<button type='button' class='"+(PX.m===x[0]?"on":"")+"' data-act='pxM' data-m='"+x[0]+"'><span>"+x[1]+"</span><b>"+x[2]+"</b></button>"}).join("")+"</div>";
     if(PX.m==="especes")h+="<div class='pxesp'><input id='px-recu' inputmode='decimal' autocomplete='off' placeholder='Espèces données (pour la monnaie)' value='"+esc(PX.recu)+"'></div>"}
   h+="<label class='pxavis"+(PX.avis?" on":"")+"' data-act='pxAvis'><span class='pxcb'>"+(PX.avis?"✓":"")+"</span><span><b>📩 Demander un avis Google</b> <span class='muted'>avec la facture</span></span></label>";
-  if(net<=0&&due>0)h+="<button type='button' class='cxsec' data-act='pxRapide' data-k='moitie' data-id='"+f.id+"'>Acompte 50 % · "+eur(moitie)+"</button>";
+  var cag=due>0?Math.min(cagDispo(f.customerId),due):0;
+  if(cag>0)h+="<button type='button' class='cxsec' data-act='pxCagFiche' data-id='"+f.id+"' data-c='"+cag+"'>🎁 Utiliser "+eur(cag)+" de cagnotte</button>";
+  // La cagnotte seule ne retire pas le choix « 50 % ».
+  if((net<=0||((f.acompte&&f.acompte.histo)||[]).every(function(x){return x.moyen==="bon_achat"}))&&due>0)h+="<button type='button' class='cxsec' data-act='pxRapide' data-k='moitie' data-id='"+f.id+"'>Acompte 50 % · "+eur(moitie)+"</button>";
   h+="<button type='button' class='cxgo' data-act='pxRapide' data-k='solde' data-id='"+f.id+"'>"+(due>0?"Solde · "+eur(due)+" et facturer":"Facturer (déjà soldé)")+"</button>";
   h+="<div class='cxlinks'>"+(due>0?"<button class='link' data-act='pxPlus' data-v='1'>Autre montant / plusieurs moyens</button>":"")+"<button class='link' data-act='facturer' data-m='paiement' data-id='"+f.id+"'>Passer en caisse (offres, cagnotte)</button></div>";
   return h+"</div></div>"}

@@ -31,11 +31,16 @@ function payLire(){var L=[];
   else{var c=pxMontant();if(c>0)L.push({moyen:PX.m,montant:(c/100).toFixed(2).replace(".",","),cents:c})}
   var tot=L.reduce(function(a,p){return a+p.cents},0),rendu=(!PX.split&&PX.m==="especes"&&pxCt(PX.recu)>tot)?pxCt(PX.recu)-tot:0;
   return{pays:L,cents:tot,rendu:rendu}}
+// Cagnotte du client (centimes disponibles), relue au bout d'une minute ; le serveur revérifie à l'encaissement.
+var CAGC={};
+function cagDispo(cid){if(!cid)return 0;var x=CAGC[cid];if(!x||(!x.busy&&Date.now()-x.t>60000)){x=CAGC[cid]={c:x?x.c:0,t:Date.now(),busy:true};api("/caisse/client?id="+cid).then(function(d){x.c=Math.round(((d.fidelite&&d.fidelite.disponibleEuros)||0)*100);x.t=Date.now();x.busy=false;if(x.c)render()}).catch(function(){x.busy=false})}return x.c}
+ACTS.pxCag=function(){PX.cag=!PX.cag;render()};
 // o : {ctx, titre, montants:[[libellé, centimes]], libre, base, total, resteLib, go:function(cents), goAct, goData, sec:html, tickets:html, note}
 function payBox(o){if(PX.ctx!==o.ctx)pxReset(o.ctx,o.defMode||(o.modes?o.modes[0][0]:""));PXO=o;
   var h="<div class='pxb'><div class='pxh'><b>"+(o.titre||"Encaisser")+"</b></div>";
   if(o.modes)h+="<div class='pxmodes'>"+o.modes.map(function(x){return"<button type='button' class='"+(PX.mode===x[0]?"on":"")+"' data-act='pxMode' data-v='"+x[0]+"'><b>"+x[1]+"</b><span>"+x[2]+"</span></button>"}).join("")+"</div>";
   if(o.montants&&o.montants.length)h+="<div class='pxm' style='grid-template-columns:repeat("+o.montants.length+",minmax(0,1fr))'>"+o.montants.map(function(m,i){var last=o.montants.length>1&&i===o.montants.length-1;return"<div class='"+(last?"due":"")+"'><span>"+m[0]+"</span><b>"+pxEur(m[1])+"</b></div>"}).join("")+"</div>";
+  if(o.cagDispo>0)h+="<label class='pxavis"+(PX.cag?" on":"")+"' data-act='pxCag'><span class='pxcb'>"+(PX.cag?"✓":"")+"</span><span><b>🎁 Utiliser "+pxEur(o.cagDispo)+" de cagnotte</b><br><span class='muted'>"+(PX.cag?"Déduits : le client paie le reste":"Disponible sur la carte du client")+"</span></span></label>";
   if(o.modes&&PX.mode==="enc")h+="<div class='pxfix'><span><b>À encaisser</b><br><span class='muted'>"+(o.encLab||"le total")+"</span></span><b>"+pxEur(o.encTotal||0)+"</b></div>";
   if(PX.mode==="liv"){h+="<div class='muted'>Rien à encaisser maintenant : le client paiera à la livraison.</div>"}
   else{
@@ -84,6 +89,8 @@ ACTS.pxRapide=function(b){var f=FICHE;if(!f)return;var due=Math.max(0,payInfo(f)
   PXO={modes:[["ac"],["enc"]],avis:true,base:due,encTotal:due,go:function(){return""}};PX.split=false;PX.parts=[];PX.u="eur";
   if(b.dataset.k==="moitie"){PX.mode="ac";PX.s=(Math.round(due/2)/100).toFixed(2).replace(".",",")}else{PX.mode="enc";PX.s=""}
   return ACTS.pxFicheGo(b)};
+ACTS.pxCagFiche=async function(b){var f=FICHE;if(!f)return;var c=+b.dataset.c;
+  try{var code=await demandeCode("Qui encaisse ?");if(code===null)return;await api("/reparations/acompte",{mdpCaissier:code,repairId:f.id,paiements:[{moyen:"bon_achat",montant:(c/100).toFixed(2).replace(".",",")}]});delete CAGC[f.customerId];toastOk("Cagnotte déduite : "+eur(c));await recharger(f.id)}catch(e){alert(e.message)}};
 // Case avis cochée au dernier « Encaisser » (valable 3 min, puis oubliée).
 function pxAvisPris(){var a=window.PXAVIS;window.PXAVIS=null;return !!(a&&a.v&&Date.now()-a.t<180000)}
 // ---------- Planifier depuis la fiche : un calendrier, on touche le jour prévu pour la réparation ----------

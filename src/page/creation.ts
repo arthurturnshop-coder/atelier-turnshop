@@ -81,7 +81,8 @@ function vCreer(){
     else h+="<div class='muted' style='margin-bottom:6px'>Aucune ligne : tu peux aussi les ajouter après sur la fiche.</div>";
     if(T.remise)h+="<div class='muted'>Remise plusieurs prestations : -"+eur(T.remise)+"</div>";
     h+="<div class='cxtot'><span>Total</span><b>"+eur(T.net)+"</b></div>";
-    h+=payBox({ctx:"cre",titre:"Encaisser",avis:true,modes:[["ac","Acompte","facture d'acompte"],["enc","Encaisser","tout, facture tout de suite"]],defMode:"ac",base:T.net,mlab:"Montant de l'acompte",encTotal:T.net,encLab:"tout le devis : la facture est faite tout de suite",go:function(c,md){return md==="enc"?"Encaisser "+eur(T.net)+", créer et facturer":(c?"Encaisser l'acompte de "+eur(c)+" et créer":"Encaisser l'acompte et créer")},goAct:"crePay",busy:CRE.busy,
+    var cdis=CRE.cli?Math.min(cagDispo(CRE.cli.id),T.net):0,cag=(PX.ctx==="cre"&&PX.cag)?cdis:0,reste=T.net-cag;CRE.cag=cag;
+    h+=payBox({ctx:"cre",cagDispo:cdis,titre:"Encaisser",avis:true,modes:[["ac","Acompte","facture d'acompte"],["enc","Encaisser","tout, facture tout de suite"]],defMode:"ac",base:reste,mlab:"Montant de l'acompte",encTotal:reste,encLab:"tout le devis : la facture est faite tout de suite",go:function(c,md){return md==="enc"?"Encaisser "+eur(reste)+", créer et facturer":(c?"Encaisser l'acompte de "+eur(c)+" et créer":"Encaisser l'acompte et créer")},goAct:"crePay",busy:CRE.busy,
       tickets:"<div class='cxrow pxtk' style='align-items:center'><label class='cxk'><input id='cr-pec' type='checkbox' checked> Imprimer les tickets</label>"+pecNbSelect("cr")+"</div>",
       sec:"<button class='cxsec' data-act='creOk'"+(CRE.busy?" disabled":"")+">Créer sans acompte</button><div class='cxlinks'><button class='link' data-act='creAnnule'>Annuler</button></div>"})}
   else h+="<button class='cxgo' data-act='creOk'"+(CRE.busy?" disabled":"")+">"+(m==="devis"?"Créer le devis":(m==="rdv"?"Créer le rendez-vous":"Créer la prise en charge"))+"</button><div class='cxlinks'><button class='link' data-act='creAnnule'>Annuler</button></div>";
@@ -147,7 +148,8 @@ async function creRun(payer,rapide){
   var pays=[],codeP=null;
   var renduP=0;
   var solder=false;
-  if(payer){var pr=payPret();if(!pr)return;solder=pr.mode==="enc";if(solder&&pr.cents<=0){alert("Ajoute d'abord les lignes du devis pour tout encaisser.");return}pays=pr.pays.map(function(x){return{moyen:x.moyen,montant:x.montant}});renduP=pr.rendu;codeP=await demandeCode("Qui encaisse ?");if(codeP===null)return}
+  var cag=(payer&&PX.ctx==="cre"&&PX.cag&&CRE.cli)?(CRE.cag||0):0;
+  if(payer){var pr=(cag&&PX.mode==="ac"&&!payLire().cents)?{mode:"ac",pays:[],rendu:0}:payPret();if(!pr)return;solder=pr.mode==="enc";if(solder&&pr.cents<=0&&!cag){alert("Ajoute d'abord les lignes du devis pour tout encaisser.");return}pays=pr.pays.map(function(x){return{moyen:x.moyen,montant:x.montant}});renduP=pr.rendu;codeP=await demandeCode("Qui encaisse ?");if(codeP===null)return}
   var lns=(CRE.lns||[]).slice();
   CRE.busy=true;
   try{
@@ -172,7 +174,8 @@ async function creRun(payer,rapide){
       var rc=creRemC(lns[li]);
       if(rc>0&&rl&&rl.devis&&rl.devis.lignes&&rl.devis.lignes.length){var nl=rl.devis.lignes.reduce(function(a,b){return b.id>a.id?b:a});
         await api("/devis/ligne/remise",{id:nl.id,valeur:lns[li].remT==="pct"?String(Number(String(lns[li].rem).replace(",","."))||0)+"%":(rc/Math.max(1,lns[li].quantite)/100).toFixed(2)})}}
-    if(payer&&!solder){try{await api("/reparations/acompte",{mdpCaissier:codeP,repairId:d.id,paiements:pays});ACS=[];pxReset("");bigOk("Acompte encaissé",renduP>0?"💶 Monnaie à rendre au client : "+eur(renduP):"")}catch(e2){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e2.message+" (tu peux l encaisser sur la fiche).");payer=false}}
+    if(payer&&(!solder||cag)){var plA=solder?[]:pays.slice();if(cag)plA.push({moyen:"bon_achat",montant:(cag/100).toFixed(2).replace(".",",")});
+      try{await api("/reparations/acompte",{mdpCaissier:codeP,repairId:d.id,paiements:plA});if(cag)delete CAGC[cid];ACS=[];pxReset("");bigOk("Acompte encaissé",renduP>0?"💶 Monnaie à rendre au client : "+eur(renduP):"")}catch(e2){alert("La prise en charge est créée, mais l acompte n a pas été encaissé : "+e2.message+" (tu peux l encaisser sur la fiche).");payer=false;solder=false}}
     if(CRE.dm){try{await api("/demandes-site/statut",{id:CRE.dm,statut:"devis"});DMS=null}catch(e3){}}
     if(CRE.devisId){try{await api("/devis-simples/lier",{id:CRE.devisId,reparationId:d.id});DV.list=null;var cmL=lns.filter(function(l){return l.cmd});
       if(cmL.length){var fr=await api("/reparation?id="+d.id),used={},ids=[];cmL.forEach(function(l){var mm=((fr.devis&&fr.devis.lignes)||[]).filter(function(x){return x.type==="piece"&&x.libelle===l.libelle&&!used[x.id]})[0];if(mm){used[mm.id]=1;ids.push(mm.id)}});if(ids.length)DEVHINT=await cmdAuto(ids)}}catch(e5){alert("La prise en charge est créée, mais le devis n'a pas pu y être relié : "+e5.message)}}
