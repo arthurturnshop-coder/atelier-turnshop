@@ -48,6 +48,7 @@ import "./routes/occasions";
 import "./routes/sauvegarde";
 import "./routes/synthese";
 import "./routes/caisse";
+import "./routes/vacances";
 import "./automatisations";
 import { HTML } from "./page";
 

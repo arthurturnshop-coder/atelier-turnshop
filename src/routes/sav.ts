@@ -1,3 +1,4 @@
+import { enVacances } from "../vacances";
 import { app } from "../app";
 import { sql } from "../db";
 import "./auth";
@@ -126,10 +127,11 @@ app.post("/api/sav/maj", async (c) => {
 
 // Relances : tâche dans la to-do quand la date de relance est atteinte (puis prochaine échéance dans le délai réglé, 7 jours par défaut).
 async function relancer() {
+  if (enVacances()) return;
   try {
     const jours = await delaiRelance();
     const dus = (await sql`SELECT d.id, d.libelle, d.statut, trim(cl.prenom || ' ' || cl.nom) AS client_nom FROM sav_dossiers d LEFT JOIN clients cl ON cl.id = d.client_id
-      WHERE d.type = 'garantie' AND d.statut IN ('a_traiter', 'demande_faite') AND d.relance_le IS NOT NULL AND d.relance_le <= (now() AT TIME ZONE 'Europe/Paris')::date`) as any[];
+      WHERE d.type = 'garantie' AND d.statut IN ('a_traiter', 'demande_faite') AND d.relance_le IS NOT NULL AND fs_gel((d.relance_le - ${jours}::int)::timestamp AT TIME ZONE 'Europe/Paris') + make_interval(days => ${jours}::int) <= now()`) as any[];
     for (const d of dus) {
       const texte = `Garantie #${d.id} : ${d.statut === "a_traiter" ? "faire la demande au fournisseur" : "relancer le fournisseur"} (${d.libelle}${d.client_nom ? ", " + d.client_nom : ""})`;
       const [ex] = (await sql`SELECT id FROM taches WHERE fait = false AND texte = ${texte} LIMIT 1`) as any[];

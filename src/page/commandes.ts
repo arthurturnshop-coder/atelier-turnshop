@@ -15,7 +15,7 @@ function refsCmd(l){
   if(l.id&&!l.reparationId&&!l.variantId&&l.statut!=="recue"){
     h+="<div class='muted'><button class='sec' data-act='cmdEan' data-id='"+l.id+"' data-c='"+esc(l.barcode||"")+"'>🔗 EAN13</button> <button class='sec' data-act='cmdPrix' data-id='"+l.id+"' data-p='"+(l.prixVenteCents!=null?(l.prixVenteCents/100).toFixed(2).replace(".",","):"")+"'>💶 Prix vente"+(l.prixVenteCents!=null?" : "+eur(l.prixVenteCents):"")+"</button></div>"}
   return h}
-function joursCmd(l){return l.commandeLe?Math.floor((Date.now()-new Date(l.commandeLe).getTime())/86400000):0}
+function joursCmd(l){return l.commandeLe?Math.floor(vacDepuis(l.commandeLe)/86400000):0}
 function suiviHtml(l){
   var j=joursCmd(l),tard=j>=7;
   return"<div class='muted' style='margin-top:4px'><span class='tag"+(tard?" warn":"")+"'>Commandé il y a "+j+" j"+(tard?" · toujours pas arrivé ?":"")+"</span></div>"

@@ -11,7 +11,7 @@ function rsDelai(r){
   var j=r.joursRestants,t=j>=0?"Rétractation : il reste "+j+" jour"+(j>1?"s":"")+" (livré le "+r.livre.split("-").reverse().join("/")+")":"Hors délai de rétractation : dépassé de "+(-j)+" jour"+(j<-1?"s":"")+" (livré le "+r.livre.split("-").reverse().join("/")+")";
   return "<div style='margin-top:4px'><span class='tag"+(j<0?" warn":"")+"'>"+esc(t)+"</span></div>"}
 function rsAttend(r){return !rsFerme(r)&&r.relanceLe&&new Date(r.relanceLe).getTime()>Date.now()}
-function rsRetard(r){return !rsFerme(r)&&!rsAttend(r)&&!r.relanceLe&&r.cree&&(Date.now()-new Date(r.cree).getTime())>7*86400000}
+function rsRetard(r){return !rsFerme(r)&&!rsAttend(r)&&!r.relanceLe&&r.cree&&vacDepuis(r.cree)>7*86400000}
 function rsCouleur(r){return rsFerme(r)?"background:#eaf2fb;border-left:5px solid #2e6da4":rsAttend(r)?"background:#fff8e6;border-left:5px solid #e0a200":rsRetard(r)?"background:#fdecea;border-left:5px solid #c0392b":"background:#eef8f1;border-left:5px solid #1e8449"}
 function rsDemandeHtml(r){
   if(rsAttend(r))return"<div class='actions' style='margin-top:6px'><span class='tag'>⏳ Demande faite : revient le "+esc(dateLongue(r.relanceLe))+"</span><button class='sec' data-act='rsDemande' data-id='"+r.id+"' data-a='1'>↩ Remettre dans À traiter</button></div>";

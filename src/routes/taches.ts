@@ -1,3 +1,4 @@
+import { enVacances } from "../vacances";
 import { app } from "../app";
 import { sql } from "../db";
 import { genererRelancesGarantie } from "./garantie";
@@ -29,10 +30,10 @@ async function exigeProprio(table: "taches" | "taches_rec", id: number, c: any) 
 }
 // Commande pas arrivée depuis plus d'une semaine : une tâche « vérifier la commande » (une à la fois par ligne, renouvelée chaque semaine).
 async function genererCommandesEnRetard() {
-  if (!actif("cmdf")) return;
+  if (!actif("cmdf") || enVacances()) return;
   const rows = (await sql`SELECT l.id, l.libelle, COALESCE(l.suivi, co.suivi) AS suivi, l.reparation_id, f.nom AS fournisseur, trim(c.prenom || ' ' || c.nom) AS client
     FROM commande_lignes l JOIN fournisseurs f ON f.id = l.fournisseur_id LEFT JOIN commandes co ON co.id = l.commande_id LEFT JOIN reparations r ON r.id = l.reparation_id LEFT JOIN clients c ON c.id = r.client_id
-    WHERE l.statut = 'commandee' AND l.commandee_le < now() - make_interval(days => ${D("cmdf_jours")}::int) AND (l.relance_le IS NULL OR l.relance_le < now() - make_interval(days => ${D("cmdf_jours")}::int))
+    WHERE l.statut = 'commandee' AND fs_gel(l.commandee_le) < now() - make_interval(days => ${D("cmdf_jours")}::int) AND (l.relance_le IS NULL OR fs_gel(l.relance_le) < now() - make_interval(days => ${D("cmdf_jours")}::int))
       AND NOT EXISTS (SELECT 1 FROM taches k WHERE k.ligne_id = l.id AND k.fait = false)`) as any[];
   const auj = await AUJ();
   for (const l of rows) {
@@ -44,15 +45,15 @@ async function genererCommandesEnRetard() {
 
 // Retours (site / fournisseur) qui traînent : une tâche « relancer » par retour (une seule ouverte à la fois, renouvelée si ça dure).
 async function genererRetoursEnRetard() {
-  if (!actif("retours")) return;
+  if (!actif("retours") || enVacances()) return;
   const rows = (await sql`SELECT id, type, statut, produit, nom, fournisseur FROM retours_site r
     WHERE statut NOT IN ('rembourse','refuse','clos')
-      AND ((statut = 'demande' AND cree_le < now() - make_interval(days => ${D("retour_demande")}::int))
-        OR (statut = 'attente' AND COALESCE(mail_le, cree_le) < now() - make_interval(days => ${D("retour_attente")}::int))
-        OR (statut = 'recu' AND COALESCE(recu_le, cree_le) < now() - make_interval(days => ${D("retour_recu")}::int))
-        OR (statut = 'ok' AND COALESCE(teste_le, cree_le) < now() - make_interval(days => ${D("retour_ok")}::int))
-        OR (statut = 'ko' AND COALESCE(teste_le, cree_le) < now() - make_interval(days => ${D("retour_ko")}::int))
-        OR (statut = 'fournisseur' AND cree_le < now() - make_interval(days => ${D("retour_fourn")}::int)))
+      AND ((statut = 'demande' AND fs_gel(cree_le) < now() - make_interval(days => ${D("retour_demande")}::int))
+        OR (statut = 'attente' AND fs_gel(COALESCE(mail_le, cree_le)) < now() - make_interval(days => ${D("retour_attente")}::int))
+        OR (statut = 'recu' AND fs_gel(COALESCE(recu_le, cree_le)) < now() - make_interval(days => ${D("retour_recu")}::int))
+        OR (statut = 'ok' AND fs_gel(COALESCE(teste_le, cree_le)) < now() - make_interval(days => ${D("retour_ok")}::int))
+        OR (statut = 'ko' AND fs_gel(COALESCE(teste_le, cree_le)) < now() - make_interval(days => ${D("retour_ko")}::int))
+        OR (statut = 'fournisseur' AND fs_gel(cree_le) < now() - make_interval(days => ${D("retour_fourn")}::int)))
       AND NOT EXISTS (SELECT 1 FROM taches k WHERE k.retour_site_id = r.id AND (k.fait = false OR k.cree_le > now() - interval '7 days'))`) as any[];
   const auj = await AUJ();
   const quoi: Record<string, string> = { demande: "envoyer le mail d'instructions", attente: "colis toujours pas reçu, relancer le client", recu: "colis reçu, à tester", ok: "testé OK, à rembourser dans Shopify", ko: "défaut constaté, à envoyer au fournisseur", fournisseur: "relancer le fournisseur (avoir ou remplacement)" };
@@ -171,7 +172,7 @@ app.get("/api/taches", async (c) => {
   await genererRappels();
   await genererCommandesEnRetard();
   try { await genererRetoursEnRetard(); } catch { /* table pas encore créée */ }
-  await genererRelancesGarantie();
+  if (!enVacances()) await genererRelancesGarantie();
   const rows = (await sql`SELECT k.id, k.recurrente_id, k.reparation_id, k.texte, to_char(k.echeance, 'YYYY-MM-DD') AS echeance, k.epingle, k.priorite, k.fait, k.fait_par, k.cree_par, k.prive_pour,
       cl.telephone, trim(cl.prenom || ' ' || cl.nom) AS client, t.marque || ' ' || t.modele AS trott
     FROM taches k LEFT JOIN reparations r ON r.id = k.reparation_id LEFT JOIN clients cl ON cl.id = r.client_id LEFT JOIN trottinettes t ON t.id = r.trottinette_id

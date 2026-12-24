@@ -1,3 +1,4 @@
+import { enVacances } from "./vacances";
 import { sql } from "./db";
 import { GARDE, infosGarde } from "./garde";
 import { verifierPaiementsWeb } from "./routes/pub";
@@ -85,9 +86,11 @@ async function cycle() {
       }
     }
     try { await verifierPaiementsWeb(); } catch { /* réessai au prochain cycle */ }
-    try { await relancesDevis(); } catch (e) { console.error("relancesDevis", e); }
+    try { if (!enVacances()) await relancesDevis(); } catch (e) { console.error("relancesDevis", e); }
     // Demandes de RDV jamais payées : abandonnées après 48 h (elles n'ont jamais été visibles de l'atelier).
     try { await sql`UPDATE reparations SET rdv_statut = 'annule' WHERE rdv_statut = 'a_payer' AND cree_le < now() - make_interval(hours => ${D("rdvweb_h")}::int)`; } catch { /* sans gravité */ }
+    // Vacances : plus aucune relance ni rappel aux clients jusqu'au retour.
+    if (enVacances()) return;
     // Gardiennage : trottinette prête mais pas récupérée.
     if (auto.garde !== "off" && h.h >= 9 && h.h < 19) {
       const prets = (await sql`SELECT r.id, r.client_id, r.pret_le, r.abandonnee_le, r.statut, c.prenom, t.marque, t.modele FROM reparations r JOIN clients c ON c.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id WHERE r.statut = 'prêt' AND r.pret_le IS NOT NULL AND r.abandonnee_le IS NULL AND r.supprime_le IS NULL`) as any[];
@@ -136,7 +139,7 @@ async function cycle() {
     }
     // Commandes clients arrivées et non récupérées : rappel à 3 jours, dernier rappel 24 h avant l'abandon (7 jours), puis une tâche pour l'équipe.
     // Rien n'est envoyé dès que la commande est remise au client (remise_le renseigné).
-    const attente = (await sql`SELECT l.id, l.libelle, l.reparation_id, l.boite, extract(epoch FROM (now() - l.recue_le)) / 86400 AS jours, r.client_id, cl.prenom, cl.nom
+    const attente = (await sql`SELECT l.id, l.libelle, l.reparation_id, l.boite, extract(epoch FROM (now() - fs_gel(l.recue_le))) / 86400 AS jours, r.client_id, cl.prenom, cl.nom
       FROM commande_lignes l JOIN devis_lignes dl ON dl.id = l.devis_ligne_id AND dl.remise_client JOIN reparations r ON r.id = l.reparation_id JOIN clients cl ON cl.id = r.client_id
       WHERE l.statut = 'recue' AND l.remise_le IS NULL AND r.supprime_le IS NULL AND l.recue_le IS NOT NULL LIMIT 100`) as any[];
     for (const a of attente) {
@@ -151,7 +154,7 @@ async function cycle() {
       }
     }
     // Commandes clients passées chez le fournisseur sans nouvelle depuis 7 jours : une tâche dans la to-do.
-    const vieilles = (await sql`SELECT l.id, l.libelle, l.reparation_id, f.nom AS fournisseur, cl.prenom, cl.nom FROM commande_lignes l JOIN devis_lignes dl ON dl.id = l.devis_ligne_id AND dl.remise_client JOIN reparations r ON r.id = l.reparation_id JOIN clients cl ON cl.id = r.client_id LEFT JOIN fournisseurs f ON f.id = l.fournisseur_id WHERE l.statut = 'commandee' AND l.commandee_le < now() - make_interval(days => ${D("cmdc_sans_nouvelle")}::int)`) as any[];
+    const vieilles = (await sql`SELECT l.id, l.libelle, l.reparation_id, f.nom AS fournisseur, cl.prenom, cl.nom FROM commande_lignes l JOIN devis_lignes dl ON dl.id = l.devis_ligne_id AND dl.remise_client JOIN reparations r ON r.id = l.reparation_id JOIN clients cl ON cl.id = r.client_id LEFT JOIN fournisseurs f ON f.id = l.fournisseur_id WHERE l.statut = 'commandee' AND fs_gel(l.commandee_le) < now() - make_interval(days => ${D("cmdc_sans_nouvelle")}::int)`) as any[];
     for (const v of actif("cmdc") ? vieilles : []) {
       const texte = `Commande client sans nouvelle depuis ${D("cmdc_sans_nouvelle")} jours : ${v.libelle} pour ${`${v.prenom} ${v.nom}`.trim()} (PC-${String(v.reparation_id).padStart(4, "0")}${v.fournisseur ? ", " + v.fournisseur : ""}) [CC${v.id}]`;
       const [dej] = await sql`SELECT id FROM taches WHERE texte LIKE ${"%[CC" + v.id + "]"}`;

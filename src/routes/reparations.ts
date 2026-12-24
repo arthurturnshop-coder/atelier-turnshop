@@ -1,3 +1,4 @@
+import { gelMs } from "../vacances";
 import { tagPrixManuel } from "../shopify";
 import { syncTickets } from "./savu";
 import { app } from "../app";
@@ -237,7 +238,7 @@ app.get("/api/reparation", async (c) => {
   r.express = ((await sql`SELECT 1 AS x FROM devis_lignes WHERE reparation_id = ${id} AND libelle ILIKE 'express%' LIMIT 1`) as any[]).length > 0;
   const photos = (await sql`SELECT id, nom FROM reparation_photos WHERE reparation_id = ${id} ORDER BY id`) as any[];
   const [av] = (await sql`SELECT (avis_recompense_le IS NOT NULL AND avis_remise_utilisee_le IS NULL) AS dispo FROM clients WHERE id = ${r.client_id}`) as any[];
-  return c.json({ ...ligneListe(r, journal), avisRemiseDispo: av?.dispo === true, photos: photos.map((p) => ({ id: p.id, nom: p.nom })), commandes: cmds.map((l) => ({ id: l.id, libelle: l.libelle, statut: l.statut, suivi: l.suivi ?? "", fournisseur: l.fournisseur, jours: l.commandee_le ? Math.floor((Date.now() - new Date(l.commandee_le).getTime()) / 86400000) : 0 })), trottinetteId: r.trottinette_id, codeAcces: tc?.code_acces ?? "", devis: await devisDe(id), acompte: await acomptesDe(id), statuts: STATUTS, ticketEntete: (await lireTicket()).entete, gardeInfo: { franchiseJours: GARDE.franchiseJours, prixCents: GARDE.prixCents, abandonJour: GARDE.abandonJour } });
+  return c.json({ ...ligneListe(r, journal), avisRemiseDispo: av?.dispo === true, photos: photos.map((p) => ({ id: p.id, nom: p.nom })), commandes: cmds.map((l) => ({ id: l.id, libelle: l.libelle, statut: l.statut, suivi: l.suivi ?? "", fournisseur: l.fournisseur, jours: l.commandee_le ? Math.floor((Date.now() - new Date(l.commandee_le).getTime() - gelMs(new Date(l.commandee_le).getTime())) / 86400000) : 0 })), trottinetteId: r.trottinette_id, codeAcces: tc?.code_acces ?? "", devis: await devisDe(id), acompte: await acomptesDe(id), statuts: STATUTS, ticketEntete: (await lireTicket()).entete, gardeInfo: { franchiseJours: GARDE.franchiseJours, prixCents: GARDE.prixCents, abandonJour: GARDE.abandonJour } });
 });
 
 // Nouvelle prise en charge. enMagasin:false = rendez-vous, sousGarantie:true = garantie.

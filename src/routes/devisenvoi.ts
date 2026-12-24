@@ -1,3 +1,4 @@
+import "../vacances";
 import { app } from "../app";
 import { sql } from "../db";
 import "./auth";
@@ -125,7 +126,7 @@ export async function relancesDevis() {
   await sql`UPDATE devis_envois SET statut = 'expire' WHERE statut = 'envoye' AND expire_le < now()`;
   if (!brevoConfigure() || !actif("devis")) return;
   const rows = (await sql`SELECT e.id, e.token, e.email, e.reparation_id, cl.prenom, t.marque, t.modele FROM devis_envois e JOIN reparations r ON r.id = e.reparation_id JOIN clients cl ON cl.id = r.client_id JOIN trottinettes t ON t.id = r.trottinette_id
-    WHERE e.statut = 'envoye' AND e.relance_le IS NULL AND e.email <> '' AND e.envoye_le < now() - make_interval(hours => ${D("devis_relance_h")}::int) AND r.supprime_le IS NULL LIMIT 20`) as any[];
+    WHERE e.statut = 'envoye' AND e.relance_le IS NULL AND e.email <> '' AND fs_gel(e.envoye_le) < now() - make_interval(hours => ${D("devis_relance_h")}::int) AND r.supprime_le IS NULL LIMIT 20`) as any[];
   for (const e of rows) {
     await sql`UPDATE devis_envois SET relance_le = now() WHERE id = ${e.id}`;
     try {

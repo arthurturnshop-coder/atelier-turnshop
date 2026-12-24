@@ -17,10 +17,10 @@ function rdvInfo(r){if(r.enMagasin!==false)return"";var t=rdvDate(r),now=Date.no
     var j=Math.floor((now-t.getTime())/86400000);
     if(t.getTime()<now)return"<div style='color:#c0392b;font-weight:700;font-size:13px'>⏰ RDV du "+esc(txt)+" dépassé"+(j>0?" de "+j+" j":"")+" : pas venu ? Rappelle le client ou annule.</div>";
     return"<div style='color:#1e8449;font-weight:700;font-size:13px'>📅 RDV : "+esc(txt)+"</div>"}
-  var c=r.creeLe?Math.floor((now-new Date(r.creeLe).getTime())/86400000):0;
+  var c=r.creeLe?Math.floor(vacDepuis(r.creeLe)/86400000):0;
   return"<div style='color:#b45309;font-weight:700;font-size:13px'>⚠ Aucune date de RDV"+(c>0?" (créé il y a "+c+" j)":"")+" : menu « Plus » de la fiche, « Changer le rendez-vous du client ».</div>"}
 function rdvTri(a,b){var x=rdvDate(a),y=rdvDate(b);return(x?x.getTime():9e15)-(y?y.getTime():9e15)}
-function rancie(r){if(r.enMagasin===false||!r.majLe||["reçu","diagnostic","à faire","en réparation"].indexOf(r.statut)<0)return"";var j=Math.floor((Date.now()-new Date(r.majLe).getTime())/86400000);if(j<3)return"";return"<div style='color:#b45309;font-size:12px;font-weight:600'>💡 Rien de fait depuis "+j+" jours : "+(r.statut==="diagnostic"?"finir le diagnostic ou envoyer le devis ?":"avancer la réparation, ou prévenir le client ?")+"</div>"}
+function rancie(r){if(r.enMagasin===false||!r.majLe||["reçu","diagnostic","à faire","en réparation"].indexOf(r.statut)<0)return"";var j=Math.floor(vacDepuis(r.majLe)/86400000);if(j<3)return"";return"<div style='color:#b45309;font-size:12px;font-weight:600'>💡 Rien de fait depuis "+j+" jours : "+(r.statut==="diagnostic"?"finir le diagnostic ou envoyer le devis ?":"avancer la réparation, ou prévenir le client ?")+"</div>"}
 function subHtml(){
   function tb(k,l){return"<button class='"+(ATSUB===k?"":"sec")+"' data-act='subEnc' data-sub='"+k+"'>"+l+"</button>"}
   return "<div class='sub atsub'><h1 class='atti'>Atelier</h1><div class='atabs'>"+tb("liste","Liste")+tb("planning","Planning")+tb("devis","Devis")+tb("depot","Dépôt-vente")+"</div><span class='spacer'></span><button class='sec' data-act='dvNouveau'>+ Devis</button><button data-act='creer' data-k='prise'>+ Prise en charge</button></div>"}

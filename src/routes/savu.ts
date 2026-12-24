@@ -1,3 +1,4 @@
+import { enVacances, gelMs } from "../vacances";
 import { app } from "../app";
 import { sql } from "../db";
 import "./auth";
@@ -179,7 +180,7 @@ function vue(t: any, d: Record<string, number>) {
   // 7 jours dans la même étape → tâche « réactualiser ». Repart à zéro : changement d'étape, bouton « Réactualisé », tâche cochée.
   const refs = [t.phase_le, t.reactu_le, t.tache_faite_le].concat(t.retour_site_id ? [t.bouge_le] : []).filter(Boolean).map((x: any) => new Date(x).getTime());
   const ref = refs.length ? Math.max(...refs) : new Date(t.cree_le).getTime();
-  const j = Math.floor((Date.now() - ref) / 86400000);
+  const j = Math.floor((Date.now() - ref - gelMs(ref)) / 86400000);
   let garantie: any = null;
   const debut = t.facture_le || t.facture_ext_le;
   if (debut && t.type && d[t.type]) {
@@ -449,7 +450,7 @@ app.get("/api/savu/de-pec/:id", async (c) => {
 // Relance : un ticket resté 7 jours dans la même étape crée une tâche « réactualiser » dans la To do Mag de sa boutique.
 // Cocher la tâche, cliquer « Réactualisé » sur le ticket ou changer d'étape fait repartir les 7 jours.
 export async function relancerSav() {
-  if (!actif("sav")) return;
+  if (!actif("sav") || enVacances()) return;
   try {
     const L = (await liste(null)).filter((x) => x.enRetard && !x.relanceAncienne);
     const [{ auj }] = (await sql`SELECT (now() AT TIME ZONE 'Europe/Paris')::date::text AS auj`) as any[];
